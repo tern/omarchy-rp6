@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Phase 2A bootstrap on a live USB-C-connected RP6:
 # 1. Sync system clock from host and enable systemd-timesyncd.
-# 2. Apply quiet loglevel=3 GRUB config if changed.
+# 2. Apply the quiet Plymouth splash GRUB config if changed.
 # 3. Connect WCN7850 Wi-Fi 7 (wlp1s0) interactively if offline.
 # 4. Configure Omarchy aarch64 edge pacman repos and omarchy-keyring.
 # 5. Upgrade system and install Hyprland 0.57 + Graphics/Input test tools.
@@ -59,7 +59,7 @@ sudo systemctl enable --now systemd-timesyncd
 date
 
 echo
-echo "=== [2/7] Checking GRUB config (quiet loglevel=3) ==="
+echo "=== [2/7] Checking GRUB config (quiet Plymouth splash) ==="
 if ! sudo cmp -s /tmp/grub-rp6.cfg /boot/EFI/BOOT/grub.cfg || \
   ! sudo cmp -s /tmp/grub-rp6.cfg /boot/grub/grub.cfg; then
   sudo mkdir -p /boot/EFI/BOOT /boot/grub

@@ -64,7 +64,7 @@ Additionally, [kernel-rp6.fragment](../configs/kernel-rp6.fragment) builds `CONF
 | Image | `build/omarchy-rp6-phase1.img`, 16 GiB, mode 600 |
 | SHA-256 (synced & cleaned) | `dcc540e6f19ea2688623f62685554d6a75a2b6bcca57281ea7c3105a0699b86c` |
 | Boot Layout | GPT, 512 MiB FAT32 `OMARCHY_ESP`, ext4 `OMARCHY_ROOT`, ARM64 GRUB |
-| Default GRUB Args | `fbcon=rotate:3 fbcon=font:TER16x32`, `quiet loglevel=3` (prevents `KERN_ERR` audio messages from covering the `tty1` login prompt while preserving full logs in `dmesg` / `journalctl -k`); `drm.debug=0x1e log_buf_len=4M` removed |
+| Default GRUB Args | Main entry: `fbcon=rotate:3 fbcon=font:TER16x32`, `console=ttyMSM0,115200n8`, `quiet splash loglevel=3 plymouth.ignore-serial-consoles systemd.show_status=0 rd.systemd.show_status=0 vt.global_cursor_default=0`. The panel is not a console, so boot text stays off and Plymouth shows the Omarchy logo (verified 2026-12-25). Full logs remain in `dmesg` / `journalctl -k`. Safe Debug keeps `console=tty0`, `earlycon=efifb`, and `loglevel=7`. |
 
 ## Common Scripts
 
@@ -72,7 +72,7 @@ Additionally, [kernel-rp6.fragment](../configs/kernel-rp6.fragment) builds `CONF
 - [11-finalize-rp6-phase1.sh](../scripts/11-finalize-rp6-phase1.sh): Cleans temporary diagnostic services and the `rp6debug` hook on the RP6 over USB-C SSH, updates GRUB / `/boot/dtbs/qcom/qcs8550-retroidpocket-rp6.dtb` (skipping initramfs rebuild if `mkinitcpio.conf` is unchanged), and reboots.
 - [06-sync-sd-boot.sh](../scripts/06-sync-sd-boot.sh) / [07-rebuild-and-sync-sd.sh](../scripts/07-rebuild-and-sync-sd.sh): Helpers for offline microSD syncing.
 - [hyprland-rp6.lua](../configs/hyprland-rp6.lua): Hyprland 0.57+ Lua config (note that Wayland `transform` rotates counter-clockwise, so upright landscape is `transform = 1`, unlike `fbcon=rotate:3`).
-- [12-phase2-bootstrap.sh](../scripts/12-phase2-bootstrap.sh): Syncs time, applies `quiet loglevel=3`, connects Wi-Fi 7, configures the Omarchy edge repo, and installs Hyprland plus test tools.
+- [12-phase2-bootstrap.sh](../scripts/12-phase2-bootstrap.sh): Syncs time, applies the quiet Plymouth splash GRUB config, connects Wi-Fi 7, configures the Omarchy edge repo, and installs Hyprland plus test tools.
 - [13-phase2-launch-hyprland.sh](../scripts/13-phase2-launch-hyprland.sh): Starts/stops Hyprland on `tty1` via `systemd-run` (`PAMName=login`) and captures `grim` screenshots.
 - [14-phase2-test-input.sh](../scripts/14-phase2-test-input.sh): Verifies raw gamepad (`RetroidPocket Gamepad`) or touch (FT5452) events with `evtest`.
 - [15-phase3-audio-bt.sh](../scripts/15-phase3-audio-bt.sh): Loads/persists `snd-soc-aw88166`, installs PipeWire / WirePlumber / BlueZ / `brightnessctl`, and verifies audio hardware.

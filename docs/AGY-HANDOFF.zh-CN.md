@@ -64,7 +64,7 @@
 | 镜像 | `build/omarchy-rp6-phase1.img`，16 GiB，权限 600 |
 | SHA-256（已同步清理版） | `dcc540e6f19ea2688623f62685554d6a75a2b6bcca57281ea7c3105a0699b86c` |
 | 启动 | GPT、512 MiB FAT32 `OMARCHY_ESP`、ext4 `OMARCHY_ROOT`、ARM64 GRUB |
-| GRUB 默认参数 | `fbcon=rotate:3 fbcon=font:TER16x32`、`quiet loglevel=3`（避免 `KERN_ERR` 音频消息盖过 `tty1` 登录提示，完整日志保留于 `dmesg` / `journalctl -k`），已移除 `drm.debug=0x1e log_buf_len=4M` |
+| GRUB 默认参数 | 主菜单：`fbcon=rotate:3 fbcon=font:TER16x32`、`console=ttyMSM0,115200n8`、`quiet splash loglevel=3 plymouth.ignore-serial-consoles systemd.show_status=0 rd.systemd.show_status=0 vt.global_cursor_default=0`。面板不是控制台，所以启动文字不出现，Plymouth 显示 Omarchy logo（2026-12-25 实机确认）。完整日志仍在 `dmesg` / `journalctl -k`。Safe Debug 保留 `console=tty0`、`earlycon=efifb` 与 `loglevel=7`。 |
 
 ## 常用脚本
 
@@ -72,7 +72,7 @@
 - [11-finalize-rp6-phase1.sh](../scripts/11-finalize-rp6-phase1.sh)：通过 USB-C SSH 清理 RP6 上的临时诊断服务与 `rp6debug` hook、更新 GRUB／`/boot/dtbs/qcom/qcs8550-retroidpocket-rp6.dtb`（若 `mkinitcpio.conf` 未变更则跳过 initramfs 重建）并重启。
 - [06-sync-sd-boot.sh](../scripts/06-sync-sd-boot.sh) / [07-rebuild-and-sync-sd.sh](../scripts/07-rebuild-and-sync-sd.sh)：需要离线同步 microSD 时使用。
 - [hyprland-rp6.lua](../configs/hyprland-rp6.lua)：Hyprland 0.57+ Lua 配置（注意 Wayland `transform` 为逆时针，正立横屏为 `transform = 1`，不同于 `fbcon=rotate:3`）。
-- [12-phase2-bootstrap.sh](../scripts/12-phase2-bootstrap.sh)：同步时间、应用 `quiet loglevel=3`、连接 Wi-Fi 7、配置 Omarchy edge 软件源并安装 Hyprland 与测试工具。
+- [12-phase2-bootstrap.sh](../scripts/12-phase2-bootstrap.sh)：同步时间、应用安静的 Plymouth 启动画面 GRUB 配置、连接 Wi-Fi 7、配置 Omarchy edge 软件源并安装 Hyprland 与测试工具。
 - [13-phase2-launch-hyprland.sh](../scripts/13-phase2-launch-hyprland.sh)：通过 `systemd-run`（`PAMName=login`）在 `tty1` 启动／停止 Hyprland 并抓取 `grim` 截图。
 - [14-phase2-test-input.sh](../scripts/14-phase2-test-input.sh)：通过 `evtest` 验证手柄（`RetroidPocket Gamepad`）或触控（FT5452）原始事件。
 - [15-phase3-audio-bt.sh](../scripts/15-phase3-audio-bt.sh)：加载／持久化 `snd-soc-aw88166`、安装 PipeWire / WirePlumber / BlueZ / `brightnessctl` 并验证音频硬件。
