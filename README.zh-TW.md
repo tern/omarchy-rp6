@@ -32,22 +32,23 @@
 | 電源／溫控／背光 | ✅ 正常 | `upower`（`qcom-battmgr-bat`）、`omarchy-power-profiles-daemon`、`pwmfan`、`brightnessctl`（螢幕與 RGB 搖桿燈） |
 | 完整桌面 | ✅ 正常 | `omarchy-4.6.3rc1-1` + `greetd`（`graphical.target` 自動登入 `tty1`）+ `Quickshell`（頂部狀態列、App Grid dock、`.webp` 桌布），system/user failed units 皆為 `0`，無 polkit 彈窗 |
 | microSD 擴容 | ✅ 正常 | `19-phase4-expand-rootfs.sh` 已驗證線上擴展 `OMARCHY_ROOT`（ext4）至 1 TB microSD 完整容量（`953.1 GiB` / `895 GiB` 可用） |
-| 掌機 UX / 休眠 | 🚧 Phase 4 | 螢幕虛擬鍵盤（OSK）、手把模擬滑鼠／快捷鍵、`s2idle` 休眠喚醒與風扇曲線調校 |
-| 外接擴充 / 遊戲 | 🚧 Phase 4 | USB-C DP Alt Mode 外接螢幕與 DP0 音訊、3.5mm 耳機／麥克風實測、Steam + `fex-emu` / `fex-emu-steam` |
+| 掌機 UX / 休眠 | 🚧 Phase 4 | `s2idle` 與桌面搖桿、面鍵、右搖桿切換已確認。M1 送 `Super+Ctrl+T`，M2 還沒有快捷鍵。OSK 打字與風扇曲線仍待做 |
+| 外接擴充 / 遊戲 | 🚧 Phase 4 | 已安裝 `steam`、`fex-emu`、`fex-emu-steam`。遊戲啟動、DP Alt Mode、DP0 音訊與 3.5mm 耳機／麥克風尚未驗證 |
 
 ## 架構與核心補丁
 
 - **Userspace 基底**：乾淨 `pacstrap` + Omarchy 官方 aarch64（`edge`）套件庫
   - `[omarchy]`：`https://pkgs.omarchy.org/edge/$arch`
   - `[core]`/`[extra]`/`[alarm]`/`[aur]`：`https://arm-mirror.omarchy.org/$arch/$repo`
-- **Kernel**：`RetroidPocket/linux`（`retroidpocket/v7.3`）疊加 `configs/kernel-rp6.fragment` 與 `patches/kernel/` 內的 **6 份已驗證補丁**（由 `scripts/02-build-kernel.sh` 自動冪等套用）：
+- **Kernel**：`RetroidPocket/linux`（`retroidpocket/v7.3`）疊加 `configs/kernel-rp6.fragment` 與 `patches/kernel/` 內的 **7 份已驗證補丁**（由 `scripts/02-build-kernel.sh` 自動冪等套用）：
   1. `0001-iommu-arm-smmu-qcom-add-sm8550-mdss-identity-domain.patch` — 加入 `qcom,sm8550-mdss` identity domain，避開 MDSS IOMMU context fault
   2. `0002-clk-qcom-dispcc-sm8550-enable-parent-for-mdp-rcg.patch` — 為 `disp_cc_mdss_mdp_clk_src` 啟用 `CLK_OPS_PARENT_ENABLE`
   3. `0003-drm-msm-dpu-reset-dsc-cmn-main-cnf-on-disable.patch` — 停用 DSC 1.2 時清除 `DSC_CMN_MAIN_CNF`
   4. `0004-drm-msm-dsi-reparent-byte-pixel-src-to-xo-on-disable.patch` — DSI 關閉時將 byte/pixel 時脈源切回 XO
   5. `0005-drm-msm-dsi-phy-7nm-init-pll-system-muxes-on-enable.patch` — 修復 Linux 7.3 回歸（`cb55f39bf7b1`），在啟用 PLL 時初始化 `REG_DSI_7nm_PHY_PLL_SYSTEM_MUXES`
   6. `0006-drm-panel-vtdr6130-align-rp6-init-with-armada.patch` — 對齊 Armada 的 Visionox VTDR6130 初始化序列與延遲
-  - `qcs8550-retroidpocket-rp6.dts` 保留上游原貌（不在面板電源加上 `regulator-boot-on`），確保冷開機可完整斷電重置面板。
+  7. `0007-arm64-dts-qcom-rp6-add-back-paddle-keys.patch` — 比照 Armada OS，把 M1/M2 做成 gpio-keys
+  - `qcs8550-retroidpocket-rp6.dts` 的面板電源仍不加 `regulator-boot-on`，冷開機一樣會完整斷電重置面板。0007 只加上背面按鍵的 gpio-keys。
 - **音訊**：`RetroidPocket/audioreach-topology`（`retroidpocket/v1.0.5`）編譯 `SM8550-RetroidPocket-I2S-tplg.bin` + `RetroidPocket/alsa-ucm-conf`（`retroidpocket/v1.2.16`）的 SM8550 RetroidPocket UCM2 設定；搭配 `/etc/modules-load.d/rp6-audio.conf` 載入 `snd-soc-aw88166`。
 - **Omarchy 開機保護**：遮蔽 `/etc/pacman.d/hooks/90-omarchy-boot-splash.hook` 與 `91-omarchy-initcpio-rebuild.hook` 至 `/dev/null`，並以 `overlay/etc/mkinitcpio.conf.d/zz-rp6-hooks.conf` 鎖定 `HOOKS` 與 `COMPRESSION="gzip"`，避免覆寫 RP6 GRUB／initramfs。
 
@@ -102,7 +103,10 @@ omarchy-rp6/
     ├── 16-phase3-bt-polish.sh         # 安裝 rtkit/upower、部署 rp6-bt-bdaddr 與音量亮度鍵
     ├── 17-phase3-omarchy-desktop.sh   # 保護開機 hook、安裝完整 Omarchy 4.6.3 與 greetd
     ├── 18-phase3-omarchy-polish.sh    # 補齊/驗證執行期套件、polkit、migration baseline 與重開機驗證
-    └── 19-phase4-expand-rootfs.sh     # 線上安全擴容 microSD OMARCHY_ROOT 至完整容量
+    ├── 19-phase4-expand-rootfs.sh     # 線上安全擴容 microSD OMARCHY_ROOT 至完整容量
+    ├── 20-phase4-handheld-ux.sh       # OSK、InputPlumber 桌面模式、s2idle 輔助與風扇狀態
+    ├── 21-phase4-steam-fex.sh         # 原生 4 KiB Steam + FEX-Emu（可選 RetroArch / PPSSPP）
+    └── 22-phase4-verify-peripherals.sh # DP Alt Mode、耳機／麥克風與 s2idle 檢查
 ```
 
 ## 前置需求（x86_64 Arch / Omarchy 開發機）
@@ -162,6 +166,12 @@ sudo pacman -S --needed bc arch-install-scripts qemu-user-static cmake alsa-util
 
 # Phase 4A：線上擴充 microSD OMARCHY_ROOT 至完整容量（支援 --dry-run 與 --host <ip>）
 ./scripts/19-phase4-expand-rootfs.sh
+
+# Phase 4B–4D 已部署在這台機器上。尚未完成：用 Squeekboard 打字、調整風扇曲線、
+# 在 FEX 下啟動遊戲，以及 DP／耳機檢查。
+# ./scripts/20-phase4-handheld-ux.sh
+# ./scripts/21-phase4-steam-fex.sh
+# ./scripts/22-phase4-verify-peripherals.sh --host <wifi-ip>
 ```
 
 ## 重要安全提醒與致謝

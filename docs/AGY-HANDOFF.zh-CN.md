@@ -90,5 +90,10 @@
 1. ~~扩容 `OMARCHY_ROOT` 分区与文件系统至 1 TB microSD 完整容量（当前为 16 GiB 镜像大小）。~~ **已完成（2026-12-24）**：通过 `19-phase4-expand-rootfs.sh` 在线扩容至 `953.1 GiB`（`df -h /` `938G` 总量、`895G` 可用），`sfdisk --verify` 无错误，`/boot/EFI/BOOT/grub.cfg` 未改动。
 2. 掌机操作体验优化：
    - **休眠与唤醒（`s2idle`）— 已在真机验证通过（2026-12-24）**：定位到 SM8550 在 `s2idle` 下进入 `cpuidle/state1`（`cpu-sleep-*-0` PSCI/RPMh 深睡）会导致卡死或重启；已新增 [rp6-s2idle-cpuidle](../overlay/usr/lib/systemd/system-sleep/rp6-s2idle-cpuidle) 在 `pre`/`post` 休眠期间暂时切换 `state1`，并新增 [50-rp6-suspend.rules](../configs/polkit/50-rp6-suspend.rules) 允许 `wheel` 经 SSH 免密码执行 `systemctl suspend`。已完成 SSH 休眠与电源键唤醒实测（唤醒后 `state1/disable` 自动恢复为 `0`）。
-   - 待实测：屏幕虚拟键盘（OSK）、`inputplumber` 手柄／桌面模式切换与风扇曲线调校。
-3. 外接扩展与游戏验证：USB-C DP Alt Mode 外接显示器与 DP0 音频、3.5mm 耳机与麦克风实测（`22-phase4-verify-peripherals.sh`）、Steam + `fex-emu` / `fex-emu-steam`（`21-phase4-steam-fex.sh`）与原生 ARM64 模拟器／游戏测试。
+   - **桌面操作 — 已在真机确认（2026-12-24）**：摇杆、面键、右摇杆点击双向切换桌面／手柄，以及蓝色 X 关闭当前窗口（`Super+W`）都已由用户确认。Hyprland 登录时执行 `rp6-input-mode desktop`；开机 `b100a47d` 保持在 **RP6 Desktop**，没有回到 InputPlumber 的空白 Default。
+   - **背面按键 — 已在设备上，M2 尚无快捷键**：`patches/kernel/0007-arm64-dts-qcom-rp6-add-back-paddle-keys.patch` 把 M1/M2 做成 gpio-keys（GPIO 57 `BTN_Z`、GPIO 58 `BTN_C`）。正在运行的 DTB 已有这两个节点。桌面配置把 M1 对应到 `Super+Ctrl+T`。M2 目前只送出 `RightPaddle1`。
+   - **尚未完成**：在面板上实际打字确认 Squeekboard（已安装 `squeekboard` 1.43.1-6，登录会启动）。调整风扇曲线（已有 `rp6-fan-status`，曲线还没调）。
+3. 外接扩展与游戏 — **软件包已装，游玩与周边尚未验证**（2026-12-25 经 USB 检查）：
+   - 已安装：`steam` 1.0.0.87-4、`fex-emu` 与 `fex-emu-steam` 2611.1.r20261207.f6abfc287b-2。尚未安装 RetroArch 与 PPSSPP（还没跑 `21-phase4-steam-fex.sh --with-emulators`）。没有游戏启动记录。
+   - 尚未执行：`22-phase4-verify-peripherals.sh` 的 USB-C DP Alt Mode、DP0 音频，以及 3.5mm 耳机／麦克风测试。
+   - 开发中：`21-phase4-steam-fex.sh` 先试 `sudo -n`，不行才 `sudo -v`，免密码的会话不会停在交互式密码提示。

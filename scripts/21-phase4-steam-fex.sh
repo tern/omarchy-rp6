@@ -81,7 +81,7 @@ set -euo pipefail
 WITH_EMULATORS="${1:-0}"
 trap 'rm -f /tmp/rp6-phase4-steam-fex.sh /tmp/looknfeel.lua' EXIT
 
-sudo -v
+sudo -n true 2>/dev/null || sudo -v
 
 echo "=== [1/5] Verifying 4 KiB page size & recording GRUB checksum ==="
 PAGESIZE="$(getconf PAGESIZE)"

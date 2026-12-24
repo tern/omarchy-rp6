@@ -32,22 +32,23 @@ The chassis is the gray RP6 front view, with the D-pad on top and colored face b
 | Power / Thermals / Backlight | ✅ Working | `upower` (`qcom-battmgr-bat`), `omarchy-power-profiles-daemon`, `pwmfan`, `brightnessctl` (panel and RGB stick LEDs) |
 | Full Desktop | ✅ Working | `omarchy-4.6.3rc1-1` + `greetd` (`graphical.target` autologin on `tty1`) + `Quickshell` (top bar, App Grid dock, `.webp` wallpaper), `0` failed system/user units, no polkit prompts |
 | microSD Expansion | ✅ Working | `19-phase4-expand-rootfs.sh` verified online expansion of `OMARCHY_ROOT` (ext4) to the full 1 TB microSD capacity (`953.1 GiB` / `895 GiB` available) |
-| Handheld UX / Suspend | 🚧 Phase 4 | On-screen keyboard (OSK), gamepad mouse emulation / hotkeys, `s2idle` suspend/resume, and fan curve tuning |
-| External Expansion / Gaming | 🚧 Phase 4 | USB-C DP Alt Mode external display and DP0 audio, 3.5mm headset/mic testing, Steam + `fex-emu` / `fex-emu-steam` |
+| Handheld UX / Suspend | 🚧 Phase 4 | `s2idle` and desktop sticks/face buttons/right-stick toggle are verified. M1 sends `Super+Ctrl+T`; M2 has no hotkey. OSK typing and the fan curve are still open |
+| External Expansion / Gaming | 🚧 Phase 4 | `steam`, `fex-emu`, and `fex-emu-steam` are installed. Game launch, DP Alt Mode, DP0 audio, and the 3.5mm headset/mic are not verified |
 
 ## Architecture & Kernel Patches
 
 - **Userspace base**: clean `pacstrap` + official Omarchy aarch64 (`edge`) repositories
   - `[omarchy]`: `https://pkgs.omarchy.org/edge/$arch`
   - `[core]`/`[extra]`/`[alarm]`/`[aur]`: `https://arm-mirror.omarchy.org/$arch/$repo`
-- **Kernel**: `RetroidPocket/linux` (`retroidpocket/v7.3`) layered with `configs/kernel-rp6.fragment` and **6 verified patches** in `patches/kernel/` (applied idempotently by `scripts/02-build-kernel.sh`):
+- **Kernel**: `RetroidPocket/linux` (`retroidpocket/v7.3`) layered with `configs/kernel-rp6.fragment` and **7 verified patches** in `patches/kernel/` (applied idempotently by `scripts/02-build-kernel.sh`):
   1. `0001-iommu-arm-smmu-qcom-add-sm8550-mdss-identity-domain.patch` — Add `qcom,sm8550-mdss` identity domain to avoid MDSS IOMMU context faults
   2. `0002-clk-qcom-dispcc-sm8550-enable-parent-for-mdp-rcg.patch` — Enable `CLK_OPS_PARENT_ENABLE` for `disp_cc_mdss_mdp_clk_src`
   3. `0003-drm-msm-dpu-reset-dsc-cmn-main-cnf-on-disable.patch` — Clear `DSC_CMN_MAIN_CNF` when disabling DSC 1.2
   4. `0004-drm-msm-dsi-reparent-byte-pixel-src-to-xo-on-disable.patch` — Reparent byte/pixel clock sources back to XO on DSI disable
   5. `0005-drm-msm-dsi-phy-7nm-init-pll-system-muxes-on-enable.patch` — Fix Linux 7.3 regression (`cb55f39bf7b1`) by initializing `REG_DSI_7nm_PHY_PLL_SYSTEM_MUXES` on PLL enable
   6. `0006-drm-panel-vtdr6130-align-rp6-init-with-armada.patch` — Align Visionox VTDR6130 init sequence and delays with Armada
-  - `qcs8550-retroidpocket-rp6.dts` is kept unchanged from upstream (without `regulator-boot-on` on the panel rails) so cold boots perform a full power cycle reset of the panel.
+  7. `0007-arm64-dts-qcom-rp6-add-back-paddle-keys.patch` — Expose M1/M2 as gpio-keys, matching Armada OS
+  - Panel rails in `qcs8550-retroidpocket-rp6.dts` stay without `regulator-boot-on`, so a cold boot still power-cycles the panel. Patch 0007 only adds the back-paddle gpio-keys.
 - **Audio**: `RetroidPocket/audioreach-topology` (`retroidpocket/v1.0.5`) builds `SM8550-RetroidPocket-I2S-tplg.bin` + SM8550 RetroidPocket UCM2 configs from `RetroidPocket/alsa-ucm-conf` (`retroidpocket/v1.2.16`); `snd-soc-aw88166` is loaded via `/etc/modules-load.d/rp6-audio.conf`.
 - **Omarchy boot protection**: `/etc/pacman.d/hooks/90-omarchy-boot-splash.hook` and `91-omarchy-initcpio-rebuild.hook` are masked to `/dev/null`, and `overlay/etc/mkinitcpio.conf.d/zz-rp6-hooks.conf` pins `HOOKS` and `COMPRESSION="gzip"` to prevent overwriting the RP6 GRUB/initramfs.
 
@@ -102,7 +103,10 @@ omarchy-rp6/
     ├── 16-phase3-bt-polish.sh         # Install rtkit/upower, deploy rp6-bt-bdaddr and volume/brightness keys
     ├── 17-phase3-omarchy-desktop.sh   # Protect boot hooks and install full Omarchy 4.6.3 + greetd
     ├── 18-phase3-omarchy-polish.sh    # Complete/verify runtime packages, polkit, migration baseline, and reboot check
-    └── 19-phase4-expand-rootfs.sh     # Online safe expansion of microSD OMARCHY_ROOT to full capacity
+    ├── 19-phase4-expand-rootfs.sh     # Online safe expansion of microSD OMARCHY_ROOT to full capacity
+    ├── 20-phase4-handheld-ux.sh       # OSK, InputPlumber desktop mode, s2idle helper, fan status
+    ├── 21-phase4-steam-fex.sh         # Native 4 KiB Steam + FEX-Emu (optional RetroArch / PPSSPP)
+    └── 22-phase4-verify-peripherals.sh # DP Alt Mode, headset/mic, and s2idle checks
 ```
 
 ## Prerequisites (x86_64 Arch / Omarchy Host)
@@ -162,6 +166,12 @@ Connect the host to the RP6 over USB-C (`172.16.42.1`) and run in order:
 
 # Phase 4A: Online expansion of microSD OMARCHY_ROOT to full capacity (supports --dry-run and --host <ip>)
 ./scripts/19-phase4-expand-rootfs.sh
+
+# Phase 4B–4D are deployed on this unit. Still open: type on Squeekboard, tune the fan
+# curve, launch a game under FEX, and run the DP / headset checks.
+# ./scripts/20-phase4-handheld-ux.sh
+# ./scripts/21-phase4-steam-fex.sh
+# ./scripts/22-phase4-verify-peripherals.sh --host <wifi-ip>
 ```
 
 ## Important Safety Notes & Acknowledgments
