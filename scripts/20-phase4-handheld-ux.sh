@@ -194,7 +194,7 @@ if [[ "$TEST_S2IDLE" == "1" ]]; then
   sudo rm -f /tmp/rp6-rtcwake.log
   echo "Scheduling detached 6s s2idle rtcwake test (timestamp: $TS)..."
   sudo systemd-run --unit="rp6-s2idle-test-$(date +%s)" --no-block \
-    bash -c 'sleep 2; sync; rtcwake -m freeze -s 6 >/tmp/rp6-rtcwake.log 2>&1'
+    bash -c 'sleep 2; sync; rtcwake -m no -s 6 >/tmp/rp6-rtcwake.log 2>&1 && systemctl suspend -i >>/tmp/rp6-rtcwake.log 2>&1'
 fi
 
 echo "=== PHASE 4B HANDHELD UX SETUP COMPLETE ==="
@@ -264,6 +264,7 @@ if [[ "$TEST_S2IDLE" == "1" ]]; then
     echo "--- journalctl suspend/resume ---"
     TS="$(cat /tmp/rp6-s2idle-start-ts 2>/dev/null || echo "1 minute ago")"
     journalctl -b --since "$TS" --no-pager | grep -iE "PM:|suspend|resume|s2idle|ath12k|wlp1s0|dwc3|msm|dsi|error|fail" | tail -n 60 || true
-    rm -f /tmp/rp6-s2idle-start-ts /tmp/rp6-s2idle-boot-id /tmp/rp6-rtcwake.log
+    rm -f /tmp/rp6-s2idle-start-ts /tmp/rp6-s2idle-boot-id
+    rm -f /tmp/rp6-rtcwake.log 2>/dev/null || true
   '
 fi
