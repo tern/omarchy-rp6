@@ -48,9 +48,11 @@ echo "GRUB before: $BOOT_GRUB_BEFORE"
 
 echo
 echo "=== [2/6] Installing full native Omarchy & greetd-agreety ==="
+# socat is not an omarchy package dependency, but omarchy-shell talks to the
+# running shell through it. Without it, Super+Space > Apps closes and does nothing.
 sudo pacman -S --needed --noconfirm \
   omarchy greetd-agreety qt6-imageformats bluez-tools \
-  omarchy-power-profiles-daemon python-gobject
+  omarchy-power-profiles-daemon python-gobject socat
 sudo systemctl enable --now power-profiles-daemon.service
 
 echo

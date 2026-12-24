@@ -151,8 +151,10 @@ done
 
 echo
 echo "=== [4/6] Installing missing Omarchy runtime companion packages ==="
+# socat is not an omarchy package dependency, but omarchy-shell talks to the
+# running shell through it. Without it, Super+Space > Apps closes and does nothing.
 sudo pacman -S --needed --noconfirm \
-  qt6-imageformats bluez-tools omarchy-power-profiles-daemon python-gobject
+  qt6-imageformats bluez-tools omarchy-power-profiles-daemon python-gobject socat
 sudo systemctl enable --now power-profiles-daemon.service
 systemctl --user reset-failed bt-agent.service 2>/dev/null || true
 systemctl --user restart bt-agent.service 2>/dev/null || true
