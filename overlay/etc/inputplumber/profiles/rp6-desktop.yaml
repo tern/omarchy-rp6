@@ -106,21 +106,19 @@ mapping:
       - mouse:
           button: Right
 
-  - name: South Button Left Click
-    source_event:
-      gamepad:
-        button: South
-    target_events:
-      - mouse:
-          button: Left
-
-  - name: East Button Right Click
+  - name: East Button Enter
     source_event:
       gamepad:
         button: East
     target_events:
-      - mouse:
-          button: Right
+      - keyboard: KeyEnter
+
+  - name: South Button Escape
+    source_event:
+      gamepad:
+        button: South
+    target_events:
+      - keyboard: KeyEsc
 
   # Bumpers -> scroll wheel
   - name: Right Bumper Scroll Up
@@ -141,14 +139,25 @@ mapping:
           wheel:
             direction: down
 
-  # Left Stick Click -> middle click
-  - name: Left Thumb Middle Click
+  # Left Stick Click (L3) -> Super + Ctrl + T
+  - name: Left Thumb Super+Ctrl+T
     source_event:
       gamepad:
         button: LeftStick
     target_events:
-      - mouse:
-          button: Middle
+      - keyboard: KeyLeftMeta
+      - keyboard: KeyLeftCtrl
+      - keyboard: KeyT
+
+  # Back-left paddle (M1, BTN_Z), not the stick click.
+  - name: Left Back Super+Ctrl+T
+    source_event:
+      gamepad:
+        button: LeftPaddle1
+    target_events:
+      - keyboard: KeyLeftMeta
+      - keyboard: KeyLeftCtrl
+      - keyboard: KeyT
 
   # Utility & editing keys
   - name: Start Enter
@@ -172,12 +181,13 @@ mapping:
     target_events:
       - keyboard: KeyBackspace
 
-  - name: West Space
+  - name: X Button Close
     source_event:
       gamepad:
         button: West
     target_events:
-      - keyboard: KeySpace
+      - keyboard: KeyLeftMeta
+      - keyboard: KeyW
 
   # Omarchy & RP6 hotkeys
   - name: Guide Omarchy Menu

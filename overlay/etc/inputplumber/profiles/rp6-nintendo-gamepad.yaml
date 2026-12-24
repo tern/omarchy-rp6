@@ -1,0 +1,84 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/ShadowBlip/InputPlumber/main/rootfs/usr/share/inputplumber/schema/device_profile_v1.json
+version: 1
+kind: DeviceProfile
+name: RP6 Nintendo Gamepad
+description: Retroid Pocket 6 gamepad profile with Nintendo physical ABXY layout (East=South, South=East, North=West, West=North)
+
+mapping:
+  - name: Nintendo A (East -> South)
+    source_event:
+      gamepad:
+        button: East
+    target_events:
+      - gamepad:
+          button: South
+
+  - name: Nintendo B (South -> East)
+    source_event:
+      gamepad:
+        button: South
+    target_events:
+      - gamepad:
+          button: East
+
+  - name: Nintendo X (North -> West)
+    source_event:
+      gamepad:
+        button: North
+    target_events:
+      - gamepad:
+          button: West
+
+  - name: Nintendo Y (West -> North)
+    source_event:
+      gamepad:
+        button: West
+    target_events:
+      - gamepad:
+          button: North
+
+  - name: LeftTop
+    source_event:
+      gamepad:
+        button: LeftTop
+    target_events:
+      - gamepad:
+          button: LeftPaddle1
+
+  - name: RightTop
+    source_event:
+      gamepad:
+        button: RightTop
+    target_events:
+      - gamepad:
+          button: RightPaddle1
+
+  - name: Keyboard
+    source_event:
+      gamepad:
+        button: Keyboard
+    target_events:
+      - gamepad:
+          button: Guide
+      - gamepad:
+          button: North
+
+  - name: QuickAccess2
+    source_event:
+      gamepad:
+        button: QuickAccess2
+    target_events:
+      - gamepad:
+          button: Screenshot
+
+  # Same chord as rp6-desktop.yaml. Hyprland binds Super+Shift+G to
+  # `rp6-input-mode toggle`, so one right-stick click leaves this profile
+  # and the next click returns to it.
+  - name: Right Thumb Mode Toggle
+    source_event:
+      gamepad:
+        button: RightStick
+    target_events:
+      - keyboard: KeyLeftMeta
+      - keyboard: KeyLeftShift
+      - keyboard: KeyG

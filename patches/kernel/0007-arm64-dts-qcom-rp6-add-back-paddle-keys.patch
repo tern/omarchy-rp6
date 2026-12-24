@@ -1,0 +1,41 @@
+Expose RP6 back paddles M1/M2 as gpio-keys, matching Armada OS.
+
+diff --git i/arch/arm64/boot/dts/qcom/qcs8550-retroidpocket-rp6.dts w/arch/arm64/boot/dts/qcom/qcs8550-retroidpocket-rp6.dts
+index 100db3df8..952254a45 100644
+--- i/arch/arm64/boot/dts/qcom/qcs8550-retroidpocket-rp6.dts
++++ w/arch/arm64/boot/dts/qcom/qcs8550-retroidpocket-rp6.dts
+@@ -62,6 +62,34 @@ &gamepad {
+ 	axis-range = <1024>;
+ };
+ 
++&{/gpio-keys} {
++	pinctrl-0 = <&volume_up_n>, <&paddle_keys_default>;
++
++	key-paddle-left {
++		label = "Back Paddle Left";
++		debounce-interval = <15>;
++		gpios = <&tlmm 57 GPIO_ACTIVE_LOW>;
++		linux,code = <BTN_Z>;
++	};
++
++	key-paddle-right {
++		label = "Back Paddle Right";
++		debounce-interval = <15>;
++		gpios = <&tlmm 58 GPIO_ACTIVE_LOW>;
++		linux,code = <BTN_C>;
++	};
++};
++
++&tlmm {
++	paddle_keys_default: paddle-keys-default-state {
++		pins = "gpio57", "gpio58";
++		function = "gpio";
++		bias-pull-up;
++		drive-strength = <2>;
++		input-enable;
++	};
++};
++
+ &i2c0 {
+ 	htr3212l: led-controller@3c {
+ 		compatible = "heroic,htr3212";

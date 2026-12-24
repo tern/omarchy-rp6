@@ -51,6 +51,7 @@ done
 REQUIRED_FILES=(
   "$WORKDIR/overlay/etc/inputplumber/devices.d/40-retroid_pocket6.yaml"
   "$WORKDIR/overlay/etc/inputplumber/profiles/rp6-desktop.yaml"
+  "$WORKDIR/overlay/etc/inputplumber/profiles/rp6-nintendo-gamepad.yaml"
   "$WORKDIR/overlay/etc/systemd/sleep.conf.d/10-rp6-s2idle.conf"
   "$WORKDIR/overlay/etc/tmpfiles.d/10-rp6-s2idle.conf"
   "$WORKDIR/overlay/usr/lib/systemd/system-sleep/rp6-s2idle-cpuidle"
@@ -111,6 +112,7 @@ echo
 echo "=== [2/6] Installing InputPlumber configs, udev rules, s2idle config & helpers ==="
 sudo install -Dm644 "$STAGE/40-retroid_pocket6.yaml" /etc/inputplumber/devices.d/40-retroid_pocket6.yaml
 sudo install -Dm644 "$STAGE/rp6-desktop.yaml" /etc/inputplumber/profiles/rp6-desktop.yaml
+sudo install -Dm644 "$STAGE/rp6-nintendo-gamepad.yaml" /etc/inputplumber/profiles/rp6-nintendo-gamepad.yaml
 sudo install -Dm644 "$STAGE/99-rp6-gamepad.rules" /etc/udev/rules.d/99-rp6-gamepad.rules
 sudo install -Dm644 "$STAGE/10-rp6-s2idle.conf.sleep" /etc/systemd/sleep.conf.d/10-rp6-s2idle.conf
 sudo install -Dm644 "$STAGE/10-rp6-s2idle.conf.tmpfiles" /etc/tmpfiles.d/10-rp6-s2idle.conf
@@ -205,6 +207,7 @@ trap 'rm -f "$REMOTE_SCRIPT"; rm -rf "$STAGE_LOCAL"' EXIT
 
 cp "$WORKDIR/overlay/etc/inputplumber/devices.d/40-retroid_pocket6.yaml" "$STAGE_LOCAL/"
 cp "$WORKDIR/overlay/etc/inputplumber/profiles/rp6-desktop.yaml" "$STAGE_LOCAL/"
+cp "$WORKDIR/overlay/etc/inputplumber/profiles/rp6-nintendo-gamepad.yaml" "$STAGE_LOCAL/"
 cp "$WORKDIR/overlay/etc/udev/rules.d/99-rp6-gamepad.rules" "$STAGE_LOCAL/"
 cp "$WORKDIR/overlay/etc/systemd/sleep.conf.d/10-rp6-s2idle.conf" "$STAGE_LOCAL/10-rp6-s2idle.conf.sleep"
 cp "$WORKDIR/overlay/etc/tmpfiles.d/10-rp6-s2idle.conf" "$STAGE_LOCAL/10-rp6-s2idle.conf.tmpfiles"

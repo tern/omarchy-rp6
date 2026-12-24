@@ -4,7 +4,7 @@ set -euo pipefail
 
 ACTION="${1:-toggle}"
 DESKTOP_PROFILE="/etc/inputplumber/profiles/rp6-desktop.yaml"
-GAMEPAD_PROFILE="/usr/share/inputplumber/profiles/default.yaml"
+GAMEPAD_PROFILE="/etc/inputplumber/profiles/rp6-nintendo-gamepad.yaml"
 BUS="org.shadowblip.InputPlumber"
 IFACE="org.shadowblip.Input.CompositeDevice"
 
@@ -47,16 +47,34 @@ set_profile() {
 
 CURRENT="$(get_profile_name "$DEV")"
 
+# One physical click can be delivered twice when the profile reloads while
+# the stick is still down. Ignore a second toggle inside this window.
+toggle_allowed() {
+  local stamp now prev
+  stamp="${XDG_RUNTIME_DIR:-/tmp}/rp6-input-mode.debounce"
+  now="$(date +%s%3N)"
+  if [[ -f "$stamp" ]]; then
+    prev="$(<"$stamp")"
+    if [[ "$prev" =~ ^[0-9]+$ ]] && (( now - prev < 300 )); then
+      return 1
+    fi
+  fi
+  printf '%s\n' "$now" >"$stamp"
+}
+
 case "$ACTION" in
   desktop)
     set_profile "$DESKTOP_PROFILE" "Desktop (Mouse/Keys)"
     ;;
   gamepad)
-    set_profile "$GAMEPAD_PROFILE" "Gamepad (Default)"
+    set_profile "$GAMEPAD_PROFILE" "Gamepad (Nintendo)"
     ;;
   toggle)
+    if ! toggle_allowed; then
+      exit 0
+    fi
     if [[ "$CURRENT" == "RP6 Desktop" ]]; then
-      set_profile "$GAMEPAD_PROFILE" "Gamepad (Default)"
+      set_profile "$GAMEPAD_PROFILE" "Gamepad (Nintendo)"
     else
       set_profile "$DESKTOP_PROFILE" "Desktop (Mouse/Keys)"
     fi
