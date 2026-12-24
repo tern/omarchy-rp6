@@ -1,0 +1,207 @@
+version: 1
+kind: DeviceProfile
+name: RP6 Desktop
+description: Retroid Pocket 6 desktop mouse, scroll, OSK, and Omarchy hotkey profile
+
+mapping:
+  # Right Stick -> mouse cursor
+  - name: Right Stick Mouse
+    source_event:
+      gamepad:
+        axis:
+          name: RightStick
+    target_events:
+      - mouse:
+          motion:
+            speed_pps: 800
+
+  # Left Stick -> arrow keys
+  - name: Left Stick Up
+    source_event:
+      gamepad:
+        axis:
+          name: LeftStick
+          direction: up
+          deadzone: 0.3
+    target_events:
+      - keyboard: KeyUp
+
+  - name: Left Stick Down
+    source_event:
+      gamepad:
+        axis:
+          name: LeftStick
+          direction: down
+          deadzone: 0.3
+    target_events:
+      - keyboard: KeyDown
+
+  - name: Left Stick Left
+    source_event:
+      gamepad:
+        axis:
+          name: LeftStick
+          direction: left
+          deadzone: 0.3
+    target_events:
+      - keyboard: KeyLeft
+
+  - name: Left Stick Right
+    source_event:
+      gamepad:
+        axis:
+          name: LeftStick
+          direction: right
+          deadzone: 0.3
+    target_events:
+      - keyboard: KeyRight
+
+  # D-Pad -> arrow keys
+  - name: D-Pad Up
+    source_event:
+      gamepad:
+        button: DPadUp
+    target_events:
+      - keyboard: KeyUp
+
+  - name: D-Pad Down
+    source_event:
+      gamepad:
+        button: DPadDown
+    target_events:
+      - keyboard: KeyDown
+
+  - name: D-Pad Left
+    source_event:
+      gamepad:
+        button: DPadLeft
+    target_events:
+      - keyboard: KeyLeft
+
+  - name: D-Pad Right
+    source_event:
+      gamepad:
+        button: DPadRight
+    target_events:
+      - keyboard: KeyRight
+
+  # Triggers & face buttons -> mouse clicks
+  - name: Right Trigger Click
+    source_event:
+      gamepad:
+        trigger:
+          name: RightTrigger
+          deadzone: 0.2
+    target_events:
+      - mouse:
+          button: Left
+
+  - name: Left Trigger Click
+    source_event:
+      gamepad:
+        trigger:
+          name: LeftTrigger
+          deadzone: 0.2
+    target_events:
+      - mouse:
+          button: Right
+
+  - name: South Button Left Click
+    source_event:
+      gamepad:
+        button: South
+    target_events:
+      - mouse:
+          button: Left
+
+  - name: East Button Right Click
+    source_event:
+      gamepad:
+        button: East
+    target_events:
+      - mouse:
+          button: Right
+
+  # Bumpers -> scroll wheel
+  - name: Right Bumper Scroll Up
+    source_event:
+      gamepad:
+        button: RightBumper
+    target_events:
+      - mouse:
+          wheel:
+            direction: up
+
+  - name: Left Bumper Scroll Down
+    source_event:
+      gamepad:
+        button: LeftBumper
+    target_events:
+      - mouse:
+          wheel:
+            direction: down
+
+  # Left Stick Click -> middle click
+  - name: Left Thumb Middle Click
+    source_event:
+      gamepad:
+        button: LeftStick
+    target_events:
+      - mouse:
+          button: Middle
+
+  # Utility & editing keys
+  - name: Start Enter
+    source_event:
+      gamepad:
+        button: Start
+    target_events:
+      - keyboard: KeyEnter
+
+  - name: Select Escape
+    source_event:
+      gamepad:
+        button: Select
+    target_events:
+      - keyboard: KeyEsc
+
+  - name: North Backspace
+    source_event:
+      gamepad:
+        button: North
+    target_events:
+      - keyboard: KeyBackspace
+
+  - name: West Space
+    source_event:
+      gamepad:
+        button: West
+    target_events:
+      - keyboard: KeySpace
+
+  # Omarchy & RP6 hotkeys
+  - name: Guide Omarchy Menu
+    source_event:
+      gamepad:
+        button: Guide
+    target_events:
+      - keyboard: KeyLeftMeta
+      - keyboard: KeySpace
+
+  - name: QuickAccess OSK Toggle
+    source_event:
+      gamepad:
+        button: QuickAccess
+    target_events:
+      - keyboard: KeyLeftMeta
+      - keyboard: KeyLeftShift
+      - keyboard: KeyK
+
+  - name: Right Thumb Mode Toggle
+    source_event:
+      gamepad:
+        button: RightStick
+    target_events:
+      - keyboard: KeyLeftMeta
+      - keyboard: KeyLeftShift
+      - keyboard: KeyG

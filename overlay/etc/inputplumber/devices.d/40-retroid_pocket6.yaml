@@ -1,0 +1,39 @@
+# Override upstream 50-retroid_pocket6.yaml (which matches "AYN Odin2 Gamepad"
+# and omits the virtual mouse target needed for desktop navigation).
+version: 1
+kind: CompositeDevice
+name: Retroid Pocket 6
+
+options:
+  auto_manage: true
+
+matches:
+  - udev:
+      sys_path: /sys/firmware/devicetree/base
+      attributes:
+        - name: compatible
+          value: retroidpocket,rp6
+
+source_devices:
+  - group: gamepad
+    evdev:
+      name: RetroidPocket Gamepad
+      phys_path: rsinput-gamepad/input0
+      vendor_id: "2020"
+      product_id: "3001"
+      handler: event*
+    capability_map_id: rsinput1
+
+  - group: gamepad
+    evdev:
+      name: gpio-keys
+      phys_path: gpio-keys/input0
+      handler: event*
+    capability_map_id: rsinput1
+
+target_devices:
+  - xbox-elite
+  - mouse
+  # gpio-keys node is shared between gamepad and volume up key,
+  # we need keyboard target here for volume up and desktop hotkeys to work.
+  - keyboard

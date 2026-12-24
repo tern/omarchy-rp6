@@ -1,0 +1,9 @@
+// Allow wheel users on RP6 to suspend from non-seat sessions (e.g., USB/Wi-Fi SSH)
+// without interactive polkit authentication.
+polkit.addRule(function(action, subject) {
+    if ((action.id === "org.freedesktop.login1.suspend" ||
+         action.id === "org.freedesktop.login1.suspend-multiple-sessions") &&
+        subject.isInGroup("wheel")) {
+        return polkit.Result.YES;
+    }
+});

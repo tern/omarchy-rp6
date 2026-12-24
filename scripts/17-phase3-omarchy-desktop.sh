@@ -13,8 +13,9 @@ LOOKNFEEL_LUA="$WORKDIR/configs/omarchy-hypr/looknfeel.lua"
 GREETD_CONF="$WORKDIR/overlay/etc/greetd/config.toml"
 MKINITCPIO_OVERRIDE="$WORKDIR/overlay/etc/mkinitcpio.conf.d/zz-rp6-hooks.conf"
 POLKIT_NM_RULE="$WORKDIR/configs/polkit/50-rp6-networkmanager.rules"
+POLKIT_SUSPEND_RULE="$WORKDIR/configs/polkit/50-rp6-suspend.rules"
 
-for f in "$MONITORS_LUA" "$INPUT_LUA" "$LOOKNFEEL_LUA" "$GREETD_CONF" "$MKINITCPIO_OVERRIDE" "$POLKIT_NM_RULE"; do
+for f in "$MONITORS_LUA" "$INPUT_LUA" "$LOOKNFEEL_LUA" "$GREETD_CONF" "$MKINITCPIO_OVERRIDE" "$POLKIT_NM_RULE" "$POLKIT_SUSPEND_RULE"; do
   if [[ ! -f "$f" ]]; then
     echo "ERROR: missing required file: $f" >&2
     exit 1
@@ -28,7 +29,7 @@ trap 'rm -f "$REMOTE_SCRIPT"' EXIT
 
 cat >"$REMOTE_SCRIPT" <<'REMOTE'
 set -euo pipefail
-trap 'rm -f /tmp/rp6-phase3-omarchy.sh /tmp/monitors.lua /tmp/input.lua /tmp/looknfeel.lua /tmp/config.toml /tmp/zz-rp6-hooks.conf /tmp/50-rp6-networkmanager.rules' EXIT
+trap 'rm -f /tmp/rp6-phase3-omarchy.sh /tmp/monitors.lua /tmp/input.lua /tmp/looknfeel.lua /tmp/config.toml /tmp/zz-rp6-hooks.conf /tmp/50-rp6-networkmanager.rules /tmp/50-rp6-suspend.rules' EXIT
 
 sudo -v
 
@@ -41,6 +42,7 @@ if [[ ! -d /etc/polkit-1/rules.d ]]; then
   sudo install -d -m 0750 -o root -g polkitd /etc/polkit-1/rules.d
 fi
 sudo install -m 0644 /tmp/50-rp6-networkmanager.rules /etc/polkit-1/rules.d/50-rp6-networkmanager.rules
+sudo install -m 0644 /tmp/50-rp6-suspend.rules /etc/polkit-1/rules.d/50-rp6-suspend.rules
 BOOT_GRUB_BEFORE="$(sudo sha256sum /boot/EFI/BOOT/grub.cfg)"
 echo "GRUB before: $BOOT_GRUB_BEFORE"
 
@@ -170,6 +172,7 @@ scp -o StrictHostKeyChecking=accept-new \
   "$GREETD_CONF" \
   "$MKINITCPIO_OVERRIDE" \
   "$POLKIT_NM_RULE" \
+  "$POLKIT_SUSPEND_RULE" \
   "${RP6_TARGET}:/tmp/"
 scp -o StrictHostKeyChecking=accept-new \
   "$REMOTE_SCRIPT" \

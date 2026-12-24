@@ -1,0 +1,79 @@
+#!/usr/bin/env bash
+# Toggle or control Squeekboard OSK on RP6 via session D-Bus (sm.puri.OSK0).
+set -euo pipefail
+
+ACTION="${1:-toggle}"
+USER_UID="$(id -u)"
+export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/${USER_UID}}"
+export DBUS_SESSION_BUS_ADDRESS="${DBUS_SESSION_BUS_ADDRESS:-unix:path=${XDG_RUNTIME_DIR}/bus}"
+
+wait_for_osk() {
+  for _ in $(seq 1 30); do
+    if busctl --user get-property sm.puri.OSK0 /sm/puri/OSK0 sm.puri.OSK0 Visible >/dev/null 2>&1; then
+      return 0
+    fi
+    sleep 0.1
+  done
+  return 1
+}
+
+ensure_running() {
+  if busctl --user get-property sm.puri.OSK0 /sm/puri/OSK0 sm.puri.OSK0 Visible >/dev/null 2>&1; then
+    return 0
+  fi
+
+  if [[ -z "${WAYLAND_DISPLAY:-}" ]]; then
+    WAYLAND_DISPLAY="$(ls -t "${XDG_RUNTIME_DIR}"/wayland-* 2>/dev/null | grep -v '\.lock$' | head -n 1 | xargs -r basename || true)"
+    export WAYLAND_DISPLAY
+  fi
+  if [[ -z "${WAYLAND_DISPLAY:-}" ]]; then
+    echo "ERROR: WAYLAND_DISPLAY not found in ${XDG_RUNTIME_DIR}" >&2
+    exit 1
+  fi
+
+  if ! pgrep -x squeekboard >/dev/null 2>&1; then
+    nohup squeekboard >/dev/null 2>&1 </dev/null &
+  fi
+
+  if ! wait_for_osk; then
+    echo "ERROR: sm.puri.OSK0 did not appear on D-Bus within 3s" >&2
+    exit 1
+  fi
+}
+
+get_visible() {
+  local prop
+  prop="$(busctl --user get-property sm.puri.OSK0 /sm/puri/OSK0 sm.puri.OSK0 Visible)"
+  awk '{print $2}' <<<"$prop"
+}
+
+case "$ACTION" in
+  show)
+    ensure_running
+    busctl --user call sm.puri.OSK0 /sm/puri/OSK0 sm.puri.OSK0 SetVisible b true
+    ;;
+  hide)
+    if busctl --user get-property sm.puri.OSK0 /sm/puri/OSK0 sm.puri.OSK0 Visible >/dev/null 2>&1; then
+      busctl --user call sm.puri.OSK0 /sm/puri/OSK0 sm.puri.OSK0 SetVisible b false
+    fi
+    ;;
+  toggle)
+    ensure_running
+    if [[ "$(get_visible)" == "true" ]]; then
+      busctl --user call sm.puri.OSK0 /sm/puri/OSK0 sm.puri.OSK0 SetVisible b false
+    else
+      busctl --user call sm.puri.OSK0 /sm/puri/OSK0 sm.puri.OSK0 SetVisible b true
+    fi
+    ;;
+  status)
+    if busctl --user get-property sm.puri.OSK0 /sm/puri/OSK0 sm.puri.OSK0 Visible >/dev/null 2>&1; then
+      get_visible
+    else
+      echo "stopped"
+    fi
+    ;;
+  *)
+    echo "Usage: $0 [toggle|show|hide|status]" >&2
+    exit 1
+    ;;
+esac

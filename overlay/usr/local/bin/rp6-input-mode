@@ -1,0 +1,71 @@
+#!/usr/bin/env bash
+# Switch InputPlumber active profile between RP6 Desktop (mouse/keys) and Default (gamepad).
+set -euo pipefail
+
+ACTION="${1:-toggle}"
+DESKTOP_PROFILE="/etc/inputplumber/profiles/rp6-desktop.yaml"
+GAMEPAD_PROFILE="/usr/share/inputplumber/profiles/default.yaml"
+BUS="org.shadowblip.InputPlumber"
+IFACE="org.shadowblip.Input.CompositeDevice"
+
+find_device() {
+  busctl tree --list "$BUS" 2>/dev/null | grep -E '/CompositeDevice[0-9]+$' | head -n 1 || true
+}
+
+get_profile_name() {
+  local dev="$1"
+  local raw
+  raw="$(busctl get-property "$BUS" "$dev" "$IFACE" ProfileName)"
+  raw="${raw#s \"}"
+  echo "${raw%\"}"
+}
+
+notify() {
+  local msg="$1"
+  if command -v notify-send >/dev/null 2>&1; then
+    notify-send -a "RP6 Input" "$msg" 2>/dev/null || true
+  fi
+  echo "$msg"
+}
+
+DEV="$(find_device)"
+if [[ -z "$DEV" ]]; then
+  echo "ERROR: No InputPlumber CompositeDevice found on system D-Bus." >&2
+  exit 1
+fi
+
+set_profile() {
+  local path="$1"
+  local label="$2"
+  if [[ ! -f "$path" ]]; then
+    echo "ERROR: Profile not found: $path" >&2
+    exit 1
+  fi
+  busctl call "$BUS" "$DEV" "$IFACE" LoadProfilePath s "$path" >/dev/null
+  notify "Input mode: $label"
+}
+
+CURRENT="$(get_profile_name "$DEV")"
+
+case "$ACTION" in
+  desktop)
+    set_profile "$DESKTOP_PROFILE" "Desktop (Mouse/Keys)"
+    ;;
+  gamepad)
+    set_profile "$GAMEPAD_PROFILE" "Gamepad (Default)"
+    ;;
+  toggle)
+    if [[ "$CURRENT" == "RP6 Desktop" ]]; then
+      set_profile "$GAMEPAD_PROFILE" "Gamepad (Default)"
+    else
+      set_profile "$DESKTOP_PROFILE" "Desktop (Mouse/Keys)"
+    fi
+    ;;
+  status)
+    echo "$DEV: $CURRENT"
+    ;;
+  *)
+    echo "Usage: $0 [toggle|desktop|gamepad|status]" >&2
+    exit 1
+    ;;
+esac

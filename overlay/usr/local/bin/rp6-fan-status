@@ -1,0 +1,90 @@
+#!/usr/bin/env bash
+# Inspect RP6 pwm-fan status and key thermal zones; optionally spin-test fan (--test).
+set -euo pipefail
+
+DO_TEST=0
+if [[ "${1:-}" == "--test" ]]; then
+  DO_TEST=1
+elif [[ -n "${1:-}" ]]; then
+  echo "Usage: $0 [--test]" >&2
+  exit 1
+fi
+
+FAN_HWMON=""
+for n in /sys/class/hwmon/hwmon*/name; do
+  [[ -f "$n" ]] || continue
+  if [[ "$(cat "$n")" == "pwmfan" ]]; then
+    FAN_HWMON="$(dirname "$n")"
+    break
+  fi
+done
+
+FAN_CDEV=""
+for t in /sys/class/thermal/cooling_device*/type; do
+  [[ -f "$t" ]] || continue
+  if [[ "$(cat "$t")" == "pwm-fan" ]]; then
+    FAN_CDEV="$(dirname "$t")"
+    break
+  fi
+done
+
+print_status() {
+  if [[ -n "$FAN_HWMON" ]]; then
+    echo "hwmon:   $FAN_HWMON"
+    echo "pwm1:    $(cat "$FAN_HWMON/pwm1" 2>/dev/null || echo n/a) (enable=$(cat "$FAN_HWMON/pwm1_enable" 2>/dev/null || echo n/a))"
+    echo "rpm:     $(cat "$FAN_HWMON/fan1_input" 2>/dev/null || echo n/a)"
+  else
+    echo "hwmon:   pwmfan not found"
+  fi
+
+  if [[ -n "$FAN_CDEV" ]]; then
+    echo "cooling: $FAN_CDEV ($(cat "$FAN_CDEV/cur_state" 2>/dev/null || echo n/a)/$(cat "$FAN_CDEV/max_state" 2>/dev/null || echo n/a))"
+  fi
+
+  echo "temps:"
+  for n in /sys/class/hwmon/hwmon*/name; do
+    [[ -f "$n" ]] || continue
+    name="$(cat "$n")"
+    case "$name" in
+      cpuss0_thermal|gpuss_0_thermal|qcom_battmgr_bat)
+        dir="$(dirname "$n")"
+        if [[ -f "$dir/temp1_input" ]]; then
+          raw="$(cat "$dir/temp1_input")"
+          echo "  $name: $((raw / 1000)).$(((raw % 1000) / 100)) C"
+        fi
+        ;;
+    esac
+  done
+}
+
+print_status
+
+if [[ "$DO_TEST" == "1" ]]; then
+  if [[ -z "$FAN_HWMON" ]]; then
+    echo "ERROR: pwmfan hwmon node not found." >&2
+    exit 1
+  fi
+  ORIG_PWM="$(cat "$FAN_HWMON/pwm1")"
+  restore_pwm() {
+    if [[ -w "$FAN_HWMON/pwm1" ]]; then
+      echo "$ORIG_PWM" >"$FAN_HWMON/pwm1"
+    else
+      echo "$ORIG_PWM" | sudo tee "$FAN_HWMON/pwm1" >/dev/null
+    fi
+  }
+  trap restore_pwm EXIT
+
+  echo
+  echo "Spin-testing pwm-fan at pwm1=128 for 2s..."
+  if [[ -w "$FAN_HWMON/pwm1" ]]; then
+    echo 128 >"$FAN_HWMON/pwm1"
+  else
+    echo 128 | sudo tee "$FAN_HWMON/pwm1" >/dev/null
+  fi
+  sleep 2
+  echo "rpm (at pwm1=128): $(cat "$FAN_HWMON/fan1_input")"
+  restore_pwm
+  trap - EXIT
+  sleep 1
+  echo "rpm (restored to pwm1=$ORIG_PWM): $(cat "$FAN_HWMON/fan1_input")"
+fi

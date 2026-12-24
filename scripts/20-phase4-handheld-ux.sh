@@ -1,0 +1,269 @@
+#!/usr/bin/env bash
+# Phase 4B: Deploy handheld UX stack on RP6:
+#   - Squeekboard Wayland OSK + rp6-osk-toggle (D-Bus sm.puri.OSK0)
+#   - InputPlumber RP6 device override + desktop mouse/hotkey profile + rp6-input-mode
+#   - s2idle default sleep mode (without touching /boot/EFI/BOOT/grub.cfg)
+#   - rp6-fan-status helper & spin test
+#   - Omarchy Hyprland Lua overrides (autostart, bindings, looknfeel)
+set -euo pipefail
+
+WORKDIR="$(cd "$(dirname "$0")/.." && pwd)"
+RP6_HOST=""
+TEST_S2IDLE=0
+
+usage() {
+  cat <<'EOF'
+Usage: ./scripts/20-phase4-handheld-ux.sh [--host <ip-or-host>] [--test-s2idle]
+
+Options:
+  --host <ip>    Connect to RP6 at the specified IP/host instead of auto-detecting
+                 USB-C (172.16.42.1).
+  --test-s2idle  Trigger a 6-second rtcwake s2idle suspend/resume check at the end.
+EOF
+}
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --host)
+      if [[ $# -lt 2 ]]; then
+        echo "ERROR: --host requires an IP or hostname" >&2
+        exit 1
+      fi
+      RP6_HOST="$2"
+      shift 2
+      ;;
+    --test-s2idle)
+      TEST_S2IDLE=1
+      shift
+      ;;
+    -h|--help)
+      usage
+      exit 0
+      ;;
+    *)
+      echo "ERROR: unknown argument: $1" >&2
+      usage >&2
+      exit 1
+      ;;
+  esac
+done
+
+REQUIRED_FILES=(
+  "$WORKDIR/overlay/etc/inputplumber/devices.d/40-retroid_pocket6.yaml"
+  "$WORKDIR/overlay/etc/inputplumber/profiles/rp6-desktop.yaml"
+  "$WORKDIR/overlay/etc/systemd/sleep.conf.d/10-rp6-s2idle.conf"
+  "$WORKDIR/overlay/etc/tmpfiles.d/10-rp6-s2idle.conf"
+  "$WORKDIR/overlay/usr/lib/systemd/system-sleep/rp6-s2idle-cpuidle"
+  "$WORKDIR/overlay/etc/udev/rules.d/99-rp6-gamepad.rules"
+  "$WORKDIR/overlay/usr/local/bin/rp6-osk-toggle"
+  "$WORKDIR/overlay/usr/local/bin/rp6-input-mode"
+  "$WORKDIR/overlay/usr/local/bin/rp6-fan-status"
+  "$WORKDIR/configs/omarchy-hypr/autostart.lua"
+  "$WORKDIR/configs/omarchy-hypr/bindings.lua"
+  "$WORKDIR/configs/omarchy-hypr/looknfeel.lua"
+)
+for f in "${REQUIRED_FILES[@]}"; do
+  if [[ ! -f "$f" ]]; then
+    echo "ERROR: missing required file: $f" >&2
+    exit 1
+  fi
+done
+
+if [[ -z "$RP6_HOST" ]]; then
+  if "$WORKDIR/scripts/09-usb-ssh-rp6.sh" --setup-only >/dev/null 2>&1; then
+    RP6_HOST="172.16.42.1"
+    echo "Using RP6 over USB-C debug link: $RP6_HOST"
+  else
+    echo "ERROR: RP6 USB-C debug link (172.16.42.1) is not reachable." >&2
+    echo "Connect USB-C or pass --host <rp6-wifi-ip>." >&2
+    exit 1
+  fi
+fi
+
+RP6_USER="${RP6_USER:-${USER}}"
+RP6_TARGET="${RP6_USER}@${RP6_HOST}"
+
+if ! ssh -o BatchMode=yes -o StrictHostKeyChecking=accept-new -o ConnectTimeout=5 "$RP6_TARGET" true >/dev/null 2>&1; then
+  if ! ping -c1 -W2 "$RP6_HOST" >/dev/null 2>&1; then
+    echo "ERROR: RP6 is unreachable at $RP6_HOST (neither SSH nor ping responded)." >&2
+    exit 1
+  fi
+  echo "WARN: ping reached $RP6_HOST, continuing with interactive SSH..."
+fi
+
+REMOTE_SCRIPT="$(mktemp "${TMPDIR:-/tmp}/rp6-phase4-ux.XXXXXX.sh")"
+trap 'rm -f "$REMOTE_SCRIPT"' EXIT
+
+cat >"$REMOTE_SCRIPT" <<'REMOTE'
+set -euo pipefail
+TEST_S2IDLE="${1:-0}"
+STAGE="/tmp/rp6-phase4-ux-stage"
+trap 'rm -rf "$STAGE" /tmp/rp6-phase4-ux.sh' EXIT
+
+sudo -v
+
+echo "=== [1/6] Recording GRUB checksum & installing squeekboard + inputplumber ==="
+GRUB_BEFORE="$(sudo sha256sum /boot/EFI/BOOT/grub.cfg)"
+echo "GRUB before: $GRUB_BEFORE"
+sudo pacman -S --needed --noconfirm squeekboard libbsd inputplumber
+
+echo
+echo "=== [2/6] Installing InputPlumber configs, udev rules, s2idle config & helpers ==="
+sudo install -Dm644 "$STAGE/40-retroid_pocket6.yaml" /etc/inputplumber/devices.d/40-retroid_pocket6.yaml
+sudo install -Dm644 "$STAGE/rp6-desktop.yaml" /etc/inputplumber/profiles/rp6-desktop.yaml
+sudo install -Dm644 "$STAGE/99-rp6-gamepad.rules" /etc/udev/rules.d/99-rp6-gamepad.rules
+sudo install -Dm644 "$STAGE/10-rp6-s2idle.conf.sleep" /etc/systemd/sleep.conf.d/10-rp6-s2idle.conf
+sudo install -Dm644 "$STAGE/10-rp6-s2idle.conf.tmpfiles" /etc/tmpfiles.d/10-rp6-s2idle.conf
+sudo install -Dm755 "$STAGE/rp6-s2idle-cpuidle" /usr/lib/systemd/system-sleep/rp6-s2idle-cpuidle
+
+sudo install -Dm755 "$STAGE/rp6-osk-toggle" /usr/local/bin/rp6-osk-toggle
+sudo install -Dm755 "$STAGE/rp6-input-mode" /usr/local/bin/rp6-input-mode
+sudo install -Dm755 "$STAGE/rp6-fan-status" /usr/local/bin/rp6-fan-status
+
+mkdir -p "$HOME/.config/hypr"
+install -m644 "$STAGE/autostart.lua" "$HOME/.config/hypr/autostart.lua"
+install -m644 "$STAGE/bindings.lua" "$HOME/.config/hypr/bindings.lua"
+install -m644 "$STAGE/looknfeel.lua" "$HOME/.config/hypr/looknfeel.lua"
+
+sudo udevadm control --reload-rules
+sudo udevadm trigger --subsystem-match=input --subsystem-match=misc || true
+sudo systemd-tmpfiles --create /etc/tmpfiles.d/10-rp6-s2idle.conf
+echo "mem_sleep: $(cat /sys/power/mem_sleep)"
+
+echo
+echo "=== [3/6] Enabling InputPlumber service & verifying composite device ==="
+sudo systemctl enable --now inputplumber.service
+if systemctl list-unit-files inputplumber-suspend.service >/dev/null 2>&1; then
+  sudo systemctl enable inputplumber-suspend.service || true
+fi
+sudo systemctl restart inputplumber.service
+sleep 2
+systemctl is-active inputplumber.service
+echo "CompositeDevice tree:"
+busctl tree --list org.shadowblip.InputPlumber 2>/dev/null | grep -E 'CompositeDevice|Target|Source' || true
+if rp6-input-mode status; then
+  rp6-input-mode desktop
+  rp6-input-mode status
+  rp6-input-mode gamepad
+  rp6-input-mode status
+  sudo journalctl -u inputplumber.service -n 20 --no-pager | grep -i "ERROR" || echo "CLEAN: no InputPlumber profile errors"
+else
+  echo "WARN: InputPlumber CompositeDevice0 not ready yet; inspect: sudo journalctl -u inputplumber.service -n 40" >&2
+  sudo journalctl -u inputplumber.service -n 30 --no-pager || true
+fi
+
+echo
+echo "=== [4/6] Reloading Hyprland & verifying Squeekboard OSK ==="
+USER_UID="$(id -u)"
+export XDG_RUNTIME_DIR="/run/user/${USER_UID}"
+export DBUS_SESSION_BUS_ADDRESS="unix:path=${XDG_RUNTIME_DIR}/bus"
+SOCK_PATH="$(ls -t "${XDG_RUNTIME_DIR}"/hypr/*/.socket.sock 2>/dev/null | head -n 1 || true)"
+if [[ -n "$SOCK_PATH" ]]; then
+  export HYPRLAND_INSTANCE_SIGNATURE="$(basename "$(dirname "$SOCK_PATH")")"
+  export WAYLAND_DISPLAY="$(ls -t "${XDG_RUNTIME_DIR}"/wayland-* 2>/dev/null | grep -v '\.lock$' | head -n 1 | xargs -r basename || true)"
+  hyprctl reload || true
+  rp6-osk-toggle show || true
+  sleep 1
+  echo "OSK status (after show): $(rp6-osk-toggle status)"
+  hyprctl layers | grep -iE 'Monitor|namespace|squeek|osk|input' || true
+  rp6-osk-toggle hide || true
+  sleep 1
+  echo "OSK status (after hide): $(rp6-osk-toggle status)"
+else
+  echo "WARN: No active Hyprland socket found; skipping live OSK toggle check." >&2
+fi
+
+echo
+echo "=== [5/6] Verifying pwm-fan & thermal zones ==="
+rp6-fan-status --test || true
+
+echo
+echo "=== [6/6] Verifying GRUB checksum & optionally scheduling s2idle test ==="
+GRUB_AFTER="$(sudo sha256sum /boot/EFI/BOOT/grub.cfg)"
+echo "GRUB after:  $GRUB_AFTER"
+if [[ "$GRUB_BEFORE" != "$GRUB_AFTER" ]]; then
+  echo "ERROR: /boot/EFI/BOOT/grub.cfg changed unexpectedly!" >&2
+  exit 1
+fi
+echo "OK: /boot/EFI/BOOT/grub.cfg untouched"
+
+if [[ "$TEST_S2IDLE" == "1" ]]; then
+  TS="$(date '+%Y-%m-%d %H:%M:%S')"
+  echo "$TS" >/tmp/rp6-s2idle-start-ts
+  cat /proc/sys/kernel/random/boot_id >/tmp/rp6-s2idle-boot-id
+  sudo rm -f /tmp/rp6-rtcwake.log
+  echo "Scheduling detached 6s s2idle rtcwake test (timestamp: $TS)..."
+  sudo systemd-run --unit="rp6-s2idle-test-$(date +%s)" --no-block \
+    bash -c 'sleep 2; sync; rtcwake -m freeze -s 6 >/tmp/rp6-rtcwake.log 2>&1'
+fi
+
+echo "=== PHASE 4B HANDHELD UX SETUP COMPLETE ==="
+REMOTE
+
+STAGE_LOCAL="$(mktemp -d "${TMPDIR:-/tmp}/rp6-phase4-ux-stage.XXXXXX")"
+trap 'rm -f "$REMOTE_SCRIPT"; rm -rf "$STAGE_LOCAL"' EXIT
+
+cp "$WORKDIR/overlay/etc/inputplumber/devices.d/40-retroid_pocket6.yaml" "$STAGE_LOCAL/"
+cp "$WORKDIR/overlay/etc/inputplumber/profiles/rp6-desktop.yaml" "$STAGE_LOCAL/"
+cp "$WORKDIR/overlay/etc/udev/rules.d/99-rp6-gamepad.rules" "$STAGE_LOCAL/"
+cp "$WORKDIR/overlay/etc/systemd/sleep.conf.d/10-rp6-s2idle.conf" "$STAGE_LOCAL/10-rp6-s2idle.conf.sleep"
+cp "$WORKDIR/overlay/etc/tmpfiles.d/10-rp6-s2idle.conf" "$STAGE_LOCAL/10-rp6-s2idle.conf.tmpfiles"
+cp "$WORKDIR/overlay/usr/lib/systemd/system-sleep/rp6-s2idle-cpuidle" "$STAGE_LOCAL/"
+cp "$WORKDIR/overlay/usr/local/bin/rp6-osk-toggle" "$STAGE_LOCAL/"
+cp "$WORKDIR/overlay/usr/local/bin/rp6-input-mode" "$STAGE_LOCAL/"
+cp "$WORKDIR/overlay/usr/local/bin/rp6-fan-status" "$STAGE_LOCAL/"
+cp "$WORKDIR/configs/omarchy-hypr/autostart.lua" "$STAGE_LOCAL/"
+cp "$WORKDIR/configs/omarchy-hypr/bindings.lua" "$STAGE_LOCAL/"
+cp "$WORKDIR/configs/omarchy-hypr/looknfeel.lua" "$STAGE_LOCAL/"
+
+echo "Uploading Phase 4B handheld UX files to RP6 ($RP6_HOST)..."
+ssh -o StrictHostKeyChecking=accept-new "$RP6_TARGET" "rm -rf /tmp/rp6-phase4-ux-stage && mkdir -p /tmp/rp6-phase4-ux-stage"
+scp -o StrictHostKeyChecking=accept-new "$STAGE_LOCAL"/* "${RP6_TARGET}:/tmp/rp6-phase4-ux-stage/"
+scp -o StrictHostKeyChecking=accept-new "$REMOTE_SCRIPT" "${RP6_TARGET}:/tmp/rp6-phase4-ux.sh"
+
+ssh -t -o StrictHostKeyChecking=accept-new "$RP6_TARGET" \
+  "bash /tmp/rp6-phase4-ux.sh $TEST_S2IDLE"
+
+if [[ "$TEST_S2IDLE" == "1" ]]; then
+  echo
+  echo "Waiting for RP6 to suspend (6s) and resume..."
+  sleep 4
+  RECONNECTED=0
+  for _ in $(seq 1 35); do
+    if ssh -o BatchMode=yes -o ConnectTimeout=2 "$RP6_TARGET" true >/dev/null 2>&1; then
+      RECONNECTED=1
+      break
+    fi
+    sleep 1
+  done
+  if [[ "$RECONNECTED" != "1" ]]; then
+    echo "ERROR: RP6 did not reconnect within 35s after s2idle rtcwake test. Tap power button to wake." >&2
+    exit 1
+  fi
+  echo "=== POST-S2IDLE RESUME CHECK ==="
+  ssh -o BatchMode=yes -o ConnectTimeout=5 "$RP6_TARGET" '
+    BEFORE_BOOT="$(cat /tmp/rp6-s2idle-boot-id 2>/dev/null || echo unknown)"
+    AFTER_BOOT="$(cat /proc/sys/kernel/random/boot_id)"
+    if [[ "$BEFORE_BOOT" == "$AFTER_BOOT" ]]; then
+      echo "RESULT: TRUE S2IDLE RESUME (same boot_id: $AFTER_BOOT)"
+    else
+      echo "RESULT: REBOOTED DURING SUSPEND (before=$BEFORE_BOOT after=$AFTER_BOOT)"
+    fi
+    echo "--- rtcwake log ---"
+    cat /tmp/rp6-rtcwake.log 2>/dev/null || echo "(no log)"
+    echo "--- interfaces ---"
+    ip -br addr
+    echo "--- monitors ---"
+    USER_UID="$(id -u)"
+    export XDG_RUNTIME_DIR="/run/user/${USER_UID}"
+    SOCK_PATH="$(ls -t "${XDG_RUNTIME_DIR}"/hypr/*/.socket.sock 2>/dev/null | head -n 1 || true)"
+    if [[ -n "$SOCK_PATH" ]]; then
+      export HYPRLAND_INSTANCE_SIGNATURE="$(basename "$(dirname "$SOCK_PATH")")"
+      hyprctl monitors | grep -E "Monitor|dpmsStatus" || true
+    fi
+    echo "--- journalctl suspend/resume ---"
+    TS="$(cat /tmp/rp6-s2idle-start-ts 2>/dev/null || echo "1 minute ago")"
+    journalctl -b --since "$TS" --no-pager | grep -iE "PM:|suspend|resume|s2idle|ath12k|wlp1s0|dwc3|msm|dsi|error|fail" | tail -n 60 || true
+    rm -f /tmp/rp6-s2idle-start-ts /tmp/rp6-s2idle-boot-id /tmp/rp6-rtcwake.log
+  '
+fi

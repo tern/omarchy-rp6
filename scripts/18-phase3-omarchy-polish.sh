@@ -9,6 +9,7 @@ set -euo pipefail
 WORKDIR="$(cd "$(dirname "$0")/.." && pwd)"
 MKINITCPIO_OVERRIDE="$WORKDIR/overlay/etc/mkinitcpio.conf.d/zz-rp6-hooks.conf"
 POLKIT_NM_RULE="$WORKDIR/configs/polkit/50-rp6-networkmanager.rules"
+POLKIT_SUSPEND_RULE="$WORKDIR/configs/polkit/50-rp6-suspend.rules"
 BT_BDADDR_SCRIPT="$WORKDIR/overlay/usr/local/sbin/rp6-bt-bdaddr.sh"
 RP6_HOST=""
 DO_REBOOT=0
@@ -50,7 +51,7 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
-for f in "$MKINITCPIO_OVERRIDE" "$POLKIT_NM_RULE" "$BT_BDADDR_SCRIPT"; do
+for f in "$MKINITCPIO_OVERRIDE" "$POLKIT_NM_RULE" "$POLKIT_SUSPEND_RULE" "$BT_BDADDR_SCRIPT"; do
   if [[ ! -f "$f" ]]; then
     echo "ERROR: missing required file: $f" >&2
     exit 1
@@ -86,7 +87,7 @@ trap 'rm -f "$REMOTE_SCRIPT"' EXIT
 cat >"$REMOTE_SCRIPT" <<'REMOTE'
 set -euo pipefail
 DO_REBOOT="${1:-0}"
-trap 'rm -f /tmp/rp6-phase3-polish.sh /tmp/zz-rp6-hooks.conf /tmp/50-rp6-networkmanager.rules /tmp/rp6-bt-bdaddr.sh' EXIT
+trap 'rm -f /tmp/rp6-phase3-polish.sh /tmp/zz-rp6-hooks.conf /tmp/50-rp6-networkmanager.rules /tmp/50-rp6-suspend.rules /tmp/rp6-bt-bdaddr.sh' EXIT
 
 sudo -v
 
@@ -128,11 +129,12 @@ fi
 echo "OK: effective mkinitcpio HOOKS and COMPRESSION verified"
 
 echo
-echo "=== [3/6] Installing NetworkManager polkit rule for wheel ==="
+echo "=== [3/6] Installing NetworkManager and suspend polkit rules for wheel ==="
 if [[ ! -d /etc/polkit-1/rules.d ]]; then
   sudo install -d -m 0750 -o root -g polkitd /etc/polkit-1/rules.d
 fi
 sudo install -m 0644 /tmp/50-rp6-networkmanager.rules /etc/polkit-1/rules.d/50-rp6-networkmanager.rules
+sudo install -m 0644 /tmp/50-rp6-suspend.rules /etc/polkit-1/rules.d/50-rp6-suspend.rules
 echo "Polkit rules dir perms: $(sudo stat -c '%a %U:%G %n' /etc/polkit-1/rules.d)"
 sleep 1
 NM_PERMS="$(nmcli general permissions)"
@@ -260,6 +262,7 @@ echo "Uploading mkinitcpio override, polkit rule, and polish script to RP6 ($RP6
 scp -o StrictHostKeyChecking=accept-new \
   "$MKINITCPIO_OVERRIDE" \
   "$POLKIT_NM_RULE" \
+  "$POLKIT_SUSPEND_RULE" \
   "$BT_BDADDR_SCRIPT" \
   "${RP6_TARGET}:/tmp/"
 scp -o StrictHostKeyChecking=accept-new \
