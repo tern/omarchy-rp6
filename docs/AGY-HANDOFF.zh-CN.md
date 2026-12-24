@@ -80,10 +80,15 @@
 - [17-phase3-omarchy-desktop.sh](../scripts/17-phase3-omarchy-desktop.sh)：屏蔽 Omarchy 启动 hook、安装 `zz-rp6-hooks.conf` 与 polkit 规则、安装完整原生 `omarchy` 与运行期软件包、初始化 migration baseline、配置 `greetd` + `graphical.target` 并验证桌面上线。
 - [18-phase3-omarchy-polish.sh](../scripts/18-phase3-omarchy-polish.sh)：在真机上补齐与验证 Phase 3B 保护规则、运行期软件包、migration baseline、`graphical.target` 与 `rp6-bt-bdaddr.sh` 重试逻辑（支持 USB-C／Wi-Fi 自动检测与 `--reboot`）。
 - [19-phase4-expand-rootfs.sh](../scripts/19-phase4-expand-rootfs.sh)：在真机在线安全扩容 microSD `OMARCHY_ROOT`（`/dev/mmcblk0p2`）与 `ext4`/`btrfs` 文件系统至完整容量（严格排除内部 UFS `/dev/sd*`，支持 `--dry-run` 与 `--host`）。
-- Phase 3B 配置文件：`configs/omarchy-hypr/{monitors,input,looknfeel}.lua`、`configs/polkit/50-rp6-networkmanager.rules`、`overlay/etc/greetd/config.toml`、`overlay/etc/mkinitcpio.conf.d/zz-rp6-hooks.conf`、`overlay/usr/local/sbin/rp6-bt-bdaddr.sh`。
+- [20-phase4-handheld-ux.sh](../scripts/20-phase4-handheld-ux.sh)：部署 Phase 4B 掌机体验（`squeekboard`、`inputplumber`、`rp6-osk-toggle` / `rp6-input-mode` / `rp6-fan-status`、Hyprland 快捷键与外观、`10-rp6-s2idle.conf` 及 `rp6-s2idle-cpuidle`）。
+- [21-phase4-steam-fex.sh](../scripts/21-phase4-steam-fex.sh)：安装并验证原生 4 KiB ARM64 Steam + FEX-Emu（搭配 `--with-emulators` 可选装 RetroArch / PPSSPP）。
+- [22-phase4-verify-peripherals.sh](../scripts/22-phase4-verify-peripherals.sh)：检查与测试 USB-C DP Alt Mode、PipeWire 音频输入输出（`--audio-test`、`--mic-test`）及 `s2idle`（`--diagnose-s2idle`、`--test-s2idle`）。
+- Phase 3B / 4 配置文件：`configs/omarchy-hypr/{monitors,input,looknfeel,autostart,bindings}.lua`、`configs/polkit/{50-rp6-networkmanager,50-rp6-suspend}.rules`、`overlay/etc/greetd/config.toml`、`overlay/etc/mkinitcpio.conf.d/zz-rp6-hooks.conf`、`overlay/usr/local/sbin/rp6-bt-bdaddr.sh`、`overlay/usr/lib/systemd/system-sleep/rp6-s2idle-cpuidle`。
 
 ## Phase 4 下一步
 
 1. ~~扩容 `OMARCHY_ROOT` 分区与文件系统至 1 TB microSD 完整容量（当前为 16 GiB 镜像大小）。~~ **已完成（2026-12-24）**：通过 `19-phase4-expand-rootfs.sh` 在线扩容至 `953.1 GiB`（`df -h /` `938G` 总量、`895G` 可用），`sfdisk --verify` 无错误，`/boot/EFI/BOOT/grub.cfg` 未改动。
-2. 掌机操作体验优化：屏幕虚拟键盘（OSK）、手柄模拟鼠标／快捷键（例如 `antimicrox` / `steam` / `ydotool`）、休眠与唤醒（`s2idle`）及风扇曲线调校。
-3. 外接扩展与游戏验证：USB-C DP Alt Mode 外接显示器与 DP0 音频、3.5mm 耳机与麦克风实测、Steam + `fex-emu` / `fex-emu-steam`（Omarchy aarch64 repo 已内置）与原生 ARM64 模拟器／游戏测试。
+2. 掌机操作体验优化：
+   - **休眠与唤醒（`s2idle`）— 已在真机验证通过（2026-12-24）**：定位到 SM8550 在 `s2idle` 下进入 `cpuidle/state1`（`cpu-sleep-*-0` PSCI/RPMh 深睡）会导致卡死或重启；已新增 [rp6-s2idle-cpuidle](../overlay/usr/lib/systemd/system-sleep/rp6-s2idle-cpuidle) 在 `pre`/`post` 休眠期间暂时切换 `state1`，并新增 [50-rp6-suspend.rules](../configs/polkit/50-rp6-suspend.rules) 允许 `wheel` 经 SSH 免密码执行 `systemctl suspend`。已完成 SSH 休眠与电源键唤醒实测（唤醒后 `state1/disable` 自动恢复为 `0`）。
+   - 待实测：屏幕虚拟键盘（OSK）、`inputplumber` 手柄／桌面模式切换与风扇曲线调校。
+3. 外接扩展与游戏验证：USB-C DP Alt Mode 外接显示器与 DP0 音频、3.5mm 耳机与麦克风实测（`22-phase4-verify-peripherals.sh`）、Steam + `fex-emu` / `fex-emu-steam`（`21-phase4-steam-fex.sh`）与原生 ARM64 模拟器／游戏测试。
