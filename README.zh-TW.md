@@ -10,6 +10,12 @@
 
 實機驗收與交接紀錄：[docs/AGY-HANDOFF.zh-TW.md](docs/AGY-HANDOFF.zh-TW.md)
 
+<p align="center">
+  <img src="docs/images/rp6-omarchy.jpg" width="920" alt="Retroid Pocket 6 執行 Omarchy 桌面">
+</p>
+
+機身是 Retroid Pocket 官方 [2025 年 12 月](https://x.com/Retroid0fficial/status/2004504958448832985) 的實機照片。螢幕是這台 RP6 在 2026-12-24 20:10 的 `grim` 截圖。
+
 ## 實機驗證狀態（2026-12-24，Phase 1–4A 已通過）
 
 | 子系統 | 狀態 | 備註 |
@@ -52,7 +58,8 @@ omarchy-rp6/
 ├── docs/
 │   ├── AGY-HANDOFF*.md                # 實機驗收紀錄與開發交接（英／繁／簡）
 │   ├── omarchy-rp6-porting-plan*.md   # 完整移植規劃書（英／繁／簡）
-│   └── rp6-live-probe.txt             # 原廠／Armada OS 唯讀探測紀錄
+│   ├── rp6-live-probe.txt             # 原廠／Armada OS 唯讀探測紀錄
+│   └── images/rp6-omarchy.jpg         # 官方機身照，螢幕為本機 grim 截圖
 ├── configs/
 │   ├── grub-rp6.cfg                   # 無損 UEFI GRUB 設定（含 Safe Debug）
 │   ├── hyprland-rp6.lua               # Phase 2 獨立 Hyprland 0.57+ Lua 設定

@@ -10,6 +10,12 @@ Full technical porting plan: [docs/omarchy-rp6-porting-plan.md](docs/omarchy-rp6
 
 Hardware verification & handoff notes: [docs/AGY-HANDOFF.md](docs/AGY-HANDOFF.md)
 
+<p align="center">
+  <img src="docs/images/rp6-omarchy.jpg" width="920" alt="Retroid Pocket 6 running the Omarchy desktop">
+</p>
+
+The chassis is a Retroid Pocket product photo from [December 2025](https://x.com/Retroid0fficial/status/2004504958448832985). The screen is a `grim` capture from this RP6 at 20:10 on 2026-12-24.
+
 ## Hardware Verification Status (2026-12-24, Phases 1–4A Passed)
 
 | Subsystem | Status | Notes |
@@ -52,7 +58,8 @@ omarchy-rp6/
 ├── docs/
 │   ├── AGY-HANDOFF*.md                # Hardware verification log and development handoff (en / zh-TW / zh-CN)
 │   ├── omarchy-rp6-porting-plan*.md   # Full porting plan (en / zh-TW / zh-CN)
-│   └── rp6-live-probe.txt             # Read-only probe dump from stock / Armada OS
+│   ├── rp6-live-probe.txt             # Read-only probe dump from stock / Armada OS
+│   └── images/rp6-omarchy.jpg         # Official chassis photo with this unit's grim capture
 ├── configs/
 │   ├── grub-rp6.cfg                   # Non-destructive UEFI GRUB config (with Safe Debug)
 │   ├── hyprland-rp6.lua               # Phase 2 standalone Hyprland 0.57+ Lua config
