@@ -11,7 +11,7 @@
 真机验收与交接记录：[docs/AGY-HANDOFF.zh-CN.md](docs/AGY-HANDOFF.zh-CN.md)
 
 <p align="center">
-  <img src="docs/images/rp6-omarchy.jpg" width="920" alt="Retroid Pocket 6 运行 Omarchy 桌面">
+  <img src="docs/images/rp6-omarchy.png" width="920" alt="Retroid Pocket 6 运行 Omarchy 桌面">
 </p>
 
 机身是灰色 RP6 正面照（十字键在上、右侧彩色按键）。屏幕是这台机器在 2026-12-24 20:10 的 `grim` 截图。
@@ -59,7 +59,7 @@ omarchy-rp6/
 │   ├── AGY-HANDOFF*.md                # 真机验收记录与开发交接（英／繁／简）
 │   ├── omarchy-rp6-porting-plan*.md   # 完整移植规划书（英／繁／简）
 │   ├── rp6-live-probe.txt             # 原厂／Armada OS 只读探测记录
-│   └── images/rp6-omarchy.jpg         # 灰色 RP6 正面照，屏幕为本机 grim 截图
+│   └── images/rp6-omarchy.png         # 灰色 RP6 正面照，屏幕为本机 grim 截图
 ├── configs/
 │   ├── grub-rp6.cfg                   # 无损 UEFI GRUB 配置（含 Safe Debug）
 │   ├── hyprland-rp6.lua               # Phase 2 独立 Hyprland 0.57+ Lua 配置
