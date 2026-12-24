@@ -1,0 +1,24 @@
+# Build outputs & cloned upstream sources
+build/
+repo/
+
+# Proprietary Qualcomm / Retroid firmware (do NOT commit)
+firmware-staging/
+*.mbn
+*.bin
+*.tlv
+*.fw
+*.tplg
+
+# Disk images & Arch packages
+*.img
+*.img.zst
+*.img.xz
+*.iso
+*.pkg.tar.zst
+*.pkg.tar.xz
+
+# Editor / OS noise
+*.swp
+*.swo
+.DS_Store

@@ -1,0 +1,3 @@
+# Grant input group access to Retroid Pocket 6 RSInput gamepad and uinput (for InputPlumber).
+SUBSYSTEM=="input", ATTRS{id/vendor}=="2020", ATTRS{id/product}=="3001", MODE="0660", GROUP="input", TAG+="uaccess"
+KERNEL=="uinput", SUBSYSTEM=="misc", MODE="0660", GROUP="input", OPTIONS+="static_node=uinput", TAG+="uaccess"

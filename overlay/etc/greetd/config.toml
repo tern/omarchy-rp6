@@ -1,0 +1,10 @@
+[terminal]
+vt = 1
+
+[default_session]
+command = "agreety --cmd /usr/bin/start-hyprland"
+user = "greeter"
+
+[initial_session]
+command = "/usr/share/omarchy/default/splash/login-session"
+user = "omarchy"

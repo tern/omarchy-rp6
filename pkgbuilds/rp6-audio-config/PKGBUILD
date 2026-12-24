@@ -1,0 +1,41 @@
+# Maintainer: tern
+# Builds RetroidPocket AudioReach topology (.tplg) and installs ONLY the 3
+# RetroidPocket SM8550 UCM2 files so it never conflicts with alsa-ucm-conf.
+
+pkgname=rp6-audio-config
+pkgver=1.0.5
+pkgrel=1
+pkgdesc='AudioReach topology and ALSA UCM2 profile for Retroid Pocket 6 (SM8550/QCS8550)'
+arch=('aarch64' 'any')
+url='https://github.com/RetroidPocket/audioreach-topology'
+license=('BSD-3-Clause' 'LGPL-2.1-or-later')
+depends=('alsa-ucm-conf')
+makedepends=('cmake' 'm4' 'alsa-utils' 'alsa-topology-conf' 'git')
+source=(
+  'git+https://github.com/RetroidPocket/audioreach-topology.git#branch=retroidpocket/v1.0.5'
+  'git+https://github.com/RetroidPocket/alsa-ucm-conf.git#branch=retroidpocket/v1.2.16'
+)
+sha256sums=('SKIP' 'SKIP')
+
+build() {
+  cmake -S "$srcdir/audioreach-topology" -B "$srcdir/build"
+  cmake --build "$srcdir/build" --target topology_SM8550-RetroidPocket-I2S
+}
+
+package() {
+  local tplg="$srcdir/build/qcom/sm8550/SM8550-RetroidPocket-I2S-tplg.bin"
+  if [[ ! -s "$tplg" ]]; then
+    echo "ERROR: SM8550-RetroidPocket-I2S-tplg.bin not found at $tplg" >&2
+    return 1
+  fi
+
+  install -Dm644 "$tplg" \
+    "$pkgdir/usr/lib/firmware/qcom/sm8550/SM8550-RetroidPocket-I2S-tplg.bin"
+
+  install -Dm644 "$srcdir/alsa-ucm-conf/ucm2/RetroidPocket/SM8550/HiFi.conf" \
+    "$pkgdir/usr/share/alsa/ucm2/RetroidPocket/SM8550/HiFi.conf"
+  install -Dm644 "$srcdir/alsa-ucm-conf/ucm2/RetroidPocket/SM8550/SM8550-RetroidPocket-I2S.conf" \
+    "$pkgdir/usr/share/alsa/ucm2/RetroidPocket/SM8550/SM8550-RetroidPocket-I2S.conf"
+  install -Dm644 "$srcdir/alsa-ucm-conf/ucm2/conf.d/sm8550/SM8550-RetroidPocket-I2S.conf" \
+    "$pkgdir/usr/share/alsa/ucm2/conf.d/sm8550/SM8550-RetroidPocket-I2S.conf"
+}

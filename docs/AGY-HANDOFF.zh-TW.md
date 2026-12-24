@@ -1,0 +1,89 @@
+# AGY 交接手冊｜Omarchy 移植至 Retroid Pocket 6
+
+[English](AGY-HANDOFF.md) | **繁體中文** | [简体中文](AGY-HANDOFF.zh-CN.md)
+
+**2026-12-24 · Phase 1、Phase 2 與 Phase 3（3A + 3B）全部實機驗收通過。** RP6 已能透過原廠 UEFI（`VOL−`）由 microSD 非破壞性啟動 `7.3.0-omarchy-rp6+ #5`，開機直接進入完整原生 **Omarchy 4.6.3**（`graphical.target` → `greetd` → `uwsm` → `Hyprland 0.57.2` → `Quickshell`），120Hz 正立橫向顯示、雙喇叭／PipeWire 音訊、Bluetooth 5.4、WCN7850 Wi-Fi 7、GPU 加速、觸控、手把、電源模式與電量皆自動就緒，system／user 失敗服務皆為 **0**。
+
+## 接手位置
+
+- 開發機為 x86_64 Omarchy 主機，工作目錄為本專案根目錄。目標機為 RP6（QCS8550／SM8550，aarch64）。[實機探測紀錄](rp6-live-probe.txt) 來自原有 Armada OS，僅供對照參考。
+- 先讀 [AGENTS.md](../AGENTS.md)，執行 `git status -sb` 與 `git diff`。所有開機變更都應保留原廠 UEFI 與 microSD 雙系統流程，禁止寫入內部儲存、`abl_a` 或 `abl_b`。
+- 完整路線見[移植規劃書](omarchy-rp6-porting-plan.zh-TW.md)。
+
+## 2026-12-24 實機驗收結果（`7.3.0-omarchy-rp6+ #5`）
+
+| 項目 | 實機狀態 |
+|---|---|
+| 核心版本 | `7.3.0-omarchy-rp6+ #5` |
+| 根檔案系統 (`/`) | `/dev/mmcblk0p2` (`ext4`, `rw,noatime`, `OMARCHY_ROOT`) |
+| 開機分割區 (`/boot`) | `/dev/mmcblk0p1` (`vfat`, `OMARCHY_ESP`) |
+| 螢幕輸出 | Visionox VTDR6130 1080×1920 120Hz DSC AMOLED 正立橫向（`fbcon=rotate:3`, `TER16x32`），冷／熱重開機直接顯示 `omarchy-rp6 login:`，`actual_brightness=4095`，無條紋破圖 |
+| GPU / 韌體 | Adreno A740 + GMU v4.1.9 已載入 |
+| 帳號與服務 | `<user>`（`uid=1000`, `wheel`）、`sudo`、`getty@tty1` 運行中、`systemctl --failed` 為 **0** |
+| 連線與輸入 | USB-C ECM `usb0`（`172.16.42.1/24`）免密碼 SSH 正常、`wlp1s0` Wi-Fi 7 就緒、手把 `js0` 與 `event0..4` 已偵測 |
+
+## 2026-12-24 Phase 2 實機驗收結果
+
+| 項目 | 實機狀態 |
+|---|---|
+| Compositor | `Hyprland 0.57.2-27`（Lua 設定）+ `aquamarine 0.16.0`（`backend: drm`, `hardwareCursorsInUse: true`，啟動後核心 0 筆錯誤） |
+| 螢幕方向與更新率 | `DSI-1` `1080x1920@120.00Hz`、`scale=1.5`、`transform=1`（正立橫向，邏輯 `1280×720`） |
+| GPU 加速 | `freedreno FD740` OpenGL 4.6 Core / OpenGL ES 3.2、`Turnip Adreno (TM) 740` Vulkan 1.4.363（Mesa 26.3.2） |
+| 觸控 | `generic ft5x06 (8d)`（FT5452），`input.touchdevice.transform = 1`，四象限點擊切換精準 |
+| 手把 | `RetroidPocket Gamepad`（`rsinput`, `0x2020:0x3001`, `ABS_X/Y/RX/RY -1024..1024`, `ABS_Z/RZ 0..1491`, `event1` / `js0`） |
+| 網路與時間 | `wlp1s0`（WCN7850 Wi-Fi 7）已連上 5GHz AP（10.5 MiB/s），`systemd-timesyncd` 已同步，Omarchy edge aarch64 + `omarchy-keyring` 已啟用 |
+
+## 2026-12-24 Phase 3（3A + 3B）實機驗收結果
+
+| 項目 | 實機狀態 |
+|---|---|
+| 桌面與開機流程 | `omarchy-4.6.3rc1-1` + `Quickshell` + `uwsm` + `greetd`（`graphical.target` 自動登入 `tty1`），冷／熱重開機直入桌面（Lumon `.webp` 桌布、頂部列、底部 App Grid dock），system／user failed units 皆為 **0**，pending migrations 為 **0**，無 polkit 彈窗 |
+| 音訊 | `snd-soc-aw88166`（`/etc/modules-load.d/rp6-audio.conf`）自動綁定 I2C `1-0034` / `1-0035`，`SM8550-RetroidPocket-I2S` + PipeWire / WirePlumber + RTKit 開機自動就緒（雙喇叭 440Hz 實聽通過、耳機與內建麥克風已註冊） |
+| 藍牙 5.4 | `rp6-bt-bdaddr.service`（含 25s mgmt index 重試）開機自動設定 `hci0` 為固定本地管理位址 `02:52:50:XX:YY:ZZ`（由 `/sys/devices/soc0/serial_number` 雜湊產生），`Powered: yes`，`bt-agent.service` active |
+| 電源、溫控與輸入 | `upower`（`qcom-battmgr-bat` 6000mAh，42%／3.79V／33°C）、`omarchy-power-profiles-daemon`（`performance` / `balanced`）、`pwmfan`（`hwmon47` / `cooling_device4`）、`brightnessctl`（`ae94000.dsi.0` + `htr3212` RGB）、音量／亮度實體鍵 |
+| 開機與套件保護 | `/etc/pacman.d/hooks/90-omarchy-boot-splash.hook` 與 `91-omarchy-initcpio-rebuild.hook` 遮蔽至 `/dev/null`、`/etc/mkinitcpio.conf.d/zz-rp6-hooks.conf` 鎖定 `HOOKS` 與 `COMPRESSION="gzip"`、`/etc/polkit-1/rules.d/50-rp6-networkmanager.rules`（保留 `0750 root:polkitd`）、`/boot/EFI/BOOT/grub.cfg` SHA-256 全程未改動 |
+| 補齊執行期套件 | `qt6-imageformats`（`.webp` 桌布）、`bluez-tools`（`bt-agent`）、`omarchy-power-profiles-daemon`、`python-gobject`（`screensaver.py`） |
+
+## 已持久化的核心補丁與映像資訊
+
+所有 6 份驗證過的核心補丁已匯出至 `patches/kernel/`，並由 [02-build-kernel.sh](../scripts/02-build-kernel.sh) 在建置時自動冪等套用（`git apply --reverse --check`）：
+
+1. `0001-iommu-arm-smmu-qcom-add-sm8550-mdss-identity-domain.patch` — 加入 `qcom,sm8550-mdss` 至 `qcom_smmu_client_of_match`，避開 `15000000.iommu` `SID=0x1c00` context fault。
+2. `0002-clk-qcom-dispcc-sm8550-enable-parent-for-mdp-rcg.patch` — Armada/ROCKNIX `0002`：`disp_cc_mdss_mdp_clk_src` 啟用 `CLK_OPS_PARENT_ENABLE`。
+3. `0003-drm-msm-dpu-reset-dsc-cmn-main-cnf-on-disable.patch` — Armada/ROCKNIX `0010` hunk 7：停用 DSC 1.2 時清除 `DSC_CMN_MAIN_CNF`。
+4. `0004-drm-msm-dsi-reparent-byte-pixel-src-to-xo-on-disable.patch` — Armada/ROCKNIX `0048`：DSI 關閉時將 byte/pixel 時脈源切回 XO。
+5. `0005-drm-msm-dsi-phy-7nm-init-pll-system-muxes-on-enable.patch` — **關鍵修復（Armada `0048b`，修 Linux 7.3 回歸 `cb55f39bf7b1`）**：在 `dsi_7nm_phy_enable()` 設定 `pll->pll_enable_cnt = 1` 時寫入 `REG_DSI_7nm_PHY_PLL_SYSTEM_MUXES = 0xc0` 並 `ndelay(250)`。
+6. `0006-drm-panel-vtdr6130-align-rp6-init-with-armada.patch` — 對齊 Armada 的 RP6 Visionox VTDR6130 初始化序列、延遲與 `MIPI_DSI_MODE_LPM`。
+
+> `qcs8550-retroidpocket-rp6.dts` 維持上游 `RetroidPocket/linux` 原貌（已移除暫存的 `0007` patch，不在 `vdd_disp_1v8` / `vdd_disp_2v8` 加上 `regulator-boot-on`），讓 `regulator-fixed` 在 `msm_dpu` 首次啟用前能完整斷電重置面板電源，冷開機即可直接點亮螢幕，無需手動執行 DPMS off→on。
+
+此外，[kernel-rp6.fragment](../configs/kernel-rp6.fragment) 已將 `CONFIG_DRM_MSM`、`CONFIG_DRM_PANEL_VISIONOX_VTDR6130` 與 `CONFIG_QRTR` / `CONFIG_QCOM_PD_MAPPER` 等完整相依鏈編入核心（`=y`），讓 `msm_dpu` 於 `t=0.717s` 提早綁定，同時維持 `CONFIG_IOMMU_DEFAULT_DMA_STRICT=y`。
+
+| 項目 | 目前基準 |
+|---|---|
+| 映像 | `build/omarchy-rp6-phase1.img`，16 GiB，權限 600 |
+| SHA-256（已同步清理版） | `dcc540e6f19ea2688623f62685554d6a75a2b6bcca57281ea7c3105a0699b86c` |
+| 開機 | GPT、512 MiB FAT32 `OMARCHY_ESP`、ext4 `OMARCHY_ROOT`、ARM64 GRUB |
+| GRUB 預設參數 | `fbcon=rotate:3 fbcon=font:TER16x32`、`quiet loglevel=3`（避免 `KERN_ERR` 音訊訊息蓋過 `tty1` 登入提示，完整日誌保留於 `dmesg` / `journalctl -k`），已移除 `drm.debug=0x1e log_buf_len=4M` |
+
+## 常用腳本
+
+- [09-usb-ssh-rp6.sh](../scripts/09-usb-ssh-rp6.sh)：透過 NetworkManager 建立持久性 `rp6-usb-debug`（`172.16.42.2/24` ↔ RP6 `172.16.42.1/24`）並連線 SSH。
+- [11-finalize-rp6-phase1.sh](../scripts/11-finalize-rp6-phase1.sh)：透過 USB-C SSH 清理 RP6 上的暫時診斷服務與 `rp6debug` hook、更新 GRUB／`/boot/dtbs/qcom/qcs8550-retroidpocket-rp6.dtb`（若 `mkinitcpio.conf` 未變更則跳過 initramfs 重建）並重開機。
+- [06-sync-sd-boot.sh](../scripts/06-sync-sd-boot.sh) / [07-rebuild-and-sync-sd.sh](../scripts/07-rebuild-and-sync-sd.sh)：需要離線同步 microSD 時使用。
+- [hyprland-rp6.lua](../configs/hyprland-rp6.lua)：Hyprland 0.57+ Lua 設定（注意 Wayland `transform` 為逆時針，正立橫向為 `transform = 1`，不同於 `fbcon=rotate:3`）。
+- [12-phase2-bootstrap.sh](../scripts/12-phase2-bootstrap.sh)：同步時間、套用 `quiet loglevel=3`、連線 Wi-Fi 7、設定 Omarchy edge 套件庫並安裝 Hyprland 與測試工具。
+- [13-phase2-launch-hyprland.sh](../scripts/13-phase2-launch-hyprland.sh)：透過 `systemd-run`（`PAMName=login`）在 `tty1` 啟動／停止 Hyprland 並抓取 `grim` 截圖。
+- [14-phase2-test-input.sh](../scripts/14-phase2-test-input.sh)：透過 `evtest` 驗證手把（`RetroidPocket Gamepad`）或觸控（FT5452）原始事件。
+- [15-phase3-audio-bt.sh](../scripts/15-phase3-audio-bt.sh)：載入／持久化 `snd-soc-aw88166`、安裝 PipeWire / WirePlumber / BlueZ / `brightnessctl` 並驗證音效硬體。
+- [16-phase3-bt-polish.sh](../scripts/16-phase3-bt-polish.sh)：安裝 `rtkit` / `upower`、部署 `rp6-bt-bdaddr.service` 與音量／亮度實體鍵。
+- [17-phase3-omarchy-desktop.sh](../scripts/17-phase3-omarchy-desktop.sh)：遮蔽 Omarchy 開機 hook、安裝 `zz-rp6-hooks.conf` 與 polkit 規則、安裝完整原生 `omarchy` 與執行期套件、初始化 migration baseline、設定 `greetd` + `graphical.target` 並驗證桌面上線。
+- [18-phase3-omarchy-polish.sh](../scripts/18-phase3-omarchy-polish.sh)：在實機上補齊與驗證 Phase 3B 保護規則、執行期套件、migration baseline、`graphical.target` 與 `rp6-bt-bdaddr.sh` 重試邏輯（支援 USB-C／Wi-Fi 自動偵測與 `--reboot`）。
+- [19-phase4-expand-rootfs.sh](../scripts/19-phase4-expand-rootfs.sh)：在實機線上安全擴充 microSD `OMARCHY_ROOT`（`/dev/mmcblk0p2`）與 `ext4`/`btrfs` 檔案系統至完整容量（嚴格排除內部 UFS `/dev/sd*`，支援 `--dry-run` 與 `--host`）。
+- Phase 3B 設定檔：`configs/omarchy-hypr/{monitors,input,looknfeel}.lua`、`configs/polkit/50-rp6-networkmanager.rules`、`overlay/etc/greetd/config.toml`、`overlay/etc/mkinitcpio.conf.d/zz-rp6-hooks.conf`、`overlay/usr/local/sbin/rp6-bt-bdaddr.sh`。
+
+## Phase 4 下一步
+
+1. ~~擴充 `OMARCHY_ROOT` 分割區與檔案系統至 1 TB microSD 完整容量（目前為 16 GiB 映像大小）。~~ **已完成（2026-12-24）**：透過 `19-phase4-expand-rootfs.sh` 線上擴容至 `953.1 GiB`（`df -h /` `938G` 總量、`895G` 可用），`sfdisk --verify` 無錯誤，`/boot/EFI/BOOT/grub.cfg` 未改動。
+2. 掌機操作體驗優化：螢幕虛擬鍵盤（OSK）、手把模擬滑鼠／快捷鍵（例如 `antimicrox` / `steam` / `ydotool`）、休眠與喚醒（`s2idle`）及風扇曲線調校。
+3. 外接擴充與遊戲驗證：USB-C DP Alt Mode 外接螢幕與 DP0 音訊、3.5mm 耳機與麥克風實測、Steam + `fex-emu` / `fex-emu-steam`（Omarchy aarch64 repo 已內建）與原生 ARM64 模擬器／遊戲測試。

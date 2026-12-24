@@ -1,0 +1,169 @@
+# omarchy-rp6
+
+**English** | [繁體中文](README.zh-TW.md) | [简体中文](README.zh-CN.md)
+
+A native **Omarchy 4.6.3 (Arch Linux ARM64 + Hyprland 0.57.2 + Quickshell)** port for the **Retroid Pocket 6 (RP6, Qualcomm QCS8550 / SM8550, Adreno 740)**.
+
+The entire workflow uses a **non-destructive stock UEFI (`VOL−`) + microSD dual-boot** setup—no proot/chroot, and it **never writes to internal UFS, `abl_a`, or `abl_b` partitions**.
+
+Full technical porting plan: [docs/omarchy-rp6-porting-plan.md](docs/omarchy-rp6-porting-plan.md)
+
+Hardware verification & handoff notes: [docs/AGY-HANDOFF.md](docs/AGY-HANDOFF.md)
+
+## Hardware Verification Status (2026-12-24, Phases 1–4A Passed)
+
+| Subsystem | Status | Notes |
+|---|---|---|
+| Kernel & Boot | ✅ Working | `7.3.0-omarchy-rp6+`, stock UEFI (`VOL−`) + standalone GRUB AA64 + `OMARCHY_ESP` / `OMARCHY_ROOT` |
+| Built-in Display | ✅ Working | Visionox VTDR6130 `1080×1920@120Hz` DSC AMOLED, `fbcon=rotate:3` / Wayland `transform=1` (upright landscape, `scale=1.5`), lights up directly on cold and warm boots |
+| GPU Acceleration | ✅ Working | Freedreno FD740 OpenGL 4.6 / GLES 3.2, Turnip Adreno 740 Vulkan 1.4.363 (Mesa 26.3.2) |
+| Touchscreen | ✅ Working | FocalTech FT5452 (`generic ft5x06 (8d)`), `input.touchdevice.transform = 1`, accurate four-quadrant touch alignment |
+| Gamepad | ✅ Working | `RetroidPocket Gamepad` (`rsinput`, `0x2020:0x3001`, `event1` / `js0`), analog sticks and triggers read live |
+| Audio | ✅ Working | AudioReach + `SM8550-RetroidPocket-I2S` + `snd-soc-aw88166` stereo speakers (440 Hz playback verified by ear) + PipeWire / WirePlumber / RTKit |
+| Bluetooth 5.4 | ✅ Working | WCN7850 `hci0` assigned a persistent locally administered address (`02:52:50:XX:YY:ZZ`) via `rp6-bt-bdaddr.service`; `bt-agent` ready automatically |
+| Wi-Fi 7 | ✅ Working | WCN7850 `wlp1s0` (`ath12k_wifi7`), 5 GHz AP connectivity and package downloads verified |
+| USB-C Debug Networking | ✅ Working | `rp6-usb-gadget.service` (USB ECM `172.16.42.1/24`) with passwordless SSH |
+| Power / Thermals / Backlight | ✅ Working | `upower` (`qcom-battmgr-bat`), `omarchy-power-profiles-daemon`, `pwmfan`, `brightnessctl` (panel and RGB stick LEDs) |
+| Full Desktop | ✅ Working | `omarchy-4.6.3rc1-1` + `greetd` (`graphical.target` autologin on `tty1`) + `Quickshell` (top bar, App Grid dock, `.webp` wallpaper), `0` failed system/user units, no polkit prompts |
+| microSD Expansion | ✅ Working | `19-phase4-expand-rootfs.sh` verified online expansion of `OMARCHY_ROOT` (ext4) to the full 1 TB microSD capacity (`953.1 GiB` / `895 GiB` available) |
+| Handheld UX / Suspend | 🚧 Phase 4 | On-screen keyboard (OSK), gamepad mouse emulation / hotkeys, `s2idle` suspend/resume, and fan curve tuning |
+| External Expansion / Gaming | 🚧 Phase 4 | USB-C DP Alt Mode external display and DP0 audio, 3.5mm headset/mic testing, Steam + `fex-emu` / `fex-emu-steam` |
+
+## Architecture & Kernel Patches
+
+- **Userspace base**: clean `pacstrap` + official Omarchy aarch64 (`edge`) repositories
+  - `[omarchy]`: `https://pkgs.omarchy.org/edge/$arch`
+  - `[core]`/`[extra]`/`[alarm]`/`[aur]`: `https://arm-mirror.omarchy.org/$arch/$repo`
+- **Kernel**: `RetroidPocket/linux` (`retroidpocket/v7.3`) layered with `configs/kernel-rp6.fragment` and **6 verified patches** in `patches/kernel/` (applied idempotently by `scripts/02-build-kernel.sh`):
+  1. `0001-iommu-arm-smmu-qcom-add-sm8550-mdss-identity-domain.patch` — Add `qcom,sm8550-mdss` identity domain to avoid MDSS IOMMU context faults
+  2. `0002-clk-qcom-dispcc-sm8550-enable-parent-for-mdp-rcg.patch` — Enable `CLK_OPS_PARENT_ENABLE` for `disp_cc_mdss_mdp_clk_src`
+  3. `0003-drm-msm-dpu-reset-dsc-cmn-main-cnf-on-disable.patch` — Clear `DSC_CMN_MAIN_CNF` when disabling DSC 1.2
+  4. `0004-drm-msm-dsi-reparent-byte-pixel-src-to-xo-on-disable.patch` — Reparent byte/pixel clock sources back to XO on DSI disable
+  5. `0005-drm-msm-dsi-phy-7nm-init-pll-system-muxes-on-enable.patch` — Fix Linux 7.3 regression (`cb55f39bf7b1`) by initializing `REG_DSI_7nm_PHY_PLL_SYSTEM_MUXES` on PLL enable
+  6. `0006-drm-panel-vtdr6130-align-rp6-init-with-armada.patch` — Align Visionox VTDR6130 init sequence and delays with Armada
+  - `qcs8550-retroidpocket-rp6.dts` is kept unchanged from upstream (without `regulator-boot-on` on the panel rails) so cold boots perform a full power cycle reset of the panel.
+- **Audio**: `RetroidPocket/audioreach-topology` (`retroidpocket/v1.0.5`) builds `SM8550-RetroidPocket-I2S-tplg.bin` + SM8550 RetroidPocket UCM2 configs from `RetroidPocket/alsa-ucm-conf` (`retroidpocket/v1.2.16`); `snd-soc-aw88166` is loaded via `/etc/modules-load.d/rp6-audio.conf`.
+- **Omarchy boot protection**: `/etc/pacman.d/hooks/90-omarchy-boot-splash.hook` and `91-omarchy-initcpio-rebuild.hook` are masked to `/dev/null`, and `overlay/etc/mkinitcpio.conf.d/zz-rp6-hooks.conf` pins `HOOKS` and `COMPRESSION="gzip"` to prevent overwriting the RP6 GRUB/initramfs.
+
+## Repository Structure
+
+```text
+omarchy-rp6/
+├── docs/
+│   ├── AGY-HANDOFF*.md                # Hardware verification log and development handoff (en / zh-TW / zh-CN)
+│   ├── omarchy-rp6-porting-plan*.md   # Full porting plan (en / zh-TW / zh-CN)
+│   └── rp6-live-probe.txt             # Read-only probe dump from stock / Armada OS
+├── configs/
+│   ├── grub-rp6.cfg                   # Non-destructive UEFI GRUB config (with Safe Debug)
+│   ├── hyprland-rp6.lua               # Phase 2 standalone Hyprland 0.57+ Lua config
+│   ├── kernel-rp6.fragment            # RP6 / QCS8550 Kconfig fragment
+│   ├── mkinitcpio-rp6.conf            # Required initramfs modules
+│   ├── pacman-rp6-edge.conf           # Omarchy aarch64 edge repository config
+│   ├── omarchy-hypr/                  # Omarchy 4.6.3 handheld overrides (monitors/input/looknfeel.lua)
+│   └── polkit/
+│       └── 50-rp6-networkmanager.rules # Allow wheel to manage NetworkManager (kept outside overlay to preserve 0750 root:polkitd)
+├── overlay/
+│   ├── etc/greetd/config.toml         # greetd autologin template (actual user filled in by script)
+│   ├── etc/mkinitcpio.conf.d/zz-rp6-hooks.conf
+│   ├── etc/modules-load.d/rp6-audio.conf
+│   ├── etc/systemd/system/rp6-bt-bdaddr.service
+│   ├── etc/systemd/system/rp6-usb-gadget.service
+│   ├── etc/systemd/zram-generator.conf
+│   ├── etc/udev/rules.d/99-rp6-gamepad.rules
+│   └── usr/local/sbin/
+│       ├── rp6-bt-bdaddr.sh           # Generate persistent locally administered BD_ADDR for WCN7850 hci0 (with retry)
+│       └── rp6-usb-gadget.sh          # Set up USB-C ECM debug interface (172.16.42.1/24)
+├── patches/kernel/                    # 6 hardware-verified kernel patches for RP6
+├── pkgbuilds/
+│   ├── linux-omarchy-rp6/PKGBUILD
+│   └── rp6-audio-config/PKGBUILD
+└── scripts/
+    ├── 00-probe-rp6.sh                # Read-only probe of running Armada OS (ssh rp6)
+    ├── 01-extract-firmware.sh         # Extract proprietary firmware and write SHA256SUMS
+    ├── 02-build-kernel.sh             # Apply patches and cross-compile kernel, modules, and rp6.dtb
+    ├── 03-build-audio.sh              # Build AudioReach topology + UCM2
+    ├── 04-build-sd-image.sh           # Build microSD .img via pacstrap + qemu-aarch64-static
+    ├── 05-flash-sd.sh                 # Safe image flashing script with confirmation prompt
+    ├── 06-sync-sd-boot.sh             # Offline sync of microSD boot files (helper)
+    ├── 07-rebuild-and-sync-sd.sh      # Rebuild kernel and offline-sync microSD (helper)
+    ├── 09-usb-ssh-rp6.sh              # Configure host USB-C ECM (172.16.42.2/24) and open SSH
+    ├── 11-finalize-rp6-phase1.sh      # Phase 1 cleanup of temporary diagnostics and GRUB/DTB update
+    ├── 12-phase2-bootstrap.sh         # Sync time, connect Wi-Fi 7, enable Omarchy edge, and install Hyprland
+    ├── 13-phase2-launch-hyprland.sh   # Launch/stop Hyprland test session on tty1 via systemd-run
+    ├── 14-phase2-test-input.sh        # Verify raw touch/gamepad events with evtest
+    ├── 15-phase3-audio-bt.sh          # Load/persist aw88166 and install PipeWire/WirePlumber/BlueZ
+    ├── 16-phase3-bt-polish.sh         # Install rtkit/upower, deploy rp6-bt-bdaddr and volume/brightness keys
+    ├── 17-phase3-omarchy-desktop.sh   # Protect boot hooks and install full Omarchy 4.6.3 + greetd
+    ├── 18-phase3-omarchy-polish.sh    # Complete/verify runtime packages, polkit, migration baseline, and reboot check
+    └── 19-phase4-expand-rootfs.sh     # Online safe expansion of microSD OMARCHY_ROOT to full capacity
+```
+
+## Prerequisites (x86_64 Arch / Omarchy Host)
+
+```bash
+sudo pacman -S --needed bc arch-install-scripts qemu-user-static cmake alsa-utils m4 dtc pahole flex bison openssl parted dosfstools btrfs-progs
+```
+
+An `aarch64-linux-gnu-gcc` cross-compiler is required (for example, Arch's `aarch64-linux-gnu-gcc` package or the Arm GNU Toolchain).
+
+## Full Build & Deployment Workflow
+
+> All SSH/deployment scripts default to the host's `$USER` as the RP6 username. If your RP6 uses a different username, prefix commands with `RP6_USER=<username>`.
+
+### Phase 1: Build and Flash a Bootable microSD Image
+
+Once passwordless `ssh rp6` reaches the stock / Armada OS installation, run:
+
+```bash
+# 1. Read-only probe and update docs/rp6-live-probe.txt
+./scripts/00-probe-rp6.sh
+
+# 2. Extract proprietary firmware from the device into firmware-staging/
+./scripts/01-extract-firmware.sh --from-ssh rp6
+
+# 3. Build AudioReach topology and UCM2
+./scripts/03-build-audio.sh
+
+# 4. Cross-compile kernel, modules, and qcs8550-retroidpocket-rp6.dtb
+./scripts/02-build-kernel.sh
+
+# 5. Build the Phase 1 microSD image (ext4 by default; pass --fs btrfs for Btrfs)
+#    --setup-user injects ~/.ssh/id_ed25519.pub and prompts for account password (optional: --user <name>)
+./scripts/04-build-sd-image.sh --setup-user
+
+# 6. Verify the target microSD device with lsblk before flashing
+./scripts/05-flash-sd.sh build/omarchy-rp6-phase1.img /dev/sdX
+```
+
+Insert the microSD card into the RP6, hold `VOL−` to enter the stock UEFI menu, and boot from microSD.
+
+### Phases 2–4: Deploy Full Omarchy 4.6.3 Desktop & Expand Rootfs
+
+Connect the host to the RP6 over USB-C (`172.16.42.1`) and run in order:
+
+```bash
+# Phase 2: Time sync, Wi-Fi 7 connection, Omarchy edge repo, and Hyprland
+./scripts/12-phase2-bootstrap.sh
+
+# Phase 3A: AudioReach/aw88166 stereo speakers, PipeWire, Bluetooth 5.4, rtkit, and upower
+./scripts/15-phase3-audio-bt.sh
+./scripts/16-phase3-bt-polish.sh
+
+# Phase 3B: Full native Omarchy 4.6.3, greetd autologin, runtime packages, and boot hook protection
+./scripts/17-phase3-omarchy-desktop.sh
+./scripts/18-phase3-omarchy-polish.sh --reboot
+
+# Phase 4A: Online expansion of microSD OMARCHY_ROOT to full capacity (supports --dry-run and --host <ip>)
+./scripts/19-phase4-expand-rootfs.sh
+```
+
+## Important Safety Notes & Acknowledgments
+
+- **Never write to internal storage**: There is no public QFIL/EDL unbrick package for the RP6. Do not write to internal UFS, `abl_a`, or `abl_b`.
+- **No proprietary firmware included**: `firmware-staging/`, `build/`, `repo/`, and `*.mbn`/`*.bin`/`*.tlv`/`*.fw`/`*.tplg`/`*.img` are listed in `.gitignore`. Always extract firmware from your own device.
+- **Do not share personalized images**: Images built with `--setup-user` contain your SSH public key and password hash.
+- **Acknowledgments**: [Omarchy](https://github.com/omacom/omarchy), [RetroidPocket](https://github.com/RetroidPocket), the Armada OS / ROCKNIX community, and Arch Linux ARM.
+
+## License
+
+Scripts, configs, PKGBUILDs, and documentation in this repository are licensed under the [MIT License](LICENSE). Kernel patches in `patches/kernel/` are licensed under GPL-2.0 to match the Linux kernel. Referenced upstream projects and proprietary firmware remain subject to their respective license terms.

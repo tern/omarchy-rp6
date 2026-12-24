@@ -1,0 +1,71 @@
+# Maintainer: tern
+# Phase 1-3 kernel recipe: builds RetroidPocket/linux (retroidpocket/v7.3) using
+# Omarchy's linux-omarchy-aarch64 config.aarch64 overlaid with kernel-rp6.fragment.
+# Declares provides/conflicts with linux-omarchy so omarchy updates cannot overwrite it.
+
+pkgbase=linux-omarchy-rp6
+pkgname=('linux-omarchy-rp6' 'linux-omarchy-rp6-headers')
+pkgver=7.3.0
+pkgrel=1
+pkgdesc='Linux 7.3 kernel for Retroid Pocket 6 (QCS8550) based on Omarchy aarch64 config'
+url='https://github.com/RetroidPocket/linux'
+arch=('aarch64')
+license=('GPL-2.0-only')
+makedepends=(
+  bc binutils cpio dtc flex bison gettext libelf openssl pahole perl python tar xz zstd git
+)
+options=('!debug' '!strip')
+source=(
+  'git+https://github.com/RetroidPocket/linux.git#branch=retroidpocket/v7.3'
+  'config.aarch64::https://raw.githubusercontent.com/omacom/omarchy-pkgs/master/pkgbuilds/linux-omarchy-aarch64/config.aarch64'
+  'kernel-rp6.fragment'
+)
+sha256sums=('SKIP' 'SKIP' 'SKIP')
+
+prepare() {
+  cd "$srcdir/linux"
+  cp "$srcdir/config.aarch64" .config
+  ./scripts/kconfig/merge_config.sh -m .config "$srcdir/kernel-rp6.fragment"
+  make olddefconfig
+  make -s kernelrelease > version
+}
+
+build() {
+  cd "$srcdir/linux"
+  make -j"$(nproc)" Image modules qcom/qcs8550-retroidpocket-rp6.dtb
+}
+
+package_linux-omarchy-rp6() {
+  provides=('linux-omarchy' 'VIRTUALBOX-GUEST-MODULES' 'WIREGUARD-MODULE')
+  conflicts=('linux-omarchy')
+  depends=('coreutils' 'initramfs' 'kmod')
+
+  cd "$srcdir/linux"
+  local kernver
+  kernver="$(<version)"
+  local modulesdir="$pkgdir/usr/lib/modules/$kernver"
+
+  install -Dm644 arch/arm64/boot/Image "$pkgdir/boot/vmlinuz-linux-omarchy-rp6"
+  install -Dm644 arch/arm64/boot/dts/qcom/qcs8550-retroidpocket-rp6.dtb \
+    "$pkgdir/boot/dtbs/qcom/qcs8550-retroidpocket-rp6.dtb"
+
+  make INSTALL_MOD_PATH="$pkgdir/usr" INSTALL_MOD_STRIP=1 modules_install
+  rm -f "$modulesdir"/{source,build}
+}
+
+package_linux-omarchy-rp6-headers() {
+  pkgdesc='Headers and scripts for building modules for linux-omarchy-rp6'
+  provides=('linux-omarchy-headers')
+  conflicts=('linux-omarchy-headers')
+  depends=('pahole')
+
+  cd "$srcdir/linux"
+  local kernver
+  kernver="$(<version)"
+  local builddir="$pkgdir/usr/lib/modules/$kernver/build"
+
+  install -Dt "$builddir" -m644 .config Makefile Module.symvers System.map version
+  install -Dt "$builddir/kernel" -m644 kernel/Makefile
+  install -Dt "$builddir/arch/arm64" -m644 arch/arm64/Makefile
+  cp -t "$builddir" -a scripts include arch/arm64/include
+}

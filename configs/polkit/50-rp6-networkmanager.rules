@@ -1,0 +1,8 @@
+// Allow wheel users on RP6 to manage NetworkManager without password prompts
+// (prevents omarchy-polkit popups during greetd/uwsm startup and in Quickshell).
+polkit.addRule(function(action, subject) {
+    if (action.id.indexOf("org.freedesktop.NetworkManager.") === 0 &&
+        subject.isInGroup("wheel")) {
+        return polkit.Result.YES;
+    }
+});

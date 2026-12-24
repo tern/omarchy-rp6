@@ -1,0 +1,592 @@
+=== TIMESTAMP ===
+2026-12-21T00:51:15+08:00
+=== UNAME & MODEL ===
+Linux armada 7.2.6 #1 SMP PREEMPT Tue Nov 10 02:17:02 UTC 2026 aarch64 GNU/Linux
+Retroid Pocket 6
+
+retroidpocket,rp6 qcom,qcs8550 qcom,sm8550 
+=== CMDLINE ===
+root=UUID=5ca1d36f-3946-44e0-930d-12c39dcd4242 rootflags=subvol=/root rw boot=UUID=c556f5eb-a6f4-4029-8403-b95be0f211de rootwait rootflags=noatime,compress=zstd:1 console=tty0 quiet loglevel=3 allow_mismatched_32bit_el0 fw_devlink.strict=1 pcie_ports=compat psi=1 cgroup_disable=pressure cgroup.memory=nokmem,nosocket cpufreq.default_governor=schedutil swiotlb=8192 console=ttyS0 ostree=/ostree/boot.0/default/5321f797ba70932cb29f103dc51438f72c9bd4da9fe9f70cba215779c8065769/0
+=== OS RELEASE ===
+NAME="Armada"
+VERSION="20261109.dfed5d6"
+ID=armada
+ID_LIKE="fedora"
+VERSION_ID="44"
+BUILD_ID="20261109.dfed5d6"
+PRETTY_NAME="Armada 20261109.dfed5d6"
+DEFAULT_HOSTNAME=armada
+LOGO=armada-logo
+ANSI_COLOR="1"
+IMAGE_ID=armada
+IMAGE_VERSION="20261109.dfed5d6"
+HOME_URL="https://armadaos.dev/"
+DOCUMENTATION_URL="https://armadaos.dev/"
+SUPPORT_URL="https://armadaos.dev/troubleshooting/frequently-asked-questions/"
+BUG_REPORT_URL="https://github.com/armada-os/armada/issues"
+=== LSBLK ===
+NAME          SIZE FSTYPE   LABEL  PARTLABEL        MOUNTPOINTS
+loop0        14.9M erofs                            /usr/share/guestos/android
+loop1         1.3G squashfs                         /run/armada/guestos/rootfs
+loop2        19.3M squashfs                         /run/armada/guestos/mesa
+sda           115G                                  
+├─sda1        1.5M                 nvdata1          
+├─sda2        1.5M                 nvdata2          
+├─sda3          4M                 reserve1         
+├─sda4          4M                 reserve2         
+├─sda5         32M ext4            persist          
+├─sda6         64M                 qpdata1          
+├─sda7         10M                 qpdata2          
+├─sda8        512K                 frp              
+├─sda9        512K                 keystore         
+├─sda10         8K                 ssd              
+├─sda11         2G                 rawdump          
+├─sda12         1M                 misc             
+├─sda13        64M f2fs            metadata         
+├─sda14        12G                 super            
+├─sda15        64K                 vbmeta_system_a  
+├─sda16        64K                 vbmeta_system_b  
+└─sda17     100.8G                 userdata         
+sdb            20M                                  
+├─sdb1        3.5M                 xbl_a            
+├─sdb2        300K                 xbl_config_a     
+├─sdb3         32K                 multiimgqti_a    
+├─sdb4         32K                 multiimgoem_a    
+└─sdb5        256K                 apdp             
+sdc            20M                                  
+├─sdc1        3.5M                 xbl_b            
+├─sdc2        300K                 xbl_config_b     
+├─sdc3         32K                 multiimgqti_b    
+├─sdc4         32K                 multiimgoem_b    
+└─sdc5        256K                 apdpb            
+sdd            32M                                  
+├─sdd1        104K                 ALIGN_TO_128K_1  
+├─sdd2        128K                 cdt              
+└─sdd3          1M                 ddr              
+sde             4G                                  
+├─sde1        320M vfat            modem_a          
+├─sde2        320M vfat            modem_b          
+├─sde3          6M vfat            bluetooth_a      
+├─sde4          6M vfat            bluetooth_b      
+├─sde5          4M                 mdtpsecapp_a     
+├─sde6         32M                 mdtp_a           
+├─sde7        256K                 qweslicstore_a   
+├─sde8         52K                 rticmpdata_a     
+├─sde9        512K                 aop_a            
+├─sde10       512K                 aop_config_a     
+├─sde11         1M                 cpucp_a          
+├─sde12       128K                 devcfg_a         
+├─sde13        64M ext4            dsp_a            
+├─sde14       128K                 featenabler_a    
+├─sde15         8M                 hyp_a            
+├─sde16       512K                 keymaster_a      
+├─sde17        80K                 qupfw_a          
+├─sde18       128K                 shrm_a           
+├─sde19         4M                 tz_a             
+├─sde20         5M                 uefi_a           
+├─sde21         2M                 uefisecapp_a     
+├─sde22     537.1M ext4            vm-bootsys_a     
+├─sde23         2M                 xbl_ramdump_a    
+├─sde24         4M                 mdtpsecapp_b     
+├─sde25        32M                 mdtp_b           
+├─sde26       256K                 qweslicstore_b   
+├─sde27        52K                 rticmpdata_b     
+├─sde28       512K                 aop_b            
+├─sde29       512K                 aop_config_b     
+├─sde30         1M                 cpucp_b          
+├─sde31       128K                 devcfg_b         
+├─sde32        64M ext4            dsp_b            
+├─sde33       128K                 featenabler_b    
+├─sde34         8M                 hyp_b            
+├─sde35       512K                 keymaster_b      
+├─sde36        80K                 qupfw_b          
+├─sde37       128K                 shrm_b           
+├─sde38         4M                 tz_b             
+├─sde39         5M                 uefi_b           
+├─sde40         2M                 uefisecapp_b     
+├─sde41     537.1M                 vm-bootsys_b     
+├─sde42         2M                 xbl_ramdump_b    
+├─sde43       128K                 connsec          
+├─sde44         4K                 devinfo          
+├─sde45         1M                 dip              
+├─sde46         4K                 limits           
+├─sde47         4K                 limits-cdsp      
+├─sde48       512M                 logdump          
+├─sde49        20M                 mdcompress       
+├─sde50        28K                 secdata          
+├─sde51        32M                 spunvm           
+├─sde52       128K                 tzsc             
+├─sde53       512K                 uefivarstore     
+├─sde54      32.6M                 vm-data          
+├─sde55       128K                 xbl_sc_logs      
+├─sde56        64K                 xbl_sc_test_mode 
+├─sde57         8M vfat     LOGFS  logfs            
+├─sde58       128K                 storsec          
+├─sde59         1M                 toolsfv          
+├─sde60       120M ext4            vm-persist       
+├─sde61        32M                 imagefv_a        
+├─sde62        32M                 imagefv_b        
+├─sde63        32M                 splash           
+├─sde64         1M                 abl_a            
+├─sde65         1M                 abl_b            
+├─sde66        96M                 boot_a           
+├─sde67        96M                 boot_b           
+├─sde68        24M                 dtbo_a           
+├─sde69        24M                 dtbo_b           
+├─sde70        30M vfat            qmcs             
+├─sde71       100M                 recovery_a       
+├─sde72       100M                 recovery_b       
+├─sde73        64K                 vbmeta_a         
+├─sde74        64K                 vbmeta_b         
+├─sde75        96M                 vendor_boot_a    
+├─sde76        96M                 vendor_boot_b    
+├─sde77         8M                 init_boot_a      
+├─sde78         8M                 init_boot_b      
+├─sde79        10M                 loader_a         
+└─sde80        10M                 loader_b         
+sdf            32M                                  
+├─sdf1        104K                 ALIGN_TO_128K_2  
+├─sdf2          4M                 modemst1         
+├─sdf3          4M                 modemst2         
+├─sdf4          4M                 fsg              
+└─sdf5        128K                 fsc              
+mmcblk0     953.6G                                  
+├─mmcblk0p1   501M vfat     ARMADA                  /boot/efi
+├─mmcblk0p2     1G ext4     boot                    /boot
+└─mmcblk0p3 952.1G btrfs    root                    /var
+                                                    /sysroot/ostree/deploy/default/var
+                                                    /sysroot
+                                                    /etc
+zram0        11.2G swap     zram0                   [SWAP]
+=== BOOT / EFI ===
+/boot
+/boot/boot
+/boot/bootupd-state.json
+/boot/efi
+/boot/grub2
+/boot/loader
+/boot/loader.0
+/boot/loader.0/entries
+/boot/loader.0/entries/ostree-1.conf
+/boot/loader.0/entries/ostree-2.conf
+/boot/lost+found
+/boot/ostree
+/boot/ostree/default-5321f797ba70932cb29f103dc51438f72c9bd4da9fe9f70cba215779c8065769
+/boot/ostree/default-5321f797ba70932cb29f103dc51438f72c9bd4da9fe9f70cba215779c8065769/dtb
+/boot/ostree/default-5321f797ba70932cb29f103dc51438f72c9bd4da9fe9f70cba215779c8065769/dtb/qcom
+/boot/ostree/default-5321f797ba70932cb29f103dc51438f72c9bd4da9fe9f70cba215779c8065769/initramfs-7.2.6.img
+/boot/ostree/default-5321f797ba70932cb29f103dc51438f72c9bd4da9fe9f70cba215779c8065769/vmlinuz-7.2.6
+/boot/ostree/default-de8d22f38ba25f473d7900e0b08f0cad20dd2f90d96327f664e94e3c11f8b164
+/boot/ostree/default-de8d22f38ba25f473d7900e0b08f0cad20dd2f90d96327f664e94e3c11f8b164/dtb
+/boot/ostree/default-de8d22f38ba25f473d7900e0b08f0cad20dd2f90d96327f664e94e3c11f8b164/dtb/qcom
+/boot/ostree/default-de8d22f38ba25f473d7900e0b08f0cad20dd2f90d96327f664e94e3c11f8b164/initramfs-7.2.6.img
+/boot/ostree/default-de8d22f38ba25f473d7900e0b08f0cad20dd2f90d96327f664e94e3c11f8b164/vmlinuz-7.2.6
+=== GRUB / LOADER CONFIGS ===
+--- /boot/loader/entries/ostree-1.conf ---
+title Armada 20261206.f961c3d (ostree:1)
+version 1
+options root=UUID=5ca1d36f-3946-44e0-930d-12c39dcd4242 rootflags=subvol=/root rw boot=UUID=c556f5eb-a6f4-4029-8403-b95be0f211de rootwait rootflags=noatime,compress=zstd:1 console=tty0 quiet loglevel=3 allow_mismatched_32bit_el0 fw_devlink.strict=1 pcie_ports=compat psi=1 cgroup_disable=pressure cgroup.memory=nokmem,nosocket cpufreq.default_governor=schedutil swiotlb=8192 console=ttyS0 ostree=/ostree/boot.0/default/de8d22f38ba25f473d7900e0b08f0cad20dd2f90d96327f664e94e3c11f8b164/0
+linux /boot/ostree/default-de8d22f38ba25f473d7900e0b08f0cad20dd2f90d96327f664e94e3c11f8b164/vmlinuz-7.2.6
+initrd /boot/ostree/default-de8d22f38ba25f473d7900e0b08f0cad20dd2f90d96327f664e94e3c11f8b164/initramfs-7.2.6.img
+fdtdir /boot/ostree/default-de8d22f38ba25f473d7900e0b08f0cad20dd2f90d96327f664e94e3c11f8b164/dtb
+--- /boot/loader/entries/ostree-2.conf ---
+title Armada 20261109.dfed5d6 (ostree:0)
+version 2
+options root=UUID=5ca1d36f-3946-44e0-930d-12c39dcd4242 rootflags=subvol=/root rw boot=UUID=c556f5eb-a6f4-4029-8403-b95be0f211de rootwait rootflags=noatime,compress=zstd:1 console=tty0 quiet loglevel=3 allow_mismatched_32bit_el0 fw_devlink.strict=1 pcie_ports=compat psi=1 cgroup_disable=pressure cgroup.memory=nokmem,nosocket cpufreq.default_governor=schedutil swiotlb=8192 console=ttyS0 ostree=/ostree/boot.0/default/5321f797ba70932cb29f103dc51438f72c9bd4da9fe9f70cba215779c8065769/0
+linux /boot/ostree/default-5321f797ba70932cb29f103dc51438f72c9bd4da9fe9f70cba215779c8065769/vmlinuz-7.2.6
+initrd /boot/ostree/default-5321f797ba70932cb29f103dc51438f72c9bd4da9fe9f70cba215779c8065769/initramfs-7.2.6.img
+fdtdir /boot/ostree/default-5321f797ba70932cb29f103dc51438f72c9bd4da9fe9f70cba215779c8065769/dtb
+=== FIRMWARE qcom / ath12k ===
+/usr/lib/firmware/ath12k/WCN7850
+/usr/lib/firmware/ath12k/WCN7850/hw2.0
+/usr/lib/firmware/ath12k/WCN7850/hw2.0/Notice.txt
+/usr/lib/firmware/ath12k/WCN7850/hw2.0/Notice.txt.xz
+/usr/lib/firmware/ath12k/WCN7850/hw2.0/amss.bin
+/usr/lib/firmware/ath12k/WCN7850/hw2.0/amss.bin.xz
+/usr/lib/firmware/ath12k/WCN7850/hw2.0/board-2.bin
+/usr/lib/firmware/ath12k/WCN7850/hw2.0/board-2.bin.xz
+/usr/lib/firmware/ath12k/WCN7850/hw2.0/m3.bin
+/usr/lib/firmware/ath12k/WCN7850/hw2.0/m3.bin.xz
+/usr/lib/firmware/ath12k/WCN7850/hw2.0/ncm865
+/usr/lib/firmware/ath12k/WCN7850/hw2.0/ncm865/Notice.txt.xz
+/usr/lib/firmware/ath12k/WCN7850/hw2.0/ncm865/amss.bin.xz
+/usr/lib/firmware/ath12k/WCN7850/hw2.0/ncm865/m3.bin.xz
+/usr/lib/firmware/ath12k/WCN7850/hw2.0/regdb.bin
+/usr/lib/firmware/qcom
+/usr/lib/firmware/qcom/a225_pfp.fw.xz
+/usr/lib/firmware/qcom/a225_pm4.fw.xz
+/usr/lib/firmware/qcom/a300_pfp.fw.xz
+/usr/lib/firmware/qcom/a300_pm4.fw.xz
+/usr/lib/firmware/qcom/a330_pfp.fw.xz
+/usr/lib/firmware/qcom/a330_pm4.fw.xz
+/usr/lib/firmware/qcom/a420_pfp.fw.xz
+/usr/lib/firmware/qcom/a420_pm4.fw.xz
+/usr/lib/firmware/qcom/a530_pfp.fw.xz
+/usr/lib/firmware/qcom/a530_pm4.fw.xz
+/usr/lib/firmware/qcom/a530_zap.mdt.xz
+/usr/lib/firmware/qcom/a530v3_gpmu.fw2.xz
+/usr/lib/firmware/qcom/a612_rgmu.bin.xz
+/usr/lib/firmware/qcom/a623_gmu.bin.xz
+/usr/lib/firmware/qcom/a630_gmu.bin.xz
+/usr/lib/firmware/qcom/a630_sqe.fw.xz
+/usr/lib/firmware/qcom/a640_gmu.bin.xz
+/usr/lib/firmware/qcom/a650_gmu.bin.xz
+/usr/lib/firmware/qcom/a650_sqe.fw.xz
+/usr/lib/firmware/qcom/a660_gmu.bin.xz
+/usr/lib/firmware/qcom/a660_sqe.fw.xz
+/usr/lib/firmware/qcom/a663_gmu.bin.xz
+/usr/lib/firmware/qcom/a702_sqe.fw.xz
+/usr/lib/firmware/qcom/a730_sqe.fw.xz
+/usr/lib/firmware/qcom/a740_sqe.fw.xz
+/usr/lib/firmware/qcom/apq8016
+/usr/lib/firmware/qcom/apq8016/WCNSS_qcom_wlan_nv_sbc.bin.xz
+/usr/lib/firmware/qcom/apq8016/mba.mbn.xz
+/usr/lib/firmware/qcom/apq8016/modem.mbn.xz
+/usr/lib/firmware/qcom/apq8016/wcnss.mbn.xz
+/usr/lib/firmware/qcom/apq8096
+/usr/lib/firmware/qcom/apq8096/a530_zap.mbn.xz
+/usr/lib/firmware/qcom/apq8096/adsp.mbn.xz
+/usr/lib/firmware/qcom/apq8096/adspr.jsn
+/usr/lib/firmware/qcom/apq8096/adspua.jsn
+/usr/lib/firmware/qcom/apq8096/mba.mbn.xz
+/usr/lib/firmware/qcom/apq8096/modem.mbn.xz
+/usr/lib/firmware/qcom/apq8096/modemr.jsn
+/usr/lib/firmware/qcom/ayaneo-ps2
+/usr/lib/firmware/qcom/ayaneo-ps2/SM8650-APS2-tplg.bin
+/usr/lib/firmware/qcom/eliza
+/usr/lib/firmware/qcom/eliza/ELIZA-RetroidPocket-I2S-tplg.bin
+/usr/lib/firmware/qcom/eliza/adsp.mbn.xz
+/usr/lib/firmware/qcom/eliza/adsp_dtb.mbn.xz
+/usr/lib/firmware/qcom/eliza/adspr.jsn
+/usr/lib/firmware/qcom/eliza/adsps.jsn
+/usr/lib/firmware/qcom/eliza/adspua.jsn
+/usr/lib/firmware/qcom/eliza/cdsp.mbn.xz
+/usr/lib/firmware/qcom/eliza/cdsp_dtb.mbn.xz
+/usr/lib/firmware/qcom/eliza/cdspr.jsn
+/usr/lib/firmware/qcom/eliza/gen71700_zap.mbn.xz
+/usr/lib/firmware/qcom/gen70500_gmu.bin.xz
+/usr/lib/firmware/qcom/gen70500_sqe.fw.xz
+/usr/lib/firmware/qcom/gen70900_aqe.fw
+/usr/lib/firmware/qcom/gen70900_aqe.fw.xz
+/usr/lib/firmware/qcom/gen70900_sqe.fw
+/usr/lib/firmware/qcom/gen70900_sqe.fw.xz
+/usr/lib/firmware/qcom/gen71500_gmu.bin.xz
+/usr/lib/firmware/qcom/gen71500_sqe.fw.xz
+/usr/lib/firmware/qcom/gen71700_gmu.bin
+/usr/lib/firmware/qcom/gen71700_gmu.bin.xz
+/usr/lib/firmware/qcom/gen71700_sqe.fw
+/usr/lib/firmware/qcom/gen71700_sqe.fw.xz
+/usr/lib/firmware/qcom/gen80000_aqe.fw.xz
+/usr/lib/firmware/qcom/gen80000_gmu.bin
+/usr/lib/firmware/qcom/gen80000_gmu.bin.xz
+/usr/lib/firmware/qcom/gen80000_sqe.fw
+/usr/lib/firmware/qcom/gen80000_sqe.fw.xz
+/usr/lib/firmware/qcom/gen80100_aqe.fw.xz
+/usr/lib/firmware/qcom/gen80100_gmu.bin.xz
+/usr/lib/firmware/qcom/gen80100_sqe.fw.xz
+/usr/lib/firmware/qcom/gen80200_aqe.fw.xz
+/usr/lib/firmware/qcom/gen80200_gmu.bin.xz
+/usr/lib/firmware/qcom/gen80200_sqe.fw.xz
+/usr/lib/firmware/qcom/gen81100_aqe.fw.xz
+/usr/lib/firmware/qcom/gen81100_gmu.bin.xz
+/usr/lib/firmware/qcom/gen81100_sqe.fw.xz
+/usr/lib/firmware/qcom/gen81400_gmu.bin.xz
+/usr/lib/firmware/qcom/glymur
+/usr/lib/firmware/qcom/glymur/GLYMUR-CRD-tplg.bin.xz
+/usr/lib/firmware/qcom/glymur/adsp.mbn.xz
+/usr/lib/firmware/qcom/glymur/adsp_dtb.mbn.xz
+/usr/lib/firmware/qcom/glymur/adspr.jsn
+/usr/lib/firmware/qcom/glymur/adsps.jsn
+/usr/lib/firmware/qcom/glymur/adspua.jsn
+/usr/lib/firmware/qcom/glymur/cdsp.mbn.xz
+/usr/lib/firmware/qcom/glymur/cdsp_dtb.mbn.xz
+/usr/lib/firmware/qcom/glymur/cdspr.jsn
+/usr/lib/firmware/qcom/glymur/gen80100_zap.mbn.xz
+/usr/lib/firmware/qcom/gmu_gen70000.bin.xz
+/usr/lib/firmware/qcom/gmu_gen70200.bin.xz
+/usr/lib/firmware/qcom/gmu_gen70900.bin
+/usr/lib/firmware/qcom/gmu_gen70900.bin.xz
+/usr/lib/firmware/qcom/hawi
+/usr/lib/firmware/qcom/hawi/adsp.mbn.xz
+/usr/lib/firmware/qcom/hawi/adsp_dtb.mbn.xz
+/usr/lib/firmware/qcom/hawi/adspr.jsn
+/usr/lib/firmware/qcom/hawi/adsps.jsn
+/usr/lib/firmware/qcom/hawi/adspua.jsn
+/usr/lib/firmware/qcom/hawi/adspuo.jsn
+/usr/lib/firmware/qcom/hawi/cdsp.mbn.xz
+/usr/lib/firmware/qcom/hawi/cdsp_dtb.mbn.xz
+/usr/lib/firmware/qcom/hawi/cdspr.jsn
+/usr/lib/firmware/qcom/hawi/gen81100_zap.mbn.xz
+/usr/lib/firmware/qcom/kaanapali
+/usr/lib/firmware/qcom/kaanapali/Kaanapali-MTP-tplg.bin.xz
+/usr/lib/firmware/qcom/kaanapali/adsp.mbn.xz
+/usr/lib/firmware/qcom/kaanapali/adsp_dtb.mbn.xz
+/usr/lib/firmware/qcom/kaanapali/adspr.jsn
+/usr/lib/firmware/qcom/kaanapali/adsps.jsn
+/usr/lib/firmware/qcom/kaanapali/adspua.jsn
+/usr/lib/firmware/qcom/kaanapali/adspuo.jsn
+/usr/lib/firmware/qcom/kaanapali/cdsp.mbn.xz
+/usr/lib/firmware/qcom/kaanapali/cdsp_dtb.mbn.xz
+/usr/lib/firmware/qcom/kaanapali/cdspr.jsn
+/usr/lib/firmware/qcom/kaanapali/gen80200_zap.mbn.xz
+/usr/lib/firmware/qcom/kaanapali/soccp.mbn.xz
+/usr/lib/firmware/qcom/kaanapali/soccp_dtb.mbn.xz
+/usr/lib/firmware/qcom/kaanapali/soccpr.jsn
+/usr/lib/firmware/qcom/leia_pfp_470.fw.xz
+/usr/lib/firmware/qcom/leia_pm4_470.fw.xz
+/usr/lib/firmware/qcom/maili
+/usr/lib/firmware/qcom/maili/adsp.mbn.xz
+/usr/lib/firmware/qcom/maili/adsp_dtb.mbn.xz
+/usr/lib/firmware/qcom/maili/adspr.jsn
+/usr/lib/firmware/qcom/maili/adsps.jsn
+/usr/lib/firmware/qcom/maili/adspua.jsn
+/usr/lib/firmware/qcom/maili/adspuo.jsn
+/usr/lib/firmware/qcom/maili/gen81400_zap.mbn.xz
+/usr/lib/firmware/qcom/nord
+/usr/lib/firmware/qcom/nord/adsp.mbn.xz
+/usr/lib/firmware/qcom/nord/adsp1.mbn.xz
+/usr/lib/firmware/qcom/nord/adsp1_dtb.mbn.xz
+/usr/lib/firmware/qcom/nord/adsp1r.jsn
+/usr/lib/firmware/qcom/nord/adsp_dtb.mbn.xz
+/usr/lib/firmware/qcom/nord/adspr.jsn
+/usr/lib/firmware/qcom/nord/adspua.jsn
+/usr/lib/firmware/qcom/nord/cdsp.mbn.xz
+/usr/lib/firmware/qcom/nord/cdsp_dtb.mbn.xz
+/usr/lib/firmware/qcom/nord/cdspr.jsn
+/usr/lib/firmware/qcom/nord/qupv3fw.elf.xz
+/usr/lib/firmware/qcom/qcm2290
+/usr/lib/firmware/qcom/qcm2290/a702_zap.mbn.xz
+/usr/lib/firmware/qcom/qcm2290/adsp.mbn.xz
+/usr/lib/firmware/qcom/qcm2290/adspr.jsn
+/usr/lib/firmware/qcom/qcm2290/adsps.jsn
+/usr/lib/firmware/qcom/qcm2290/adspua.jsn
+/usr/lib/firmware/qcom/qcm2290/modem.mbn.xz
+/usr/lib/firmware/qcom/qcm2290/modemr.jsn
+/usr/lib/firmware/qcom/qcm2290/modemuw.jsn
+/usr/lib/firmware/qcom/qcm2290/wlanmdsp.mbn.xz
+/usr/lib/firmware/qcom/qcm6490
+/usr/lib/firmware/qcom/qcm6490/QCM6490-IDP-tplg.bin.xz
+/usr/lib/firmware/qcom/qcm6490/a660_zap.mbn.xz
+/usr/lib/firmware/qcom/qcm6490/adsp.mbn.xz
+/usr/lib/firmware/qcom/qcm6490/adspr.jsn
+/usr/lib/firmware/qcom/qcm6490/adsps.jsn
+/usr/lib/firmware/qcom/qcm6490/adspua.jsn
+/usr/lib/firmware/qcom/qcm6490/battmgr.jsn
+/usr/lib/firmware/qcom/qcm6490/cdsp.mbn.xz
+/usr/lib/firmware/qcom/qcm6490/cdspr.jsn
+/usr/lib/firmware/qcom/qcm6490/ipa_fws.mbn.xz
+/usr/lib/firmware/qcom/qcm6490/qupv3fw.elf.xz
+/usr/lib/firmware/qcom/qcm6490/wpss.mbn.xz
+/usr/lib/firmware/qcom/qcs615
+/usr/lib/firmware/qcom/qcs615/TALOS-EVK-tplg.bin.xz
+/usr/lib/firmware/qcom/qcs615/a612_zap.mbn.xz
+/usr/lib/firmware/qcom/qcs615/adsp.mbn.xz
+/usr/lib/firmware/qcom/qcs615/adspr.jsn
+/usr/lib/firmware/qcom/qcs615/adsps.jsn
+/usr/lib/firmware/qcom/qcs615/adspua.jsn
+/usr/lib/firmware/qcom/qcs615/cdsp.mbn.xz
+/usr/lib/firmware/qcom/qcs615/cdspr.jsn
+/usr/lib/firmware/qcom/qcs615/qupv3fw.elf.xz
+/usr/lib/firmware/qcom/qcs6490
+/usr/lib/firmware/qcom/qcs6490/QCS6490-RB3Gen2-Industrial-Mezz-tplg.bin.xz
+/usr/lib/firmware/qcom/qcs6490/QCS6490-RB3Gen2-tplg.bin.xz
+/usr/lib/firmware/qcom/qcs6490/QCS6490-Radxa-Dragon-Q6A-tplg.bin.xz
+/usr/lib/firmware/qcom/qcs6490/QCS6490-Thundercomm-RubikPi3-tplg.bin.xz
+/usr/lib/firmware/qcom/qcs6490/Thundercomm
+/usr/lib/firmware/qcom/qcs6490/Thundercomm/RubikPi3
+/usr/lib/firmware/qcom/qcs6490/Thundercomm/RubikPi3/QCS6490-Thundercomm-RubikPi3-tplg.bin.xz
+/usr/lib/firmware/qcom/qcs6490/Thundercomm/RubikPi3/adsp.mbn.xz
+/usr/lib/firmware/qcom/qcs6490/Thundercomm/RubikPi3/adspr.jsn
+=== APLAY & UCM2 ===
+**** List of PLAYBACK Hardware Devices ****
+card 0: AYNOdin2 [AYN-Odin2], device 0: MultiMedia1 Playback (*) []
+  Subdevices: 1/1
+  Subdevice #0: subdevice #0
+card 0: AYNOdin2 [AYN-Odin2], device 1: MultiMedia2 Playback (*) []
+  Subdevices: 1/1
+  Subdevice #0: subdevice #0
+/usr/share/alsa/ucm2/Qualcomm/sm8250/RetroidPocket.conf
+/usr/share/alsa/ucm2/Qualcomm/sm8550
+/usr/share/alsa/ucm2/Qualcomm/sm8550/HDK/SM8550-HDK.conf
+/usr/share/alsa/ucm2/RetroidPocket
+/usr/share/alsa/ucm2/RetroidPocket/ELIZA/ELIZA-RetroidPocket-I2S.conf
+/usr/share/alsa/ucm2/conf.d/eliza/ELIZA-RetroidPocket-I2S.conf
+/usr/share/alsa/ucm2/conf.d/sm8250/RetroidPocket.conf
+/usr/share/alsa/ucm2/conf.d/sm8250/retroidpocket-RetroidPocket5.conf
+/usr/share/alsa/ucm2/conf.d/sm8250/retroidpocket-RetroidPocketFlip2.conf
+/usr/share/alsa/ucm2/conf.d/sm8250/retroidpocket-RetroidPocketMini.conf
+/usr/share/alsa/ucm2/conf.d/sm8250/retroidpocket-RetroidPocketMiniV2.conf
+/usr/share/alsa/ucm2/conf.d/sm8550
+/usr/share/alsa/ucm2/conf.d/sm8550/SM8550-APS.conf
+/usr/share/alsa/ucm2/conf.d/sm8550/SM8550-HDK.conf
+=== INPUT DEVICES ===
+I: Bus=0000 Vendor=0000 Product=0000 Version=0000
+N: Name="pmic_pwrkey"
+H: Handlers=kbd event0 
+I: Bus=0000 Vendor=0000 Product=0000 Version=0000
+N: Name="pmic_resin"
+H: Handlers=kbd event1 
+I: Bus=0019 Vendor=0001 Product=0001 Version=0100
+N: Name="gpio-keys"
+H: Handlers=kbd event2 
+I: Bus=0018 Vendor=0000 Product=0000 Version=0000
+N: Name="generic ft5x06 (8d)"
+H: Handlers=event3 
+I: Bus=0003 Vendor=2020 Product=3001 Version=0001
+N: Name="AYN Odin2 Gamepad"
+H: Handlers=event4 js0 
+I: Bus=0000 Vendor=0000 Product=0000 Version=0000
+N: Name="qcom-hv-haptics"
+H: Handlers=event5 
+I: Bus=0000 Vendor=0000 Product=0000 Version=0000
+N: Name="AYN-Odin2 Headset Jack"
+H: Handlers=kbd event6 
+I: Bus=0000 Vendor=0000 Product=0000 Version=0000
+N: Name="AYN-Odin2 DP0 Jack"
+H: Handlers=event7 
+I: Bus=0003 Vendor=1234 Product=5678 Version=0111
+N: Name="InputPlumber Keyboard"
+H: Handlers=sysrq kbd event8 
+I: Bus=0003 Vendor=0000 Product=ffff Version=0001
+N: Name="InputPlumber Mouse"
+H: Handlers=event9 
+I: Bus=0006 Vendor=28de Product=0000 Version=0000
+N: Name="steamos-manager"
+H: Handlers=kbd event10 
+I: Bus=0003 Vendor=28de Product=11ff Version=0001
+N: Name="Microsoft X-Box 360 pad 0"
+H: Handlers=event11 js1 
+=== DRM / POWER / THERMAL / LEDS ===
+card1
+card1-DP-1
+card1-DSI-1
+card1-Writeback-1
+renderD128
+version
+battery
+qcom-battmgr-usb
+qcom-battmgr-wls
+ucsi-source-psy-pmic_glink.ucsi.01
+cooling_device0
+cooling_device1
+cooling_device2
+cooling_device3
+cooling_device4
+cooling_device5
+thermal_zone0
+thermal_zone1
+thermal_zone10
+thermal_zone11
+thermal_zone12
+thermal_zone13
+thermal_zone14
+thermal_zone15
+thermal_zone16
+thermal_zone17
+thermal_zone18
+thermal_zone19
+thermal_zone2
+thermal_zone20
+thermal_zone21
+thermal_zone22
+thermal_zone23
+thermal_zone24
+thermal_zone25
+thermal_zone26
+thermal_zone27
+thermal_zone28
+thermal_zone29
+thermal_zone3
+thermal_zone30
+thermal_zone31
+thermal_zone32
+thermal_zone33
+thermal_zone34
+thermal_zone35
+thermal_zone36
+thermal_zone37
+thermal_zone38
+thermal_zone39
+thermal_zone4
+thermal_zone40
+thermal_zone5
+thermal_zone6
+thermal_zone7
+thermal_zone8
+thermal_zone9
+l:b1
+l:b2
+l:b3
+l:b4
+l:g1
+l:g2
+l:g3
+l:g4
+l:r1
+l:r2
+l:r3
+l:r4
+mmc0::
+power-led
+r:b1
+r:b2
+r:b3
+r:b4
+r:g1
+r:g2
+r:g3
+r:g4
+r:r1
+r:r2
+r:r3
+r:r4
+rgb:l1
+rgb:l2
+rgb:l3
+rgb:l4
+rgb:r1
+rgb:r2
+rgb:r3
+rgb:r4
+[s2idle] deep
+=== LOADED MODULES (selected) ===
+snd_soc_aw88166        36864  2
+snd_soc_aw88395_lib    53248  1 snd_soc_aw88166
+snd_soc_wcd938x       110592  1
+snd_soc_wcd938x_sdw    20480  1 snd_soc_wcd938x
+regmap_sdw             12288  1 snd_soc_wcd938x_sdw
+snd_soc_wcd_mbhc       32768  1 snd_soc_wcd938x
+snd_soc_wcd_common     12288  2 snd_soc_wcd938x_sdw,snd_soc_wcd938x
+snd_soc_wcd_classh     24576  1 snd_soc_wcd938x
+ath12k_wifi7          102400  0
+qcom_iris             167936  0
+snd_soc_qcom_sdw       12288  1 snd_soc_sc8280xp
+soundwire_qcom         36864  2
+snd_soc_qcom_common    12288  1 snd_soc_sc8280xp
+soundwire_bus        1159168  6 regmap_sdw,snd_soc_wcd_common,snd_soc_wcd938x_sdw,snd_soc_qcom_sdw,snd_soc_wcd938x,soundwire_qcom
+slimbus                32768  1 soundwire_qcom
+ath12k                532480  1 ath12k_wifi7
+v4l2_mem2mem           45056  1 qcom_iris
+videobuf2_dma_contig    24576  1 qcom_iris
+videobuf2_v4l2         32768  2 qcom_iris,v4l2_mem2mem
+videodev              331776  3 qcom_iris,videobuf2_v4l2,v4l2_mem2mem
+snd_soc_core          335872  16 snd_q6apm,q6apm_dai,snd_soc_sc8280xp,snd_soc_qcom_common,q6apm_lpass_dais,snd_soc_hdmi_codec,snd_soc_lpass_wsa_macro,snd_soc_qcom_sdw,snd_soc_lpass_va_macro,snd_soc_wcd938x,snd_soc_wcd_mbhc,snd_soc_lpass_rx_macro,snd_soc_aw88166,soundwire_qcom,snd_soc_lpass_tx_macro,snd_soc_wcd_classh
+mac80211             1241088  2 ath12k,ath12k_wifi7
+btqca                  28672  1 hci_uart
+qcom_q6v5_pas          49152  0
+bluetooth             880640  39 btqca,hci_uart,btbcm,rfcomm
+cfg80211             1187840  3 ath12k,ath12k_wifi7,mac80211
+videobuf2_common       73728  5 qcom_iris,videobuf2_dma_contig,videobuf2_v4l2,v4l2_mem2mem,videobuf2_memops
+qcom_pil_info          12288  1 qcom_q6v5_pas
+snd_pcm               163840  8 q6apm_dai,q6apm_lpass_dais,snd_soc_hdmi_codec,snd_compress,snd_soc_core,snd_soc_lpass_rx_macro,snd_soc_aw88166,snd_pcm_dmaengine
+qcom_q6v5              16384  1 qcom_q6v5_pas
+snd                   110592  22 snd_seq,snd_seq_device,snd_soc_qcom_common,snd_soc_hdmi_codec,snd_timer,snd_compress,snd_soc_core,snd_pcm
+qcom_sysmon            24576  2 qcom_q6v5_pas,qcom_q6v5
+qcomtee                36864  0
+nvmem_qcom_spmi_sdam    16384  3
+qcom_battmgr           24576  0
+qcom_rng               12288  0
+pwm_fan                24576  0
+rsinput                20480  0
+qcom_hv_haptics       110592  1 rsinput
+qcom_common            16384  3 qcom_hv_haptics,ath12k,qcom_q6v5_pas

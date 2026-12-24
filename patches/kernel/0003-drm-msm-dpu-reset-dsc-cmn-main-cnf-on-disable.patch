@@ -1,0 +1,14 @@
+Port Armada/ROCKNIX 0010 hunk 7: clear DSC_CMN_MAIN_CNF when disabling DSC 1.2.
+
+diff --git a/drivers/gpu/drm/msm/disp/dpu1/dpu_hw_dsc_1_2.c b/drivers/gpu/drm/msm/disp/dpu1/dpu_hw_dsc_1_2.c
+index b3395e9c3..b8a330d81 100644
+--- a/drivers/gpu/drm/msm/disp/dpu1/dpu_hw_dsc_1_2.c
++++ b/drivers/gpu/drm/msm/disp/dpu1/dpu_hw_dsc_1_2.c
+@@ -78,6 +78,7 @@ static void dpu_hw_dsc_disable_1_2(struct dpu_hw_dsc *hw_dsc)
+ 
+ 	hw = &hw_dsc->hw;
+ 	sblk = hw_dsc->caps->sblk;
++	DPU_REG_WRITE(hw, DSC_CMN_MAIN_CNF, 0);
+ 	DPU_REG_WRITE(hw, sblk->ctl.base + DSC_CFG, 0);
+ 
+ 	DPU_REG_WRITE(hw, sblk->enc.base + ENC_DF_CTRL, 0);

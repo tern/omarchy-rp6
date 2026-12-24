@@ -1,0 +1,89 @@
+# AGY Handoff Guide | Porting Omarchy to Retroid Pocket 6
+
+**English** | [繁體中文](AGY-HANDOFF.zh-TW.md) | [简体中文](AGY-HANDOFF.zh-CN.md)
+
+**2026-12-24 · Phases 1, 2, and 3 (3A + 3B) all passed hardware verification.** The RP6 now non-destructively boots `7.3.0-omarchy-rp6+ #5` from microSD via the stock UEFI (`VOL−`), going straight into full native **Omarchy 4.6.3** (`graphical.target` → `greetd` → `uwsm` → `Hyprland 0.57.2` → `Quickshell`). The 120Hz upright landscape display, stereo speakers/PipeWire audio, Bluetooth 5.4, WCN7850 Wi-Fi 7, GPU acceleration, touch, gamepad, power profiles, and battery reporting all come up automatically, with **0** failed system or user units.
+
+## Where to Pick Up
+
+- Development host: x86_64 Omarchy host, working directory at the repository root. Target device: RP6 (QCS8550/SM8550, aarch64). The [live probe dump](rp6-live-probe.txt) comes from the original Armada OS install and is kept for reference only.
+- Read [AGENTS.md](../AGENTS.md) first, then run `git status -sb` and `git diff`. Every boot-related change must preserve the stock UEFI and microSD dual-boot workflow—never write to internal storage, `abl_a`, or `abl_b`.
+- Full roadmap: [omarchy-rp6-porting-plan.md](omarchy-rp6-porting-plan.md).
+
+## 2026-12-24 Hardware Verification Results (`7.3.0-omarchy-rp6+ #5`)
+
+| Item | Hardware Status |
+|---|---|
+| Kernel Version | `7.3.0-omarchy-rp6+ #5` |
+| Root Filesystem (`/`) | `/dev/mmcblk0p2` (`ext4`, `rw,noatime`, `OMARCHY_ROOT`) |
+| Boot Partition (`/boot`) | `/dev/mmcblk0p1` (`vfat`, `OMARCHY_ESP`) |
+| Display Output | Visionox VTDR6130 1080×1920 120Hz DSC AMOLED in upright landscape (`fbcon=rotate:3`, `TER16x32`), cold and warm reboots go straight to `omarchy-rp6 login:`, `actual_brightness=4095`, no banding or artifacts |
+| GPU / Firmware | Adreno A740 + GMU v4.1.9 loaded |
+| Account & Services | `<user>` (`uid=1000`, `wheel`), `sudo`, `getty@tty1` running, `systemctl --failed` is **0** |
+| Connectivity & Input | USB-C ECM `usb0` (`172.16.42.1/24`) passwordless SSH working, `wlp1s0` Wi-Fi 7 ready, gamepad `js0` and `event0..4` detected |
+
+## 2026-12-24 Phase 2 Hardware Verification Results
+
+| Item | Hardware Status |
+|---|---|
+| Compositor | `Hyprland 0.57.2-27` (Lua config) + `aquamarine 0.16.0` (`backend: drm`, `hardwareCursorsInUse: true`, 0 kernel errors after launch) |
+| Orientation & Refresh Rate | `DSI-1` `1080x1920@120.00Hz`, `scale=1.5`, `transform=1` (upright landscape, logical `1280×720`) |
+| GPU Acceleration | `freedreno FD740` OpenGL 4.6 Core / OpenGL ES 3.2, `Turnip Adreno (TM) 740` Vulkan 1.4.363 (Mesa 26.3.2) |
+| Touchscreen | `generic ft5x06 (8d)` (FT5452), `input.touchdevice.transform = 1`, accurate four-quadrant touch switching |
+| Gamepad | `RetroidPocket Gamepad` (`rsinput`, `0x2020:0x3001`, `ABS_X/Y/RX/RY -1024..1024`, `ABS_Z/RZ 0..1491`, `event1` / `js0`) |
+| Network & Time | `wlp1s0` (WCN7850 Wi-Fi 7) connected to 5 GHz AP (10.5 MiB/s), `systemd-timesyncd` synced, Omarchy edge aarch64 + `omarchy-keyring` enabled |
+
+## 2026-12-24 Phase 3 (3A + 3B) Hardware Verification Results
+
+| Item | Hardware Status |
+|---|---|
+| Desktop & Boot Flow | `omarchy-4.6.3rc1-1` + `Quickshell` + `uwsm` + `greetd` (`graphical.target` autologin on `tty1`), cold and warm boots land directly on the desktop (Lumon `.webp` wallpaper, top bar, bottom App Grid dock), **0** failed system/user units, **0** pending migrations, no polkit prompts |
+| Audio | `snd-soc-aw88166` (`/etc/modules-load.d/rp6-audio.conf`) auto-binds I2C `1-0034` / `1-0035`; `SM8550-RetroidPocket-I2S` + PipeWire / WirePlumber + RTKit ready automatically at boot (stereo speakers verified by ear with 440 Hz tone; headset and built-in mic registered) |
+| Bluetooth 5.4 | `rp6-bt-bdaddr.service` (with 25s mgmt index retry) sets `hci0` at boot to a persistent locally administered address `02:52:50:XX:YY:ZZ` (hashed from `/sys/devices/soc0/serial_number`), `Powered: yes`, `bt-agent.service` active |
+| Power, Thermals & Input | `upower` (`qcom-battmgr-bat` 6000mAh, 42% / 3.79V / 33°C), `omarchy-power-profiles-daemon` (`performance` / `balanced`), `pwmfan` (`hwmon47` / `cooling_device4`), `brightnessctl` (`ae94000.dsi.0` + `htr3212` RGB), hardware volume/brightness keys |
+| Boot & Package Protection | `/etc/pacman.d/hooks/90-omarchy-boot-splash.hook` and `91-omarchy-initcpio-rebuild.hook` masked to `/dev/null`, `/etc/mkinitcpio.conf.d/zz-rp6-hooks.conf` pins `HOOKS` and `COMPRESSION="gzip"`, `/etc/polkit-1/rules.d/50-rp6-networkmanager.rules` (keeping `0750 root:polkitd`), `/boot/EFI/BOOT/grub.cfg` SHA-256 unchanged throughout |
+| Added Runtime Packages | `qt6-imageformats` (`.webp` wallpaper), `bluez-tools` (`bt-agent`), `omarchy-power-profiles-daemon`, `python-gobject` (`screensaver.py`) |
+
+## Persisted Kernel Patches & Image Details
+
+All 6 verified kernel patches are exported under `patches/kernel/` and applied idempotently by [02-build-kernel.sh](../scripts/02-build-kernel.sh) during builds (`git apply --reverse --check`):
+
+1. `0001-iommu-arm-smmu-qcom-add-sm8550-mdss-identity-domain.patch` — Add `qcom,sm8550-mdss` to `qcom_smmu_client_of_match` to avoid the `15000000.iommu` `SID=0x1c00` context fault.
+2. `0002-clk-qcom-dispcc-sm8550-enable-parent-for-mdp-rcg.patch` — Armada/ROCKNIX `0002`: enable `CLK_OPS_PARENT_ENABLE` on `disp_cc_mdss_mdp_clk_src`.
+3. `0003-drm-msm-dpu-reset-dsc-cmn-main-cnf-on-disable.patch` — Armada/ROCKNIX `0010` hunk 7: clear `DSC_CMN_MAIN_CNF` when disabling DSC 1.2.
+4. `0004-drm-msm-dsi-reparent-byte-pixel-src-to-xo-on-disable.patch` — Armada/ROCKNIX `0048`: reparent byte/pixel clock sources back to XO on DSI disable.
+5. `0005-drm-msm-dsi-phy-7nm-init-pll-system-muxes-on-enable.patch` — **Critical fix (Armada `0048b`, fixes Linux 7.3 regression `cb55f39bf7b1`)**: write `REG_DSI_7nm_PHY_PLL_SYSTEM_MUXES = 0xc0` and call `ndelay(250)` when `dsi_7nm_phy_enable()` sets `pll->pll_enable_cnt = 1`.
+6. `0006-drm-panel-vtdr6130-align-rp6-init-with-armada.patch` — Align RP6 Visionox VTDR6130 init sequence, delays, and `MIPI_DSI_MODE_LPM` with Armada.
+
+> `qcs8550-retroidpocket-rp6.dts` remains identical to upstream `RetroidPocket/linux` (the temporary `0007` patch was removed so `vdd_disp_1v8` / `vdd_disp_2v8` do not carry `regulator-boot-on`), letting `regulator-fixed` fully power-cycle reset the panel before `msm_dpu` first enables it. Cold boots light up directly with no manual DPMS off→on toggle required.
+
+Additionally, [kernel-rp6.fragment](../configs/kernel-rp6.fragment) builds `CONFIG_DRM_MSM`, `CONFIG_DRM_PANEL_VISIONOX_VTDR6130`, and the full dependency chain including `CONFIG_QRTR` / `CONFIG_QCOM_PD_MAPPER` into the kernel (`=y`) so `msm_dpu` binds early at `t=0.717s`, while keeping `CONFIG_IOMMU_DEFAULT_DMA_STRICT=y`.
+
+| Item | Current Baseline |
+|---|---|
+| Image | `build/omarchy-rp6-phase1.img`, 16 GiB, mode 600 |
+| SHA-256 (synced & cleaned) | `dcc540e6f19ea2688623f62685554d6a75a2b6bcca57281ea7c3105a0699b86c` |
+| Boot Layout | GPT, 512 MiB FAT32 `OMARCHY_ESP`, ext4 `OMARCHY_ROOT`, ARM64 GRUB |
+| Default GRUB Args | `fbcon=rotate:3 fbcon=font:TER16x32`, `quiet loglevel=3` (prevents `KERN_ERR` audio messages from covering the `tty1` login prompt while preserving full logs in `dmesg` / `journalctl -k`); `drm.debug=0x1e log_buf_len=4M` removed |
+
+## Common Scripts
+
+- [09-usb-ssh-rp6.sh](../scripts/09-usb-ssh-rp6.sh): Creates a persistent NetworkManager `rp6-usb-debug` profile (`172.16.42.2/24` ↔ RP6 `172.16.42.1/24`) and opens SSH.
+- [11-finalize-rp6-phase1.sh](../scripts/11-finalize-rp6-phase1.sh): Cleans temporary diagnostic services and the `rp6debug` hook on the RP6 over USB-C SSH, updates GRUB / `/boot/dtbs/qcom/qcs8550-retroidpocket-rp6.dtb` (skipping initramfs rebuild if `mkinitcpio.conf` is unchanged), and reboots.
+- [06-sync-sd-boot.sh](../scripts/06-sync-sd-boot.sh) / [07-rebuild-and-sync-sd.sh](../scripts/07-rebuild-and-sync-sd.sh): Helpers for offline microSD syncing.
+- [hyprland-rp6.lua](../configs/hyprland-rp6.lua): Hyprland 0.57+ Lua config (note that Wayland `transform` rotates counter-clockwise, so upright landscape is `transform = 1`, unlike `fbcon=rotate:3`).
+- [12-phase2-bootstrap.sh](../scripts/12-phase2-bootstrap.sh): Syncs time, applies `quiet loglevel=3`, connects Wi-Fi 7, configures the Omarchy edge repo, and installs Hyprland plus test tools.
+- [13-phase2-launch-hyprland.sh](../scripts/13-phase2-launch-hyprland.sh): Starts/stops Hyprland on `tty1` via `systemd-run` (`PAMName=login`) and captures `grim` screenshots.
+- [14-phase2-test-input.sh](../scripts/14-phase2-test-input.sh): Verifies raw gamepad (`RetroidPocket Gamepad`) or touch (FT5452) events with `evtest`.
+- [15-phase3-audio-bt.sh](../scripts/15-phase3-audio-bt.sh): Loads/persists `snd-soc-aw88166`, installs PipeWire / WirePlumber / BlueZ / `brightnessctl`, and verifies audio hardware.
+- [16-phase3-bt-polish.sh](../scripts/16-phase3-bt-polish.sh): Installs `rtkit` / `upower`, deploys `rp6-bt-bdaddr.service`, and binds hardware volume/brightness keys.
+- [17-phase3-omarchy-desktop.sh](../scripts/17-phase3-omarchy-desktop.sh): Masks Omarchy boot hooks, installs `zz-rp6-hooks.conf` and polkit rules, installs full native `omarchy` plus runtime packages, initializes the migration baseline, configures `greetd` + `graphical.target`, and verifies the desktop comes up.
+- [18-phase3-omarchy-polish.sh](../scripts/18-phase3-omarchy-polish.sh): Completes and verifies Phase 3B protection rules, runtime packages, migration baseline, `graphical.target`, and `rp6-bt-bdaddr.sh` retry logic on the device (supports automatic USB-C/Wi-Fi detection and `--reboot`).
+- [19-phase4-expand-rootfs.sh](../scripts/19-phase4-expand-rootfs.sh): Safely expands microSD `OMARCHY_ROOT` (`/dev/mmcblk0p2`) and `ext4`/`btrfs` online to full capacity (strictly excludes internal UFS `/dev/sd*`, supports `--dry-run` and `--host`).
+- Phase 3B configs: `configs/omarchy-hypr/{monitors,input,looknfeel}.lua`, `configs/polkit/50-rp6-networkmanager.rules`, `overlay/etc/greetd/config.toml`, `overlay/etc/mkinitcpio.conf.d/zz-rp6-hooks.conf`, `overlay/usr/local/sbin/rp6-bt-bdaddr.sh`.
+
+## Phase 4 Next Steps
+
+1. ~~Expand the `OMARCHY_ROOT` partition and filesystem to the full 1 TB microSD capacity (currently at the 16 GiB image size).~~ **Completed (2026-12-24)**: Expanded online to `953.1 GiB` via `19-phase4-expand-rootfs.sh` (`df -h /`: `938G` total, `895G` available); `sfdisk --verify` reported no errors and `/boot/EFI/BOOT/grub.cfg` remained unchanged.
+2. Handheld UX polish: on-screen keyboard (OSK), gamepad mouse emulation / hotkeys (e.g., `antimicrox` / `steam` / `ydotool`), suspend/resume (`s2idle`), and fan curve tuning.
+3. External expansion & gaming validation: USB-C DP Alt Mode external display and DP0 audio, 3.5mm headset/mic testing, Steam + `fex-emu` / `fex-emu-steam` (available in the Omarchy aarch64 repo), and native ARM64 emulators/games.

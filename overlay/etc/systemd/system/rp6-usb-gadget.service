@@ -1,0 +1,12 @@
+[Unit]
+Description=RP6 USB-C ECM Debug Gadget (172.16.42.1/24)
+After=systemd-modules-load.service network-pre.target
+Before=network.target sshd.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/sbin/rp6-usb-gadget.sh
+
+[Install]
+WantedBy=multi-user.target

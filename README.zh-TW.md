@@ -1,0 +1,169 @@
+# omarchy-rp6
+
+[English](README.md) | **繁體中文** | [简体中文](README.zh-CN.md)
+
+為 **Retroid Pocket 6（RP6，Qualcomm QCS8550 / SM8550，Adreno 740）** 打造的原生（native）**Omarchy 4.6.3（Arch Linux ARM64 + Hyprland 0.57.2 + Quickshell）** 移植專案。
+
+全程採**無損原廠 UEFI（`VOL−`）+ microSD 雙系統**路線，不使用 proot / chroot，也**不會寫入內部 UFS、`abl_a` 或 `abl_b` 分割區**。
+
+完整技術規劃書：[docs/omarchy-rp6-porting-plan.zh-TW.md](docs/omarchy-rp6-porting-plan.zh-TW.md)
+
+實機驗收與交接紀錄：[docs/AGY-HANDOFF.zh-TW.md](docs/AGY-HANDOFF.zh-TW.md)
+
+## 實機驗證狀態（2026-12-24，Phase 1–4A 已通過）
+
+| 子系統 | 狀態 | 備註 |
+|---|---|---|
+| 核心與開機 | ✅ 正常 | `7.3.0-omarchy-rp6+`，原廠 UEFI（`VOL−`）+ standalone GRUB AA64 + `OMARCHY_ESP` / `OMARCHY_ROOT` |
+| 內建螢幕 | ✅ 正常 | Visionox VTDR6130 `1080×1920@120Hz` DSC AMOLED，`fbcon=rotate:3` / Wayland `transform=1`（正立橫向、`scale=1.5`），冷／熱重開機直接點亮 |
+| GPU 加速 | ✅ 正常 | Freedreno FD740 OpenGL 4.6 / GLES 3.2、Turnip Adreno 740 Vulkan 1.4.363（Mesa 26.3.2） |
+| 觸控 | ✅ 正常 | FocalTech FT5452（`generic ft5x06 (8d)`），`input.touchdevice.transform = 1`，四象限點擊精準對齊 |
+| 手把 | ✅ 正常 | `RetroidPocket Gamepad`（`rsinput`, `0x2020:0x3001`, `event1` / `js0`）類比搖桿與扳機即時讀取正常 |
+| 音訊 | ✅ 正常 | AudioReach + `SM8550-RetroidPocket-I2S` + `snd-soc-aw88166` 雙喇叭立體聲（440Hz 實聽通過）+ PipeWire / WirePlumber / RTKit |
+| 藍牙 5.4 | ✅ 正常 | WCN7850 `hci0` 透過 `rp6-bt-bdaddr.service` 設定固定本地管理位址（`02:52:50:XX:YY:ZZ`），`bt-agent` 自動就緒 |
+| Wi-Fi 7 | ✅ 正常 | WCN7850 `wlp1s0`（`ath12k_wifi7`）已驗證 5GHz AP 連線與套件下載 |
+| USB-C 除錯網路 | ✅ 正常 | `rp6-usb-gadget.service`（USB ECM `172.16.42.1/24`）免密碼 SSH |
+| 電源／溫控／背光 | ✅ 正常 | `upower`（`qcom-battmgr-bat`）、`omarchy-power-profiles-daemon`、`pwmfan`、`brightnessctl`（螢幕與 RGB 搖桿燈） |
+| 完整桌面 | ✅ 正常 | `omarchy-4.6.3rc1-1` + `greetd`（`graphical.target` 自動登入 `tty1`）+ `Quickshell`（頂部狀態列、App Grid dock、`.webp` 桌布），system/user failed units 皆為 `0`，無 polkit 彈窗 |
+| microSD 擴容 | ✅ 正常 | `19-phase4-expand-rootfs.sh` 已驗證線上擴展 `OMARCHY_ROOT`（ext4）至 1 TB microSD 完整容量（`953.1 GiB` / `895 GiB` 可用） |
+| 掌機 UX / 休眠 | 🚧 Phase 4 | 螢幕虛擬鍵盤（OSK）、手把模擬滑鼠／快捷鍵、`s2idle` 休眠喚醒與風扇曲線調校 |
+| 外接擴充 / 遊戲 | 🚧 Phase 4 | USB-C DP Alt Mode 外接螢幕與 DP0 音訊、3.5mm 耳機／麥克風實測、Steam + `fex-emu` / `fex-emu-steam` |
+
+## 架構與核心補丁
+
+- **Userspace 基底**：乾淨 `pacstrap` + Omarchy 官方 aarch64（`edge`）套件庫
+  - `[omarchy]`：`https://pkgs.omarchy.org/edge/$arch`
+  - `[core]`/`[extra]`/`[alarm]`/`[aur]`：`https://arm-mirror.omarchy.org/$arch/$repo`
+- **Kernel**：`RetroidPocket/linux`（`retroidpocket/v7.3`）疊加 `configs/kernel-rp6.fragment` 與 `patches/kernel/` 內的 **6 份已驗證補丁**（由 `scripts/02-build-kernel.sh` 自動冪等套用）：
+  1. `0001-iommu-arm-smmu-qcom-add-sm8550-mdss-identity-domain.patch` — 加入 `qcom,sm8550-mdss` identity domain，避開 MDSS IOMMU context fault
+  2. `0002-clk-qcom-dispcc-sm8550-enable-parent-for-mdp-rcg.patch` — 為 `disp_cc_mdss_mdp_clk_src` 啟用 `CLK_OPS_PARENT_ENABLE`
+  3. `0003-drm-msm-dpu-reset-dsc-cmn-main-cnf-on-disable.patch` — 停用 DSC 1.2 時清除 `DSC_CMN_MAIN_CNF`
+  4. `0004-drm-msm-dsi-reparent-byte-pixel-src-to-xo-on-disable.patch` — DSI 關閉時將 byte/pixel 時脈源切回 XO
+  5. `0005-drm-msm-dsi-phy-7nm-init-pll-system-muxes-on-enable.patch` — 修復 Linux 7.3 回歸（`cb55f39bf7b1`），在啟用 PLL 時初始化 `REG_DSI_7nm_PHY_PLL_SYSTEM_MUXES`
+  6. `0006-drm-panel-vtdr6130-align-rp6-init-with-armada.patch` — 對齊 Armada 的 Visionox VTDR6130 初始化序列與延遲
+  - `qcs8550-retroidpocket-rp6.dts` 保留上游原貌（不在面板電源加上 `regulator-boot-on`），確保冷開機可完整斷電重置面板。
+- **音訊**：`RetroidPocket/audioreach-topology`（`retroidpocket/v1.0.5`）編譯 `SM8550-RetroidPocket-I2S-tplg.bin` + `RetroidPocket/alsa-ucm-conf`（`retroidpocket/v1.2.16`）的 SM8550 RetroidPocket UCM2 設定；搭配 `/etc/modules-load.d/rp6-audio.conf` 載入 `snd-soc-aw88166`。
+- **Omarchy 開機保護**：遮蔽 `/etc/pacman.d/hooks/90-omarchy-boot-splash.hook` 與 `91-omarchy-initcpio-rebuild.hook` 至 `/dev/null`，並以 `overlay/etc/mkinitcpio.conf.d/zz-rp6-hooks.conf` 鎖定 `HOOKS` 與 `COMPRESSION="gzip"`，避免覆寫 RP6 GRUB／initramfs。
+
+## 目錄結構
+
+```text
+omarchy-rp6/
+├── docs/
+│   ├── AGY-HANDOFF*.md                # 實機驗收紀錄與開發交接（英／繁／簡）
+│   ├── omarchy-rp6-porting-plan*.md   # 完整移植規劃書（英／繁／簡）
+│   └── rp6-live-probe.txt             # 原廠／Armada OS 唯讀探測紀錄
+├── configs/
+│   ├── grub-rp6.cfg                   # 無損 UEFI GRUB 設定（含 Safe Debug）
+│   ├── hyprland-rp6.lua               # Phase 2 獨立 Hyprland 0.57+ Lua 設定
+│   ├── kernel-rp6.fragment            # RP6 / QCS8550 Kconfig 增補片段
+│   ├── mkinitcpio-rp6.conf            # initramfs 必備模組
+│   ├── pacman-rp6-edge.conf           # Omarchy aarch64 edge 套件庫設定
+│   ├── omarchy-hypr/                  # Omarchy 4.6.3 掌機覆寫（monitors/input/looknfeel.lua）
+│   └── polkit/
+│       └── 50-rp6-networkmanager.rules # 授權 wheel 管理 NetworkManager（不放 overlay 以保留 0750 root:polkitd）
+├── overlay/
+│   ├── etc/greetd/config.toml         # greetd 自動登入範本（由腳本套用實際帳號）
+│   ├── etc/mkinitcpio.conf.d/zz-rp6-hooks.conf
+│   ├── etc/modules-load.d/rp6-audio.conf
+│   ├── etc/systemd/system/rp6-bt-bdaddr.service
+│   ├── etc/systemd/system/rp6-usb-gadget.service
+│   ├── etc/systemd/zram-generator.conf
+│   ├── etc/udev/rules.d/99-rp6-gamepad.rules
+│   └── usr/local/sbin/
+│       ├── rp6-bt-bdaddr.sh           # 為 WCN7850 hci0 產生固定本地管理 BD_ADDR（含重試）
+│       └── rp6-usb-gadget.sh          # 建立 USB-C ECM debug 介面（172.16.42.1/24）
+├── patches/kernel/                    # 6 份 RP6 實機驗證核心補丁
+├── pkgbuilds/
+│   ├── linux-omarchy-rp6/PKGBUILD
+│   └── rp6-audio-config/PKGBUILD
+└── scripts/
+    ├── 00-probe-rp6.sh                # 唯讀探測運作中的 Armada OS（ssh rp6）
+    ├── 01-extract-firmware.sh         # 提取專有韌體並寫入 SHA256SUMS
+    ├── 02-build-kernel.sh             # 套用補丁並交叉編譯 kernel、modules 與 rp6.dtb
+    ├── 03-build-audio.sh              # 編譯 AudioReach topology + UCM2
+    ├── 04-build-sd-image.sh           # pacstrap + qemu-aarch64-static 產出 microSD .img
+    ├── 05-flash-sd.sh                 # 含防呆確認的安全燒錄腳本
+    ├── 06-sync-sd-boot.sh             # 離線同步 microSD 開機檔（輔助工具）
+    ├── 07-rebuild-and-sync-sd.sh      # 重建核心並離線同步 microSD（輔助工具）
+    ├── 09-usb-ssh-rp6.sh              # 設定主機 USB-C ECM（172.16.42.2/24）並連線 SSH
+    ├── 11-finalize-rp6-phase1.sh      # Phase 1 清理暫存診斷與更新 GRUB/DTB
+    ├── 12-phase2-bootstrap.sh         # 同步時間、連線 Wi-Fi 7、啟用 Omarchy edge 並安裝 Hyprland
+    ├── 13-phase2-launch-hyprland.sh   # 透過 systemd-run 在 tty1 啟動/停止 Hyprland 測試
+    ├── 14-phase2-test-input.sh        # evtest 驗證觸控／手把原始事件
+    ├── 15-phase3-audio-bt.sh          # 載入/持久化 aw88166、安裝 PipeWire/WirePlumber/BlueZ
+    ├── 16-phase3-bt-polish.sh         # 安裝 rtkit/upower、部署 rp6-bt-bdaddr 與音量亮度鍵
+    ├── 17-phase3-omarchy-desktop.sh   # 保護開機 hook、安裝完整 Omarchy 4.6.3 與 greetd
+    ├── 18-phase3-omarchy-polish.sh    # 補齊/驗證執行期套件、polkit、migration baseline 與重開機驗證
+    └── 19-phase4-expand-rootfs.sh     # 線上安全擴容 microSD OMARCHY_ROOT 至完整容量
+```
+
+## 前置需求（x86_64 Arch / Omarchy 開發機）
+
+```bash
+sudo pacman -S --needed bc arch-install-scripts qemu-user-static cmake alsa-utils m4 dtc pahole flex bison openssl parted dosfstools btrfs-progs
+```
+
+交叉編譯器需提供 `aarch64-linux-gnu-gcc`（例如 Arch 的 `aarch64-linux-gnu-gcc` 或 Arm GNU Toolchain）。
+
+## 完整建置與部署流程
+
+> 所有連線腳本預設以目前開發機使用者 `$USER` 作為 RP6 帳號；若 RP6 上使用不同帳號，請在指令前加上 `RP6_USER=<username>`。
+
+### Phase 1：建立與燒錄可開機 microSD 映像
+
+確認 `ssh rp6` 可免密碼連上原廠／Armada OS 後執行：
+
+```bash
+# 1. 唯讀探測並更新 docs/rp6-live-probe.txt
+./scripts/00-probe-rp6.sh
+
+# 2. 從實機提取專有韌體至 firmware-staging/
+./scripts/01-extract-firmware.sh --from-ssh rp6
+
+# 3. 編譯 AudioReach 拓撲與 UCM2
+./scripts/03-build-audio.sh
+
+# 4. 交叉編譯 kernel、modules 與 qcs8550-retroidpocket-rp6.dtb
+./scripts/02-build-kernel.sh
+
+# 5. 建立 Phase 1 microSD 映像（預設 ext4，需要 Btrfs 可加 --fs btrfs）
+#    --setup-user 會寫入 ~/.ssh/id_ed25519.pub 並互動設定帳號密碼（可搭配 --user <name>）
+./scripts/04-build-sd-image.sh --setup-user
+
+# 6. 先用 lsblk 確認目標 microSD 裝置，再安全寫入
+./scripts/05-flash-sd.sh build/omarchy-rp6-phase1.img /dev/sdX
+```
+
+將 microSD 插回 RP6，按住 `VOL−` 進入原廠 UEFI 選單並從 microSD 啟動。
+
+### Phase 2–4：在實機部署完整 Omarchy 4.6.3 桌面與擴容
+
+透過 USB-C 連接開發機與 RP6（`172.16.42.1`）後依序執行：
+
+```bash
+# Phase 2：時間同步、Wi-Fi 7 連線、Omarchy edge repo 與 Hyprland
+./scripts/12-phase2-bootstrap.sh
+
+# Phase 3A：AudioReach/aw88166 雙喇叭、PipeWire、Bluetooth 5.4、rtkit 與 upower
+./scripts/15-phase3-audio-bt.sh
+./scripts/16-phase3-bt-polish.sh
+
+# Phase 3B：完整原生 Omarchy 4.6.3、greetd 自動登入、執行期套件與開機保護
+./scripts/17-phase3-omarchy-desktop.sh
+./scripts/18-phase3-omarchy-polish.sh --reboot
+
+# Phase 4A：線上擴充 microSD OMARCHY_ROOT 至完整容量（支援 --dry-run 與 --host <ip>）
+./scripts/19-phase4-expand-rootfs.sh
+```
+
+## 重要安全提醒與致謝
+
+- **禁止寫入內部儲存**：RP6 尚無公開 QFIL/EDL 救磚包；請勿寫入內部 UFS、`abl_a` 或 `abl_b`。
+- **不含專有韌體**：`firmware-staging/`、`build/`、`repo/` 與 `*.mbn`/`*.bin`/`*.tlv`/`*.fw`/`*.tplg`/`*.img` 皆已列入 `.gitignore`，請務必自行從裝置提取。
+- **切勿公開分享個人化映像**：使用 `--setup-user` 產生的 `.img` 會包含您的 SSH 公鑰與密碼雜湊。
+- **致謝**：[Omarchy](https://github.com/omacom/omarchy)、[RetroidPocket](https://github.com/RetroidPocket)、Armada OS / ROCKNIX 社群與 Arch Linux ARM。
+
+## 授權
+
+本倉庫之腳本、設定檔、PKGBUILDs 與文件採 [MIT License](LICENSE)；`patches/kernel/` 內的核心補丁依 Linux 核心採 GPL-2.0 授權。所引用之上游專案與專有韌體仍適用其各自授權條款。

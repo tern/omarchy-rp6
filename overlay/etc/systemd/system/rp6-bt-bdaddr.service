@@ -1,0 +1,12 @@
+[Unit]
+Description=Set deterministic Bluetooth BD_ADDR for RP6 WCN7850 (hci0)
+After=local-fs.target
+Wants=bluetooth.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/rp6-bt-bdaddr.sh
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target bluetooth.target
