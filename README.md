@@ -14,7 +14,7 @@ Hardware verification & handoff notes: [docs/AGY-HANDOFF.md](docs/AGY-HANDOFF.md
   <img src="docs/images/rp6-omarchy.png" width="920" alt="Retroid Pocket 6 running the Omarchy desktop">
 </p>
 
-The chassis is the gray RP6 front view, with the D-pad on top and colored face buttons. The screen is a `grim` capture from this unit at 20:10 on 2026-12-24.
+The chassis is the gray RP6 front view, with the D-pad on top and colored face buttons. The screen is a `grim` capture from this unit at 22:23 on 2026-12-24.
 
 ## Hardware Verification Status (2026-12-24, Phases 1–4A Passed)
 
