@@ -37,7 +37,7 @@
 
 | 項目 | 實機狀態 |
 |---|---|
-| 桌面與開機流程 | `omarchy-4.6.3rc1-1` + `Quickshell` + `uwsm` + `greetd`（`graphical.target` 自動登入 `tty1`），冷／熱重開機直入桌面（Lumon `.webp` 桌布、頂部列、底部 App Grid dock），system／user failed units 皆為 **0**，pending migrations 為 **0**，無 polkit 彈窗 |
+| 桌面與開機流程 | 2026-12-26 已透過 `omarchy-update -y` 升級至 `omarchy-4.6.3-1`（`omarchy-settings-4.6.3-1`、`hyprland 0.57.2-28`、`systemd 263-1`、`uwsm 0.28.0-1`、`linux-firmware-qcom 20261124-1`、`gamescope 3.17.4-1`）+ `Quickshell` + `uwsm` + `greetd`（`graphical.target` 自動登入 `tty1`），重開機後確認 `/boot/EFI/BOOT/grub.cfg` SHA-256 未變動、11 個 RP6 專有韌體皆完好，system／user failed units 皆為 **0**，pending migrations 為 **0**，無 polkit 彈窗 |
 | 音訊 | `snd-soc-aw88166`（`/etc/modules-load.d/rp6-audio.conf`）自動綁定 I2C `1-0034` / `1-0035`，`SM8550-RetroidPocket-I2S` + PipeWire / WirePlumber + RTKit 開機自動就緒（雙喇叭 440Hz 實聽通過、耳機與內建麥克風已註冊） |
 | 藍牙 5.4 | `rp6-bt-bdaddr.service`（含 25s mgmt index 重試）開機自動設定 `hci0` 為固定本地管理位址 `02:52:50:XX:YY:ZZ`（由 `/sys/devices/soc0/serial_number` 雜湊產生），`Powered: yes`，`bt-agent.service` active |
 | 電源、溫控與輸入 | `upower`（`qcom-battmgr-bat` 6000mAh，42%／3.79V／33°C）、`omarchy-power-profiles-daemon`（`performance` / `balanced`）、`pwmfan`（`hwmon47` / `cooling_device4`）、`brightnessctl`（`ae94000.dsi.0` + `htr3212` RGB）、音量／亮度實體鍵 |
@@ -80,10 +80,10 @@
 - [17-phase3-omarchy-desktop.sh](../scripts/17-phase3-omarchy-desktop.sh)：遮蔽 Omarchy 開機 hook、安裝 `zz-rp6-hooks.conf` 與 polkit 規則、安裝完整原生 `omarchy` 與執行期套件、初始化 migration baseline、設定 `greetd` + `graphical.target` 並驗證桌面上線。
 - [18-phase3-omarchy-polish.sh](../scripts/18-phase3-omarchy-polish.sh)：在實機上補齊與驗證 Phase 3B 保護規則、執行期套件、migration baseline、`graphical.target` 與 `rp6-bt-bdaddr.sh` 重試邏輯（支援 USB-C／Wi-Fi 自動偵測與 `--reboot`）。
 - [19-phase4-expand-rootfs.sh](../scripts/19-phase4-expand-rootfs.sh)：在實機線上安全擴充 microSD `OMARCHY_ROOT`（`/dev/mmcblk0p2`）與 `ext4`/`btrfs` 檔案系統至完整容量（嚴格排除內部 UFS `/dev/sd*`，支援 `--dry-run` 與 `--host`）。
-- [20-phase4-handheld-ux.sh](../scripts/20-phase4-handheld-ux.sh)：部署 Phase 4B 掌機體驗（`squeekboard`、`inputplumber`、`rp6-osk-toggle` / `rp6-input-mode` / `rp6-fan-status`、Hyprland 快捷鍵與外觀、`10-rp6-s2idle.conf` 及 `rp6-s2idle-cpuidle`）。
+- [20-phase4-handheld-ux.sh](../scripts/20-phase4-handheld-ux.sh)：部署 Phase 4B 掌機體驗（`squeekboard`、`inputplumber`、`rp6-osk-toggle` / `rp6-input-mode` / `rp6-fan-status` / `rp6-screen-off` / `rp6-backlight`、`rp6-backlight.service` + `90-rp6-backlight.rules`、`60-rp6-io-scheduler.rules` 搭配 pacman `NoExtract`、`90-rp6-iio.rules`、Hyprland 快捷鍵與外觀、`10-rp6-s2idle.conf` 及 `rp6-s2idle-cpuidle`）。
 - [21-phase4-steam-fex.sh](../scripts/21-phase4-steam-fex.sh)：安裝並驗證原生 4 KiB ARM64 Steam + FEX-Emu（搭配 `--with-emulators` 可選裝 RetroArch / PPSSPP）。
 - [22-phase4-verify-peripherals.sh](../scripts/22-phase4-verify-peripherals.sh)：檢查與測試 USB-C DP Alt Mode、PipeWire 音訊輸入輸出（`--audio-test`、`--mic-test`）及 `s2idle`（`--diagnose-s2idle`、`--test-s2idle`）。
-- Phase 3B / 4 設定檔：`configs/omarchy-hypr/{monitors,input,looknfeel,autostart,bindings}.lua`、`configs/polkit/{50-rp6-networkmanager,50-rp6-suspend}.rules`、`overlay/etc/greetd/config.toml`、`overlay/etc/mkinitcpio.conf.d/zz-rp6-hooks.conf`、`overlay/usr/local/sbin/rp6-bt-bdaddr.sh`、`overlay/usr/lib/systemd/system-sleep/rp6-s2idle-cpuidle`。
+- Phase 3B / 4 設定檔：`configs/omarchy-hypr/{monitors,input,looknfeel,autostart,bindings}.lua`、`configs/polkit/{50-rp6-networkmanager,50-rp6-suspend}.rules`、`overlay/etc/greetd/config.toml`、`overlay/etc/mkinitcpio.conf.d/zz-rp6-hooks.conf`、`overlay/etc/systemd/user/rp6-backlight.service`、`overlay/etc/udev/rules.d/{60-rp6-io-scheduler,90-rp6-backlight,90-rp6-iio}.rules`、`overlay/usr/local/bin/{rp6-screen-off,rp6-backlight}`、`overlay/usr/local/share/{applications/rp6-screen-off.desktop,icons/rp6-screen-off.svg}`、`overlay/usr/local/sbin/rp6-bt-bdaddr.sh`、`overlay/usr/lib/systemd/system-sleep/rp6-s2idle-cpuidle`。
 
 ## Phase 4 下一步
 
@@ -92,7 +92,11 @@
    - **休眠與喚醒（`s2idle`）— 已在實機驗證通過（2026-12-24）**：定位到 SM8550 在 `s2idle` 下進入 `cpuidle/state1`（`cpu-sleep-*-0` PSCI/RPMh 深睡）會導致卡死或重開；已新增 [rp6-s2idle-cpuidle](../overlay/usr/lib/systemd/system-sleep/rp6-s2idle-cpuidle) 在 `pre`/`post` 休眠期間暫時切換 `state1`，並新增 [50-rp6-suspend.rules](../configs/polkit/50-rp6-suspend.rules) 允許 `wheel` 經 SSH 免密碼執行 `systemctl suspend`。已完成 SSH 休眠與電源鍵喚醒實測（喚醒後 `state1/disable` 自動恢復為 `0`）。
    - **桌面操作 — 已在實機確認（2026-12-24）**：搖桿、面鍵、右搖桿點擊雙向切換桌面／手把，以及藍色 X 關閉目前視窗（`Super+W`）都已由使用者確認。Hyprland 登入時執行 `rp6-input-mode desktop`；開機 `b100a47d` 維持在 **RP6 Desktop**，沒有回到 InputPlumber 的空白 Default。
    - **背面按鍵 — 已在裝置上，M2 尚無快捷鍵**：`patches/kernel/0007-arm64-dts-qcom-rp6-add-back-paddle-keys.patch` 把 M1/M2 做成 gpio-keys（GPIO 57 `BTN_Z`、GPIO 58 `BTN_C`）。執行中的 DTB 已有這兩個節點。桌面設定把 M1 對到 `Super+Ctrl+T`。M2 目前只送出 `RightPaddle1`。
-   - **尚未完成**：在面板上實際打字確認 Squeekboard（已安裝 `squeekboard` 1.43.1-6，登入會啟動）。調整風扇曲線（已有 `rp6-fan-status`，曲線還沒調）。
+   - **Dock 關閉螢幕（`rp6-screen-off`）— 已部署並通過 DPMS 測試（2026-12-26）**：已釘選於 Omarchy Dock；執行期暫時停用觸控、取得 ScreenSaver idle/lock inhibit、透過 `hl.dsp.dpms` 關閉 `DSI-1`，並於按鍵按下或搖桿移動時喚醒（支援桌面與手把模式）。自動化 DPMS 關／開循環已驗證；實機按鍵／搖桿喚醒手感待確認。
+   - **背光亮度持久化（`rp6-backlight.service`）— 已驗證（2026-12-26）**：已 mask 開機早期會回傳 `EINVAL` 的 `systemd-backlight@backlight:ae94000.dsi.0.service`；新增綁定 `graphical-session.target` 的 `rp6-backlight` user 服務與 `90-rp6-backlight.rules`（賦予 `video` 群組寫入權限）。保存／恢復循環已驗證且 `systemctl --failed` 為 **0**；跨重開機亮度恢復待實機確認。
+   - **開機日誌清理 — 已驗證（2026-12-26）**：以 `60-rp6-io-scheduler.rules` 搭配 pacman `NoExtract` 取代 `60-omarchy-io-scheduler.rules`，跳過內部 UFS（`*ufshc*`）共享 tagset 的 `EBUSY` 錯誤並保留 `mmcblk0` 使用 `kyber`；新增 `90-rp6-iio.rules`（將 `spmi-adc5-gen3` PMIC ADC 標記為 `ID_INPUT=0`），消除 InputPlumber 30 次重試逾時警告。
+   - **省電開機參數評估（2026-12-26）**：目前維持 `configs/grub-rp6.cfg` 中的 `clk_ignore_unused pd_ignore_unused regulator_ignore_unused`（`gcc-sm8550` / `gpu_cc-sm8550` 仍因 `3d6a000.gmu` 維持 `sync_state()` pending，且 `1c00000.pcie`、`wcn7850-pmu`、`3d00000.gpu` 使用 dummy regulator）。
+   - **尚未完成**：在面板上實際打字確認 Squeekboard（已安裝 `squeekboard` 1.43.1-6，登入會啟動）、調整風扇曲線（已有 `rp6-fan-status`，曲線還沒調），以及確認是否啟用 `zram-generator`（目前 `Swap: 0B`）。
 3. 外接擴充與遊戲 — **套件已裝，遊玩與周邊尚未驗證**（2026-12-25 經 USB 檢查）：
    - 已安裝：`steam` 1.0.0.87-4、`fex-emu` 與 `fex-emu-steam` 2611.1.r20261207.f6abfc287b-2。尚未安裝 RetroArch 與 PPSSPP（還沒跑 `21-phase4-steam-fex.sh --with-emulators`）。沒有遊戲啟動紀錄。
    - 尚未執行：`22-phase4-verify-peripherals.sh` 的 USB-C DP Alt Mode、DP0 音訊，以及 3.5mm 耳機／麥克風測試。
