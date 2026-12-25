@@ -1,0 +1,8 @@
+# RP6 replacement for Omarchy's 60-omarchy-io-scheduler.rules.
+# Skip internal Qualcomm UFS LUNs (sda..sdf under *.ufshc): their shared
+# host tagset races with EBUSY when parallel udev workers switch schedulers
+# simultaneously (same shared-tagset issue as NVMe namespaces).
+# Keep Kyber for microSD (mmcblk*), USB/SATA disks (non-UFS sd*), and vd*.
+ACTION=="add|change", SUBSYSTEM=="block", ENV{DEVTYPE}=="disk", DEVPATH=="*ufshc*", GOTO="rp6_io_scheduler_end"
+ACTION=="add|change", SUBSYSTEM=="block", ENV{DEVTYPE}=="disk", KERNEL=="sd*|mmcblk*|vd*", ATTR{queue/scheduler}="kyber"
+LABEL="rp6_io_scheduler_end"

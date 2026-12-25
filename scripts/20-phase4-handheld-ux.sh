@@ -57,6 +57,8 @@ REQUIRED_FILES=(
   "$WORKDIR/overlay/usr/lib/systemd/system-sleep/rp6-s2idle-cpuidle"
   "$WORKDIR/overlay/etc/udev/rules.d/99-rp6-gamepad.rules"
   "$WORKDIR/overlay/etc/udev/rules.d/90-rp6-backlight.rules"
+  "$WORKDIR/overlay/etc/udev/rules.d/60-rp6-io-scheduler.rules"
+  "$WORKDIR/overlay/etc/udev/rules.d/90-rp6-iio.rules"
   "$WORKDIR/overlay/usr/local/bin/rp6-osk-toggle"
   "$WORKDIR/overlay/usr/local/bin/rp6-input-mode"
   "$WORKDIR/overlay/usr/local/bin/rp6-fan-status"
@@ -121,6 +123,16 @@ sudo install -Dm644 "$STAGE/rp6-desktop.yaml" /etc/inputplumber/profiles/rp6-des
 sudo install -Dm644 "$STAGE/rp6-nintendo-gamepad.yaml" /etc/inputplumber/profiles/rp6-nintendo-gamepad.yaml
 sudo install -Dm644 "$STAGE/99-rp6-gamepad.rules" /etc/udev/rules.d/99-rp6-gamepad.rules
 sudo install -Dm644 "$STAGE/90-rp6-backlight.rules" /etc/udev/rules.d/90-rp6-backlight.rules
+sudo install -Dm644 "$STAGE/60-rp6-io-scheduler.rules" /etc/udev/rules.d/60-rp6-io-scheduler.rules
+sudo install -Dm644 "$STAGE/90-rp6-iio.rules" /etc/udev/rules.d/90-rp6-iio.rules
+sudo rm -f /etc/udev/rules.d/60-omarchy-io-scheduler.rules
+if ! grep -qE '^NoExtract[[:space:]]*=.*60-omarchy-io-scheduler\.rules' /etc/pacman.conf; then
+  if grep -qE '^LocalFileSigLevel[[:space:]]*=' /etc/pacman.conf; then
+    sudo sed -i '/^LocalFileSigLevel[[:space:]]*=/a NoExtract   = etc/udev/rules.d/60-omarchy-io-scheduler.rules' /etc/pacman.conf
+  else
+    sudo sed -i '/^\[options\]/a NoExtract   = etc/udev/rules.d/60-omarchy-io-scheduler.rules' /etc/pacman.conf
+  fi
+fi
 sudo install -Dm644 "$STAGE/10-rp6-s2idle.conf.sleep" /etc/systemd/sleep.conf.d/10-rp6-s2idle.conf
 sudo install -Dm644 "$STAGE/10-rp6-s2idle.conf.tmpfiles" /etc/tmpfiles.d/10-rp6-s2idle.conf
 sudo install -Dm755 "$STAGE/rp6-s2idle-cpuidle" /usr/lib/systemd/system-sleep/rp6-s2idle-cpuidle
@@ -147,7 +159,8 @@ install -m644 "$STAGE/bindings.lua" "$HOME/.config/hypr/bindings.lua"
 install -m644 "$STAGE/looknfeel.lua" "$HOME/.config/hypr/looknfeel.lua"
 
 sudo udevadm control --reload-rules
-sudo udevadm trigger --subsystem-match=input --subsystem-match=misc --subsystem-match=backlight || true
+sudo udevadm trigger --subsystem-match=input --subsystem-match=misc --subsystem-match=backlight --subsystem-match=iio || true
+sudo udevadm trigger --action=change --subsystem-match=block || true
 sudo systemd-tmpfiles --create /etc/tmpfiles.d/10-rp6-s2idle.conf
 echo "mem_sleep: $(cat /sys/power/mem_sleep)"
 
@@ -230,6 +243,8 @@ cp "$WORKDIR/overlay/etc/inputplumber/profiles/rp6-desktop.yaml" "$STAGE_LOCAL/"
 cp "$WORKDIR/overlay/etc/inputplumber/profiles/rp6-nintendo-gamepad.yaml" "$STAGE_LOCAL/"
 cp "$WORKDIR/overlay/etc/udev/rules.d/99-rp6-gamepad.rules" "$STAGE_LOCAL/"
 cp "$WORKDIR/overlay/etc/udev/rules.d/90-rp6-backlight.rules" "$STAGE_LOCAL/"
+cp "$WORKDIR/overlay/etc/udev/rules.d/60-rp6-io-scheduler.rules" "$STAGE_LOCAL/"
+cp "$WORKDIR/overlay/etc/udev/rules.d/90-rp6-iio.rules" "$STAGE_LOCAL/"
 cp "$WORKDIR/overlay/etc/systemd/sleep.conf.d/10-rp6-s2idle.conf" "$STAGE_LOCAL/10-rp6-s2idle.conf.sleep"
 cp "$WORKDIR/overlay/etc/tmpfiles.d/10-rp6-s2idle.conf" "$STAGE_LOCAL/10-rp6-s2idle.conf.tmpfiles"
 cp "$WORKDIR/overlay/usr/lib/systemd/system-sleep/rp6-s2idle-cpuidle" "$STAGE_LOCAL/"

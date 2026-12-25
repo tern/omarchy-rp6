@@ -1,0 +1,3 @@
+# Mark Qualcomm SPMI PMIC ADC (not an IMU) as initialized in udev's database
+# so InputPlumber does not spend 30 rechecks waiting on iio:device0 at boot.
+ACTION=="add|change", SUBSYSTEM=="iio", ATTR{name}=="spmi-adc5-gen3", ENV{ID_INPUT}="0"
