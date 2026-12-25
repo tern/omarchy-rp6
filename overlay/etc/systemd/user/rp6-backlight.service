@@ -1,0 +1,13 @@
+[Unit]
+Description=Restore and persist RP6 DSI backlight brightness
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/rp6-backlight watch
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=graphical-session.target

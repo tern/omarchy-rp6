@@ -1,0 +1,147 @@
+#!/usr/bin/env bash
+# Save and restore RP6 Visionox DSI backlight brightness after the panel lights
+# up in Hyprland, replacing the early-boot systemd-backlight unit that fails
+# with EINVAL while the DSI panel is still powered off.
+set -euo pipefail
+
+DEVICE="ae94000.dsi.0"
+SYSFS_DIR="/sys/class/backlight/${DEVICE}"
+STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/rp6"
+STATE_FILE="${STATE_DIR}/backlight-brightness"
+
+read_max() {
+  local val=""
+  if [[ -r "$SYSFS_DIR/max_brightness" ]]; then
+    val="$(<"$SYSFS_DIR/max_brightness")"
+  fi
+  if [[ "$val" =~ ^[0-9]+$ ]] && (( val > 0 )); then
+    printf '%s\n' "$val"
+  else
+    printf '4095\n'
+  fi
+}
+
+min_brightness() {
+  local max_val="$1"
+  local min_val=$(( max_val / 100 ))
+  if (( min_val < 1 )); then
+    min_val=1
+  fi
+  printf '%s\n' "$min_val"
+}
+
+read_actual() {
+  local val=""
+  val="$(cat "$SYSFS_DIR/actual_brightness" 2>/dev/null)" || return 1
+  if [[ "$val" =~ ^[0-9]+$ ]] && (( val > 0 )); then
+    printf '%s\n' "$val"
+    return 0
+  fi
+  return 1
+}
+
+save_brightness() {
+  local max_val min_val cur saved=""
+  max_val="$(read_max)"
+  min_val="$(min_brightness "$max_val")"
+  cur="$(read_actual)" || return 0
+  if (( cur < min_val || cur > max_val )); then
+    return 0
+  fi
+
+  if [[ -r "$STATE_FILE" ]]; then
+    saved="$(<"$STATE_FILE")"
+  fi
+  if [[ "$saved" == "$cur" ]]; then
+    return 0
+  fi
+
+  mkdir -p "$STATE_DIR"
+  local tmp="${STATE_FILE}.tmp.$$"
+  printf '%s\n' "$cur" >"$tmp"
+  mv -f "$tmp" "$STATE_FILE"
+}
+
+restore_brightness() {
+  local saved="" max_val min_val target
+  if [[ ! -r "$STATE_FILE" ]]; then
+    return 0
+  fi
+  saved="$(<"$STATE_FILE")"
+  if [[ ! "$saved" =~ ^[0-9]+$ ]]; then
+    return 0
+  fi
+
+  max_val="$(read_max)"
+  min_val="$(min_brightness "$max_val")"
+  target="$saved"
+  if (( target < min_val )); then
+    target="$min_val"
+  elif (( target > max_val )); then
+    target="$max_val"
+  fi
+
+  local ready=0
+  local _i
+  for _i in $(seq 1 60); do
+    if read_actual >/dev/null; then
+      ready=1
+      break
+    fi
+    sleep 0.25
+  done
+  if (( ready == 0 )); then
+    return 1
+  fi
+
+  brightnessctl -q -d "$DEVICE" set "$target"
+}
+
+watch_brightness() {
+  restore_brightness || true
+  save_brightness || true
+
+  local sleep_pid=""
+  trap '[[ -n "$sleep_pid" ]] && kill "$sleep_pid" 2>/dev/null || true; save_brightness || true; exit 0' TERM INT HUP
+
+  while true; do
+    sleep 15 &
+    sleep_pid=$!
+    wait "$sleep_pid" || true
+    sleep_pid=""
+    save_brightness || true
+  done
+}
+
+status_brightness() {
+  local max_val cur saved
+  max_val="$(read_max)"
+  cur="$(read_actual 2>/dev/null || echo unavailable)"
+  if [[ -r "$STATE_FILE" ]]; then
+    saved="$(<"$STATE_FILE")"
+  else
+    saved="(none)"
+  fi
+  echo "device:  ${DEVICE}"
+  echo "current: ${cur} / ${max_val}"
+  echo "saved:   ${saved} (${STATE_FILE})"
+}
+
+case "${1:-status}" in
+  save)
+    save_brightness
+    ;;
+  restore)
+    restore_brightness
+    ;;
+  watch)
+    watch_brightness
+    ;;
+  status)
+    status_brightness
+    ;;
+  *)
+    echo "Usage: $(basename "$0") <save|restore|watch|status>" >&2
+    exit 1
+    ;;
+esac

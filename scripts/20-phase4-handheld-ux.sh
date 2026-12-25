@@ -56,9 +56,12 @@ REQUIRED_FILES=(
   "$WORKDIR/overlay/etc/tmpfiles.d/10-rp6-s2idle.conf"
   "$WORKDIR/overlay/usr/lib/systemd/system-sleep/rp6-s2idle-cpuidle"
   "$WORKDIR/overlay/etc/udev/rules.d/99-rp6-gamepad.rules"
+  "$WORKDIR/overlay/etc/udev/rules.d/90-rp6-backlight.rules"
   "$WORKDIR/overlay/usr/local/bin/rp6-osk-toggle"
   "$WORKDIR/overlay/usr/local/bin/rp6-input-mode"
   "$WORKDIR/overlay/usr/local/bin/rp6-fan-status"
+  "$WORKDIR/overlay/usr/local/bin/rp6-backlight"
+  "$WORKDIR/overlay/etc/systemd/user/rp6-backlight.service"
   "$WORKDIR/overlay/usr/local/bin/rp6-screen-off"
   "$WORKDIR/overlay/usr/local/share/icons/rp6-screen-off.svg"
   "$WORKDIR/overlay/usr/local/share/applications/rp6-screen-off.desktop"
@@ -117,6 +120,7 @@ sudo install -Dm644 "$STAGE/40-retroid_pocket6.yaml" /etc/inputplumber/devices.d
 sudo install -Dm644 "$STAGE/rp6-desktop.yaml" /etc/inputplumber/profiles/rp6-desktop.yaml
 sudo install -Dm644 "$STAGE/rp6-nintendo-gamepad.yaml" /etc/inputplumber/profiles/rp6-nintendo-gamepad.yaml
 sudo install -Dm644 "$STAGE/99-rp6-gamepad.rules" /etc/udev/rules.d/99-rp6-gamepad.rules
+sudo install -Dm644 "$STAGE/90-rp6-backlight.rules" /etc/udev/rules.d/90-rp6-backlight.rules
 sudo install -Dm644 "$STAGE/10-rp6-s2idle.conf.sleep" /etc/systemd/sleep.conf.d/10-rp6-s2idle.conf
 sudo install -Dm644 "$STAGE/10-rp6-s2idle.conf.tmpfiles" /etc/tmpfiles.d/10-rp6-s2idle.conf
 sudo install -Dm755 "$STAGE/rp6-s2idle-cpuidle" /usr/lib/systemd/system-sleep/rp6-s2idle-cpuidle
@@ -124,6 +128,11 @@ sudo install -Dm755 "$STAGE/rp6-s2idle-cpuidle" /usr/lib/systemd/system-sleep/rp
 sudo install -Dm755 "$STAGE/rp6-osk-toggle" /usr/local/bin/rp6-osk-toggle
 sudo install -Dm755 "$STAGE/rp6-input-mode" /usr/local/bin/rp6-input-mode
 sudo install -Dm755 "$STAGE/rp6-fan-status" /usr/local/bin/rp6-fan-status
+sudo install -Dm755 "$STAGE/rp6-backlight" /usr/local/bin/rp6-backlight
+sudo install -Dm644 "$STAGE/rp6-backlight.service" /etc/systemd/user/rp6-backlight.service
+sudo systemctl mask systemd-backlight@backlight:ae94000.dsi.0.service
+sudo systemctl reset-failed 'systemd-backlight@backlight:ae94000.dsi.0.service' 2>/dev/null || true
+sudo systemctl --global enable rp6-backlight.service
 sudo install -Dm755 "$STAGE/rp6-screen-off" /usr/local/bin/rp6-screen-off
 sudo install -Dm644 "$STAGE/rp6-screen-off.svg" /usr/local/share/icons/rp6-screen-off.svg
 sudo install -Dm644 "$STAGE/rp6-screen-off.desktop" /usr/local/share/applications/rp6-screen-off.desktop
@@ -138,7 +147,7 @@ install -m644 "$STAGE/bindings.lua" "$HOME/.config/hypr/bindings.lua"
 install -m644 "$STAGE/looknfeel.lua" "$HOME/.config/hypr/looknfeel.lua"
 
 sudo udevadm control --reload-rules
-sudo udevadm trigger --subsystem-match=input --subsystem-match=misc || true
+sudo udevadm trigger --subsystem-match=input --subsystem-match=misc --subsystem-match=backlight || true
 sudo systemd-tmpfiles --create /etc/tmpfiles.d/10-rp6-s2idle.conf
 echo "mem_sleep: $(cat /sys/power/mem_sleep)"
 
@@ -169,6 +178,7 @@ echo "=== [4/6] Reloading Hyprland & verifying Squeekboard OSK ==="
 USER_UID="$(id -u)"
 export XDG_RUNTIME_DIR="/run/user/${USER_UID}"
 export DBUS_SESSION_BUS_ADDRESS="unix:path=${XDG_RUNTIME_DIR}/bus"
+systemctl --user daemon-reload && systemctl --user restart rp6-backlight.service || true
 SOCK_PATH="$(ls -t "${XDG_RUNTIME_DIR}"/hypr/*/.socket.sock 2>/dev/null | head -n 1 || true)"
 if [[ -n "$SOCK_PATH" ]]; then
   export HYPRLAND_INSTANCE_SIGNATURE="$(basename "$(dirname "$SOCK_PATH")")"
@@ -219,12 +229,15 @@ cp "$WORKDIR/overlay/etc/inputplumber/devices.d/40-retroid_pocket6.yaml" "$STAGE
 cp "$WORKDIR/overlay/etc/inputplumber/profiles/rp6-desktop.yaml" "$STAGE_LOCAL/"
 cp "$WORKDIR/overlay/etc/inputplumber/profiles/rp6-nintendo-gamepad.yaml" "$STAGE_LOCAL/"
 cp "$WORKDIR/overlay/etc/udev/rules.d/99-rp6-gamepad.rules" "$STAGE_LOCAL/"
+cp "$WORKDIR/overlay/etc/udev/rules.d/90-rp6-backlight.rules" "$STAGE_LOCAL/"
 cp "$WORKDIR/overlay/etc/systemd/sleep.conf.d/10-rp6-s2idle.conf" "$STAGE_LOCAL/10-rp6-s2idle.conf.sleep"
 cp "$WORKDIR/overlay/etc/tmpfiles.d/10-rp6-s2idle.conf" "$STAGE_LOCAL/10-rp6-s2idle.conf.tmpfiles"
 cp "$WORKDIR/overlay/usr/lib/systemd/system-sleep/rp6-s2idle-cpuidle" "$STAGE_LOCAL/"
 cp "$WORKDIR/overlay/usr/local/bin/rp6-osk-toggle" "$STAGE_LOCAL/"
 cp "$WORKDIR/overlay/usr/local/bin/rp6-input-mode" "$STAGE_LOCAL/"
 cp "$WORKDIR/overlay/usr/local/bin/rp6-fan-status" "$STAGE_LOCAL/"
+cp "$WORKDIR/overlay/usr/local/bin/rp6-backlight" "$STAGE_LOCAL/"
+cp "$WORKDIR/overlay/etc/systemd/user/rp6-backlight.service" "$STAGE_LOCAL/"
 cp "$WORKDIR/overlay/usr/local/bin/rp6-screen-off" "$STAGE_LOCAL/"
 cp "$WORKDIR/overlay/usr/local/share/icons/rp6-screen-off.svg" "$STAGE_LOCAL/"
 cp "$WORKDIR/overlay/usr/local/share/applications/rp6-screen-off.desktop" "$STAGE_LOCAL/"
