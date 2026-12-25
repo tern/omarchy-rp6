@@ -59,6 +59,9 @@ REQUIRED_FILES=(
   "$WORKDIR/overlay/usr/local/bin/rp6-osk-toggle"
   "$WORKDIR/overlay/usr/local/bin/rp6-input-mode"
   "$WORKDIR/overlay/usr/local/bin/rp6-fan-status"
+  "$WORKDIR/overlay/usr/local/bin/rp6-screen-off"
+  "$WORKDIR/overlay/usr/local/share/icons/rp6-screen-off.svg"
+  "$WORKDIR/overlay/usr/local/share/applications/rp6-screen-off.desktop"
   "$WORKDIR/configs/omarchy-hypr/autostart.lua"
   "$WORKDIR/configs/omarchy-hypr/bindings.lua"
   "$WORKDIR/configs/omarchy-hypr/looknfeel.lua"
@@ -121,6 +124,13 @@ sudo install -Dm755 "$STAGE/rp6-s2idle-cpuidle" /usr/lib/systemd/system-sleep/rp
 sudo install -Dm755 "$STAGE/rp6-osk-toggle" /usr/local/bin/rp6-osk-toggle
 sudo install -Dm755 "$STAGE/rp6-input-mode" /usr/local/bin/rp6-input-mode
 sudo install -Dm755 "$STAGE/rp6-fan-status" /usr/local/bin/rp6-fan-status
+sudo install -Dm755 "$STAGE/rp6-screen-off" /usr/local/bin/rp6-screen-off
+sudo install -Dm644 "$STAGE/rp6-screen-off.svg" /usr/local/share/icons/rp6-screen-off.svg
+sudo install -Dm644 "$STAGE/rp6-screen-off.desktop" /usr/local/share/applications/rp6-screen-off.desktop
+sudo update-desktop-database /usr/local/share/applications 2>/dev/null || true
+if command -v omarchy-dock >/dev/null 2>&1; then
+  OMARCHY_PATH="${OMARCHY_PATH:-/usr/share/omarchy}" omarchy-dock pin rp6-screen-off || true
+fi
 
 mkdir -p "$HOME/.config/hypr"
 install -m644 "$STAGE/autostart.lua" "$HOME/.config/hypr/autostart.lua"
@@ -215,6 +225,9 @@ cp "$WORKDIR/overlay/usr/lib/systemd/system-sleep/rp6-s2idle-cpuidle" "$STAGE_LO
 cp "$WORKDIR/overlay/usr/local/bin/rp6-osk-toggle" "$STAGE_LOCAL/"
 cp "$WORKDIR/overlay/usr/local/bin/rp6-input-mode" "$STAGE_LOCAL/"
 cp "$WORKDIR/overlay/usr/local/bin/rp6-fan-status" "$STAGE_LOCAL/"
+cp "$WORKDIR/overlay/usr/local/bin/rp6-screen-off" "$STAGE_LOCAL/"
+cp "$WORKDIR/overlay/usr/local/share/icons/rp6-screen-off.svg" "$STAGE_LOCAL/"
+cp "$WORKDIR/overlay/usr/local/share/applications/rp6-screen-off.desktop" "$STAGE_LOCAL/"
 cp "$WORKDIR/configs/omarchy-hypr/autostart.lua" "$STAGE_LOCAL/"
 cp "$WORKDIR/configs/omarchy-hypr/bindings.lua" "$STAGE_LOCAL/"
 cp "$WORKDIR/configs/omarchy-hypr/looknfeel.lua" "$STAGE_LOCAL/"

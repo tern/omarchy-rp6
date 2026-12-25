@@ -1,0 +1,605 @@
+#!/usr/bin/env python3
+"""Turn off the RP6 display while keeping the system running.
+
+Ignores touchscreen taps while off, inhibits idle screensaver/lock/sleep, and
+wakes the display immediately on any button press, D-pad press, mouse/scroll
+input, or joystick movement (in both Desktop mode and Gamepad mode).
+"""
+
+import argparse
+import errno
+import fcntl
+import glob
+import json
+import os
+import re
+import select
+import signal
+import struct
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+EV_KEY = 0x01
+EV_REL = 0x02
+EV_ABS = 0x03
+
+REL_X = 0x00
+REL_Y = 0x01
+REL_HWHEEL = 0x06
+REL_WHEEL = 0x08
+
+ABS_ANALOG_CODES = (0x00, 0x01, 0x02, 0x03, 0x04, 0x05)  # X, Y, Z, RX, RY, RZ
+ABS_HAT_CODES = (0x10, 0x11)  # HAT0X, HAT0Y
+
+INPUT_PROP_DIRECT = 0x02
+
+# struct input_event on 64-bit Linux: timeval (ll) + type (H) + code (H) + value (i)
+INPUT_EVENT_STRUCT = struct.Struct("llHHi")
+# _IOR('E', 0x40 + code, struct input_absinfo) where sizeof(input_absinfo) == 24
+EVIOCGABS_BASE = 0x80184540
+ABSINFO_STRUCT = struct.Struct("6i")
+
+EXCLUDED_NAME_SUBSTRINGS = (
+    "ft5x06",
+    "touchscreen",
+    "touch",
+    "headset jack",
+    "dp0 jack",
+    "hdmi",
+    "alsa",
+)
+
+BACKLIGHT_PATH = Path("/sys/class/backlight/ae94000.dsi.0/brightness")
+BACKLIGHT_DEVICE = "ae94000.dsi.0"
+TOUCH_DISABLED_STATE = Path.home() / ".local/state/omarchy/toggles/hypr/touchscreen-disabled-name"
+
+
+def ensure_session_env() -> str:
+    """Populate XDG_RUNTIME_DIR, DBUS_SESSION_BUS_ADDRESS, and HYPRLAND_INSTANCE_SIGNATURE."""
+    uid = os.getuid()
+    runtime_dir = os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{uid}"
+    os.environ["XDG_RUNTIME_DIR"] = runtime_dir
+
+    if not os.environ.get("DBUS_SESSION_BUS_ADDRESS"):
+        bus_path = Path(runtime_dir) / "bus"
+        if bus_path.exists():
+            os.environ["DBUS_SESSION_BUS_ADDRESS"] = f"unix:path={bus_path}"
+
+    if not os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"):
+        sockets = sorted(
+            glob.glob(f"{runtime_dir}/hypr/*/.socket.sock"),
+            key=lambda p: os.path.getmtime(p),
+            reverse=True,
+        )
+        if sockets:
+            os.environ["HYPRLAND_INSTANCE_SIGNATURE"] = Path(sockets[0]).parent.name
+
+    return runtime_dir
+
+
+def parse_bitmask(text: str) -> int:
+    """Parse a Linux sysfs space-separated hex bitmask (MSB word first)."""
+    words = text.strip().split()
+    value = 0
+    for word in words:
+        try:
+            value = (value << 64) | int(word, 16)
+        except ValueError:
+            return 0
+    return value
+
+
+def event_sort_key(path: str) -> int:
+    m = re.search(r"event(\d+)$", path)
+    return int(m.group(1)) if m else 999999
+
+
+def read_sysfs_text(path: Path) -> str:
+    try:
+        return path.read_text(encoding="utf-8", errors="replace").strip()
+    except OSError:
+        return ""
+
+
+def discover_input_devices() -> tuple[list[tuple[str, str]], list[tuple[str, str, str]]]:
+    """Return (watched, excluded) lists of evdev devices."""
+    watched: list[tuple[str, str]] = []
+    excluded: list[tuple[str, str, str]] = []
+
+    for dev_path in sorted(glob.glob("/dev/input/event*"), key=event_sort_key):
+        ev_name = Path(dev_path).name
+        sysfs_dev = Path(f"/sys/class/input/{ev_name}/device")
+        name = read_sysfs_text(sysfs_dev / "name") or ev_name
+        name_lc = name.lower()
+
+        if any(sub in name_lc for sub in EXCLUDED_NAME_SUBSTRINGS):
+            excluded.append((dev_path, name, "excluded device name"))
+            continue
+
+        prop_mask = parse_bitmask(read_sysfs_text(sysfs_dev / "capabilities/prop"))
+        if prop_mask & INPUT_PROP_DIRECT:
+            excluded.append((dev_path, name, "INPUT_PROP_DIRECT"))
+            continue
+
+        ev_mask = parse_bitmask(read_sysfs_text(sysfs_dev / "capabilities/ev"))
+        has_input = bool(ev_mask & ((1 << EV_KEY) | (1 << EV_REL) | (1 << EV_ABS)))
+        if not has_input:
+            excluded.append((dev_path, name, "no EV_KEY/EV_REL/EV_ABS"))
+            continue
+
+        try:
+            fd = os.open(dev_path, os.O_RDONLY | os.O_NONBLOCK)
+        except OSError as exc:
+            reason = f"unreadable ({errno.errorcode.get(exc.errno, exc.strerror)})"
+            excluded.append((dev_path, name, reason))
+            continue
+        os.close(fd)
+
+        watched.append((dev_path, name))
+
+    return watched, excluded
+
+
+def run_cmd(args: list[str], timeout: float = 3.0) -> subprocess.CompletedProcess:
+    return subprocess.run(
+        args,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        timeout=timeout,
+        check=False,
+    )
+
+
+def detect_touchscreen_name() -> str:
+    try:
+        res = run_cmd(["omarchy-hw-touchscreen"], timeout=2.0)
+        name = res.stdout.strip().splitlines()[0].strip() if res.returncode == 0 and res.stdout.strip() else ""
+        if name:
+            return name
+    except (OSError, subprocess.SubprocessError):
+        pass
+
+    try:
+        res = run_cmd(["hyprctl", "devices", "-j"], timeout=2.0)
+        if res.returncode == 0 and res.stdout.strip():
+            data = json.loads(res.stdout)
+            touches = data.get("touch") or []
+            if touches and isinstance(touches[0], dict):
+                return str(touches[0].get("name") or "").strip()
+    except (OSError, subprocess.SubprocessError, ValueError):
+        pass
+
+    return ""
+
+
+def lua_escape(text: str) -> str:
+    return text.replace("\\", "\\\\").replace('"', '\\"')
+
+
+def set_touchscreen_enabled(name: str, enabled: bool) -> bool:
+    if not name or any(ord(ch) < 32 for ch in name):
+        return False
+    val = "true" if enabled else "false"
+    quoted = lua_escape(name)
+    try:
+        res = run_cmd(["hyprctl", "eval", f'hl.device({{ name = "{quoted}", enabled = {val} }})'], timeout=2.0)
+        return res.returncode == 0
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
+def get_monitors_dpms() -> list[bool] | None:
+    """Return list of dpmsStatus booleans for non-disabled monitors, or None on error."""
+    try:
+        res = run_cmd(["hyprctl", "monitors", "-j"], timeout=2.0)
+        if res.returncode != 0 or not res.stdout.strip():
+            return None
+        monitors = json.loads(res.stdout)
+        return [bool(m.get("dpmsStatus")) for m in monitors if not m.get("disabled", False)]
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return None
+
+
+def dispatch_dpms(action: str) -> None:
+    try:
+        run_cmd(["hyprctl", "dispatch", f'hl.dsp.dpms({{ action = "{action}" }})'], timeout=3.0)
+    except (OSError, subprocess.SubprocessError):
+        pass
+
+
+def notify_battery_screen(state: str) -> None:
+    try:
+        subprocess.Popen(
+            ["omarchy-shell", "-q", "battery", "screen", state],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            stdin=subprocess.DEVNULL,
+            start_new_session=True,
+        )
+    except OSError:
+        pass
+
+
+def read_backlight_brightness() -> int | None:
+    text = read_sysfs_text(BACKLIGHT_PATH)
+    if text.isdigit():
+        return int(text)
+    return None
+
+
+def restore_backlight(saved: int) -> None:
+    try:
+        run_cmd(["brightnessctl", "-d", BACKLIGHT_DEVICE, "set", str(saved)], timeout=2.0)
+    except (OSError, subprocess.SubprocessError):
+        pass
+
+
+class Inhibitors:
+    """Hold ScreenSaver and systemd-logind idle:sleep inhibitors while display is off."""
+
+    def __init__(self) -> None:
+        self._session_bus = None
+        self._screensaver_cookie: int | None = None
+        self._logind_fd: int | None = None
+
+    def acquire(self) -> None:
+        try:
+            from gi.repository import Gio, GLib
+        except Exception:
+            return
+
+        # Session bus: suppress Omarchy IdleService screensaver (150s) & lock (300s).
+        try:
+            self._session_bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+            res = self._session_bus.call_sync(
+                "org.freedesktop.ScreenSaver",
+                "/ScreenSaver",
+                "org.freedesktop.ScreenSaver",
+                "Inhibit",
+                GLib.Variant("(ss)", ("rp6-screen-off", "Display off while running")),
+                GLib.VariantType("(u)"),
+                Gio.DBusCallFlags.NONE,
+                2000,
+                None,
+            )
+            self._screensaver_cookie = int(res.unpack()[0])
+        except Exception:
+            self._screensaver_cookie = None
+
+        # System bus: inhibit idle/sleep while keeping RP6 running.
+        try:
+            system_bus = Gio.bus_get_sync(Gio.BusType.SYSTEM, None)
+            for mode in ("block", "delay"):
+                try:
+                    res, fd_list = system_bus.call_with_unix_fd_list_sync(
+                        "org.freedesktop.login1",
+                        "/org/freedesktop/login1",
+                        "org.freedesktop.login1.Manager",
+                        "Inhibit",
+                        GLib.Variant(
+                            "(ssss)",
+                            ("idle:sleep", "rp6-screen-off", "Display off while running", mode),
+                        ),
+                        GLib.VariantType("(h)"),
+                        Gio.DBusCallFlags.NONE,
+                        2000,
+                        None,
+                        None,
+                    )
+                    if fd_list is not None:
+                        fd_idx = int(res.unpack()[0])
+                        self._logind_fd = fd_list.steal_fds()[fd_idx]
+                    break
+                except Exception:
+                    continue
+        except Exception:
+            self._logind_fd = None
+
+    def release(self) -> None:
+        if self._session_bus is not None and self._screensaver_cookie is not None:
+            try:
+                from gi.repository import Gio, GLib
+
+                self._session_bus.call_sync(
+                    "org.freedesktop.ScreenSaver",
+                    "/ScreenSaver",
+                    "org.freedesktop.ScreenSaver",
+                    "UnInhibit",
+                    GLib.Variant("(u)", (self._screensaver_cookie,)),
+                    None,
+                    Gio.DBusCallFlags.NONE,
+                    2000,
+                    None,
+                )
+            except Exception:
+                pass
+            self._screensaver_cookie = None
+
+        if self._logind_fd is not None:
+            try:
+                os.close(self._logind_fd)
+            except OSError:
+                pass
+            self._logind_fd = None
+
+
+def open_and_baseline(dev_path: str) -> tuple[int, dict[int, tuple[int, int]]] | None:
+    """Open an evdev node non-blocking, drain stale events, and snapshot ABS baselines."""
+    try:
+        fd = os.open(dev_path, os.O_RDONLY | os.O_NONBLOCK)
+    except OSError:
+        return None
+
+    # Drain buffered events from before screen-off.
+    while True:
+        try:
+            chunk = os.read(fd, INPUT_EVENT_STRUCT.size * 64)
+            if not chunk:
+                break
+        except BlockingIOError:
+            break
+        except OSError:
+            os.close(fd)
+            return None
+
+    baselines: dict[int, tuple[int, int]] = {}
+    for code in ABS_ANALOG_CODES:
+        try:
+            buf = bytearray(ABSINFO_STRUCT.size)
+            fcntl.ioctl(fd, EVIOCGABS_BASE + code, buf)
+            val, mn, mx, _fuzz, _flat, _res = ABSINFO_STRUCT.unpack(buf)
+            threshold = max(int((mx - mn) * 0.15), 16)
+            baselines[code] = (val, threshold)
+        except OSError:
+            continue
+
+    return fd, baselines
+
+
+def print_devices() -> int:
+    watched, excluded = discover_input_devices()
+    print("Watched devices:")
+    for path, name in watched:
+        print(f"  [WATCH]   {path}: {name}")
+    if not watched:
+        print("  (none)")
+    print("Excluded devices:")
+    for path, name, reason in excluded:
+        print(f"  [EXCLUDE] {path}: {name} ({reason})")
+    return 0
+
+
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(
+        description="Turn off the RP6 display while keeping the system running."
+    )
+    parser.add_argument(
+        "--delay",
+        type=float,
+        default=0.45,
+        help="Seconds to wait before turning the screen off (default: 0.45).",
+    )
+    parser.add_argument(
+        "--timeout",
+        type=float,
+        default=None,
+        help="Optional auto-wake timeout in seconds (useful for automated verification).",
+    )
+    parser.add_argument(
+        "--list-devices",
+        action="store_true",
+        help="List discovered watched/excluded evdev devices and exit.",
+    )
+    return parser.parse_args()
+
+
+def main() -> int:
+    args = parse_args()
+    runtime_dir = ensure_session_env()
+
+    if args.list_devices:
+        return print_devices()
+
+    lock_path = Path(runtime_dir) / "rp6-screen-off.lock"
+    try:
+        lock_fd = os.open(str(lock_path), os.O_CREAT | os.O_RDWR, 0o600)
+    except OSError as exc:
+        print(f"rp6-screen-off: cannot open lock file {lock_path}: {exc}", file=sys.stderr)
+        return 1
+
+    try:
+        fcntl.flock(lock_fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        os.close(lock_fd)
+        return 0
+
+    stop = False
+
+    def handle_signal(_signum: int, _frame: object) -> None:
+        nonlocal stop
+        stop = True
+
+    for sig in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
+        signal.signal(sig, handle_signal)
+
+    inhibitors = Inhibitors()
+    touch_name = ""
+    touch_disabled = False
+    open_fds: dict[int, tuple[str, str, dict[int, tuple[int, int]]]] = {}
+    opened_paths: set[str] = set()
+    rel_motion: dict[int, int] = {}
+    saved_brightness = read_backlight_brightness()
+    dpms_disabled_sent = False
+
+    try:
+        if args.delay > 0:
+            deadline = time.monotonic() + args.delay
+            while not stop and time.monotonic() < deadline:
+                time.sleep(min(0.05, max(0.0, deadline - time.monotonic())))
+
+        if stop:
+            return 0
+
+        inhibitors.acquire()
+
+        if not TOUCH_DISABLED_STATE.exists():
+            touch_name = detect_touchscreen_name()
+            if touch_name:
+                touch_disabled = set_touchscreen_enabled(touch_name, False)
+
+        notify_battery_screen("off")
+        dispatch_dpms("disable")
+        dpms_disabled_sent = True
+
+        time.sleep(0.15)
+
+        def scan_and_open_devices() -> None:
+            watched, _ = discover_input_devices()
+            for dev_path, name in watched:
+                if dev_path in opened_paths:
+                    continue
+                opened = open_and_baseline(dev_path)
+                if opened is None:
+                    continue
+                fd, baselines = opened
+                open_fds[fd] = (dev_path, name, baselines)
+                opened_paths.add(dev_path)
+
+        scan_and_open_devices()
+
+        start_time = time.monotonic()
+        last_rescan = start_time
+        last_rel_time: dict[int, float] = {}
+        wake_triggered = False
+
+        while not stop and not wake_triggered:
+            now = time.monotonic()
+            if args.timeout is not None and (now - start_time) >= args.timeout:
+                break
+
+            if open_fds:
+                try:
+                    ready, _, _ = select.select(list(open_fds.keys()), [], [], 0.5)
+                except (OSError, ValueError):
+                    ready = []
+            else:
+                time.sleep(0.5)
+                ready = []
+
+            now = time.monotonic()
+            for fd in ready:
+                info = open_fds.get(fd)
+                if info is None:
+                    continue
+                dev_path, _name, baselines = info
+                try:
+                    data = os.read(fd, INPUT_EVENT_STRUCT.size * 64)
+                except BlockingIOError:
+                    continue
+                except OSError:
+                    open_fds.pop(fd, None)
+                    opened_paths.discard(dev_path)
+                    rel_motion.pop(fd, None)
+                    last_rel_time.pop(fd, None)
+                    try:
+                        os.close(fd)
+                    except OSError:
+                        pass
+                    continue
+
+                if not data:
+                    continue
+
+                n_events = len(data) // INPUT_EVENT_STRUCT.size
+                for i in range(n_events):
+                    offset = i * INPUT_EVENT_STRUCT.size
+                    _sec, _usec, ev_type, code, value = INPUT_EVENT_STRUCT.unpack_from(data, offset)
+
+                    if ev_type == EV_KEY and value == 1:
+                        wake_triggered = True
+                        break
+
+                    if ev_type == EV_REL:
+                        if code in (REL_WHEEL, REL_HWHEEL) and value != 0:
+                            wake_triggered = True
+                            break
+                        if code in (REL_X, REL_Y):
+                            if now - last_rel_time.get(fd, 0.0) > 0.5:
+                                rel_motion[fd] = 0
+                            last_rel_time[fd] = now
+                            rel_motion[fd] = rel_motion.get(fd, 0) + abs(value)
+                            if rel_motion[fd] >= 8:
+                                wake_triggered = True
+                                break
+
+                    if ev_type == EV_ABS:
+                        if code in ABS_HAT_CODES and value != 0:
+                            wake_triggered = True
+                            break
+                        if code in baselines:
+                            base, threshold = baselines[code]
+                            if abs(value - base) >= threshold:
+                                wake_triggered = True
+                                break
+
+                if wake_triggered:
+                    break
+
+            if wake_triggered or stop:
+                break
+
+            # Decay accumulated relative motion when idle.
+            for fd in list(rel_motion.keys()):
+                if now - last_rel_time.get(fd, 0.0) > 0.5:
+                    rel_motion[fd] = 0
+
+            # External wake check (e.g., Hyprland native key/mouse DPMS wake).
+            statuses = get_monitors_dpms()
+            if statuses and any(statuses):
+                break
+
+            # Periodically pick up newly connected USB/Bluetooth input devices.
+            if now - last_rescan >= 3.0:
+                last_rescan = now
+                scan_and_open_devices()
+
+        return 0
+    finally:
+        for fd in list(open_fds.keys()):
+            try:
+                os.close(fd)
+            except OSError:
+                pass
+        open_fds.clear()
+
+        if touch_disabled and touch_name:
+            set_touchscreen_enabled(touch_name, True)
+
+        if dpms_disabled_sent:
+            statuses = get_monitors_dpms()
+            if statuses is None or any(not s for s in statuses):
+                dispatch_dpms("enable")
+            notify_battery_screen("on")
+
+            time.sleep(0.2)
+            cur_brightness = read_backlight_brightness()
+            if saved_brightness is not None and saved_brightness > 0 and cur_brightness == 0:
+                restore_backlight(saved_brightness)
+
+        inhibitors.release()
+
+        try:
+            fcntl.flock(lock_fd, fcntl.LOCK_UN)
+        except OSError:
+            pass
+        try:
+            os.close(lock_fd)
+        except OSError:
+            pass
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

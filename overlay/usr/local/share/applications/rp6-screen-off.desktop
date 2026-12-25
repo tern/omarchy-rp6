@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Screen Off
+Name[zh_TW]=關閉螢幕
+Comment=Turn off the display while keeping RP6 running; press any button or move a stick to wake
+Comment[zh_TW]=關閉螢幕但保持 RP6 運作；按任意按鍵或移動搖桿喚醒
+Exec=/usr/local/bin/rp6-screen-off
+Icon=/usr/local/share/icons/rp6-screen-off.svg
+Terminal=false
+Categories=Utility;System;
+StartupNotify=false
+X-Omarchy-Dock-Click=new
