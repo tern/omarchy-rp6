@@ -215,12 +215,12 @@ if [[ "$FS_TYPE" == "btrfs" ]]; then
   sudo tee "$MNT/etc/fstab" >/dev/null <<'EOF'
 LABEL=OMARCHY_ROOT  /      btrfs  subvol=@,compress=zstd:1,noatime,rw 0 0
 LABEL=OMARCHY_ROOT  /home  btrfs  subvol=@home,compress=zstd:1,noatime,rw 0 0
-LABEL=OMARCHY_ESP   /boot  vfat   defaults,umask=0077 0 2
+LABEL=OMARCHY_ESP   /boot  vfat   defaults,umask=0077,noauto,x-systemd.automount,x-systemd.idle-timeout=60 0 0
 EOF
 else
   sudo tee "$MNT/etc/fstab" >/dev/null <<'EOF'
 LABEL=OMARCHY_ROOT  /      ext4   defaults,noatime 0 1
-LABEL=OMARCHY_ESP   /boot  vfat   defaults,umask=0077 0 2
+LABEL=OMARCHY_ESP   /boot  vfat   defaults,umask=0077,noauto,x-systemd.automount,x-systemd.idle-timeout=60 0 0
 EOF
 fi
 

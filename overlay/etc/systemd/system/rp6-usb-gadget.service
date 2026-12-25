@@ -1,7 +1,6 @@
 [Unit]
 Description=RP6 USB-C ECM Debug Gadget (172.16.42.1/24)
-After=systemd-modules-load.service network-pre.target
-Before=network.target sshd.service
+After=systemd-modules-load.service local-fs.target
 
 [Service]
 Type=oneshot

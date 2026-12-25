@@ -52,6 +52,8 @@ REQUIRED_FILES=(
   "$WORKDIR/overlay/etc/inputplumber/devices.d/40-retroid_pocket6.yaml"
   "$WORKDIR/overlay/etc/inputplumber/profiles/rp6-desktop.yaml"
   "$WORKDIR/overlay/etc/inputplumber/profiles/rp6-nintendo-gamepad.yaml"
+  "$WORKDIR/overlay/etc/mkinitcpio.conf.d/zz-rp6-hooks.conf"
+  "$WORKDIR/overlay/etc/systemd/system/rp6-usb-gadget.service"
   "$WORKDIR/overlay/etc/systemd/sleep.conf.d/10-rp6-s2idle.conf"
   "$WORKDIR/overlay/etc/tmpfiles.d/10-rp6-s2idle.conf"
   "$WORKDIR/overlay/usr/lib/systemd/system-sleep/rp6-s2idle-cpuidle"
@@ -133,6 +135,12 @@ if ! grep -qE '^NoExtract[[:space:]]*=.*60-omarchy-io-scheduler\.rules' /etc/pac
     sudo sed -i '/^\[options\]/a NoExtract   = etc/udev/rules.d/60-omarchy-io-scheduler.rules' /etc/pacman.conf
   fi
 fi
+sudo install -Dm644 "$STAGE/zz-rp6-hooks.conf" /etc/mkinitcpio.conf.d/zz-rp6-hooks.conf
+sudo install -Dm644 "$STAGE/rp6-usb-gadget.service" /etc/systemd/system/rp6-usb-gadget.service
+if grep -qE '^LABEL=OMARCHY_ESP[[:space:]]+/boot[[:space:]]+vfat[[:space:]]+defaults,umask=0077[[:space:]]+0[[:space:]]+2' /etc/fstab; then
+  sudo sed -i -E 's|^(LABEL=OMARCHY_ESP[[:space:]]+/boot[[:space:]]+vfat[[:space:]]+)defaults,umask=0077[[:space:]]+0[[:space:]]+2|\1defaults,umask=0077,noauto,x-systemd.automount,x-systemd.idle-timeout=60 0 0|' /etc/fstab
+fi
+sudo systemctl daemon-reload
 sudo install -Dm644 "$STAGE/10-rp6-s2idle.conf.sleep" /etc/systemd/sleep.conf.d/10-rp6-s2idle.conf
 sudo install -Dm644 "$STAGE/10-rp6-s2idle.conf.tmpfiles" /etc/tmpfiles.d/10-rp6-s2idle.conf
 sudo install -Dm755 "$STAGE/rp6-s2idle-cpuidle" /usr/lib/systemd/system-sleep/rp6-s2idle-cpuidle
@@ -245,6 +253,8 @@ cp "$WORKDIR/overlay/etc/udev/rules.d/99-rp6-gamepad.rules" "$STAGE_LOCAL/"
 cp "$WORKDIR/overlay/etc/udev/rules.d/90-rp6-backlight.rules" "$STAGE_LOCAL/"
 cp "$WORKDIR/overlay/etc/udev/rules.d/60-rp6-io-scheduler.rules" "$STAGE_LOCAL/"
 cp "$WORKDIR/overlay/etc/udev/rules.d/90-rp6-iio.rules" "$STAGE_LOCAL/"
+cp "$WORKDIR/overlay/etc/mkinitcpio.conf.d/zz-rp6-hooks.conf" "$STAGE_LOCAL/"
+cp "$WORKDIR/overlay/etc/systemd/system/rp6-usb-gadget.service" "$STAGE_LOCAL/"
 cp "$WORKDIR/overlay/etc/systemd/sleep.conf.d/10-rp6-s2idle.conf" "$STAGE_LOCAL/10-rp6-s2idle.conf.sleep"
 cp "$WORKDIR/overlay/etc/tmpfiles.d/10-rp6-s2idle.conf" "$STAGE_LOCAL/10-rp6-s2idle.conf.tmpfiles"
 cp "$WORKDIR/overlay/usr/lib/systemd/system-sleep/rp6-s2idle-cpuidle" "$STAGE_LOCAL/"
