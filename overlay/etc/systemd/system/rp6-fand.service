@@ -1,0 +1,12 @@
+[Unit]
+Description=RP6 fan curves
+
+[Service]
+ExecStart=/usr/local/sbin/rp6-fand
+ExecReload=/bin/kill -HUP $MAINPID
+ExecStopPost=/usr/local/sbin/rp6-fand --stop-post
+Restart=on-failure
+RestartSec=2s
+
+[Install]
+WantedBy=multi-user.target

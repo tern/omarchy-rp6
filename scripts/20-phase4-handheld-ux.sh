@@ -3,7 +3,7 @@
 #   - Squeekboard Wayland OSK + rp6-osk-toggle (D-Bus sm.puri.OSK0)
 #   - InputPlumber RP6 device override + desktop mouse/hotkey profile + rp6-input-mode
 #   - s2idle default sleep mode (without touching /boot/EFI/BOOT/grub.cfg)
-#   - rp6-fan-status helper & spin test
+#   - RP6 fan curves and zram swap
 #   - Omarchy Hyprland Lua overrides (autostart, bindings, looknfeel)
 set -euo pipefail
 
@@ -67,6 +67,11 @@ REQUIRED_FILES=(
   "$WORKDIR/overlay/usr/local/bin/rp6-osk-toggle"
   "$WORKDIR/overlay/usr/local/bin/rp6-input-mode"
   "$WORKDIR/overlay/usr/local/bin/rp6-fan-status"
+  "$WORKDIR/overlay/usr/local/sbin/rp6-fand"
+  "$WORKDIR/overlay/usr/local/bin/rp6-fan-mode"
+  "$WORKDIR/overlay/etc/systemd/system/rp6-fand.service"
+  "$WORKDIR/overlay/etc/sysctl.d/99-rp6-zram.conf"
+  "$WORKDIR/overlay/etc/systemd/journald.conf.d/50-rp6-size.conf"
   "$WORKDIR/overlay/usr/local/bin/rp6-keyboard-theme"
   "$WORKDIR/overlay/usr/local/bin/rp6-ime-toggle"
   "$WORKDIR/overlay/usr/local/bin/rp6-ime-candidates"
@@ -137,12 +142,12 @@ TEST_S2IDLE="${1:-0}"
 STAGE="/tmp/rp6-phase4-ux-stage"
 trap 'rm -rf "$STAGE" /tmp/rp6-phase4-ux.sh' EXIT
 
-sudo -v
+sudo -n true 2>/dev/null || sudo -v
 
-echo "=== [1/6] Recording GRUB checksum & installing squeekboard + inputplumber + wayvnc ==="
+echo "=== [1/6] Recording GRUB checksum & installing handheld UX and zram packages ==="
 GRUB_BEFORE="$(sudo sha256sum /boot/EFI/BOOT/grub.cfg)"
 echo "GRUB before: $GRUB_BEFORE"
-sudo pacman -S --needed --noconfirm squeekboard libbsd inputplumber wayvnc gtk-layer-shell fcitx5-rime rime-bopomofo
+sudo pacman -S --needed --noconfirm squeekboard libbsd inputplumber wayvnc gtk-layer-shell fcitx5-rime rime-bopomofo python zram-generator
 
 echo
 echo "=== [2/6] Installing InputPlumber configs, udev rules, s2idle config & helpers ==="
@@ -178,6 +183,13 @@ sudo install -Dm755 "$STAGE/rp6-s2idle-cpuidle" /usr/lib/systemd/system-sleep/rp
 sudo install -Dm755 "$STAGE/rp6-osk-toggle" /usr/local/bin/rp6-osk-toggle
 sudo install -Dm755 "$STAGE/rp6-input-mode" /usr/local/bin/rp6-input-mode
 sudo install -Dm755 "$STAGE/rp6-fan-status" /usr/local/bin/rp6-fan-status
+sudo install -Dm755 "$STAGE/rp6-fand" /usr/local/sbin/rp6-fand
+sudo install -Dm755 "$STAGE/rp6-fan-mode" /usr/local/bin/rp6-fan-mode
+sudo install -Dm644 "$STAGE/rp6-fand.service" /etc/systemd/system/rp6-fand.service
+# Defer zram sizing/algorithm to omarchy-settings's 90-omarchy.conf drop-in.
+sudo rm -f /etc/systemd/zram-generator.conf
+sudo install -Dm644 "$STAGE/99-rp6-zram.conf" /etc/sysctl.d/99-rp6-zram.conf
+sudo install -Dm644 "$STAGE/50-rp6-size.conf" /etc/systemd/journald.conf.d/50-rp6-size.conf
 sudo install -Dm755 "$STAGE/rp6-keyboard-theme" /usr/local/bin/rp6-keyboard-theme
 sudo install -Dm755 "$STAGE/rp6-ime-toggle" /usr/local/bin/rp6-ime-toggle
 sudo install -Dm755 "$STAGE/rp6-ime-candidates" /usr/local/bin/rp6-ime-candidates
@@ -290,7 +302,19 @@ fi
 
 echo
 echo "=== [5/6] Verifying pwm-fan & thermal zones ==="
-rp6-fan-status --test || true
+sudo systemctl daemon-reload
+sudo systemctl restart systemd-journald
+sudo systemctl start dev-zram0.swap
+sudo sysctl -p /etc/sysctl.d/99-rp6-zram.conf
+fan_was_active=false
+if systemctl is-active --quiet rp6-fand.service; then
+  fan_was_active=true
+fi
+sudo systemctl enable --now rp6-fand.service
+if [[ "$fan_was_active" == true ]]; then
+  sudo systemctl restart rp6-fand.service
+fi
+rp6-fan-mode status
 
 echo
 echo "=== [6/6] Verifying GRUB checksum & optionally scheduling s2idle test ==="
@@ -336,6 +360,11 @@ cp "$WORKDIR/overlay/usr/lib/systemd/system-sleep/rp6-s2idle-cpuidle" "$STAGE_LO
 cp "$WORKDIR/overlay/usr/local/bin/rp6-osk-toggle" "$STAGE_LOCAL/"
 cp "$WORKDIR/overlay/usr/local/bin/rp6-input-mode" "$STAGE_LOCAL/"
 cp "$WORKDIR/overlay/usr/local/bin/rp6-fan-status" "$STAGE_LOCAL/"
+cp "$WORKDIR/overlay/usr/local/sbin/rp6-fand" "$STAGE_LOCAL/"
+cp "$WORKDIR/overlay/usr/local/bin/rp6-fan-mode" "$STAGE_LOCAL/"
+cp "$WORKDIR/overlay/etc/systemd/system/rp6-fand.service" "$STAGE_LOCAL/"
+cp "$WORKDIR/overlay/etc/sysctl.d/99-rp6-zram.conf" "$STAGE_LOCAL/"
+cp "$WORKDIR/overlay/etc/systemd/journald.conf.d/50-rp6-size.conf" "$STAGE_LOCAL/"
 cp "$WORKDIR/overlay/usr/local/bin/rp6-keyboard-theme" "$STAGE_LOCAL/"
 cp "$WORKDIR/overlay/usr/local/bin/rp6-ime-toggle" "$STAGE_LOCAL/"
 cp "$WORKDIR/overlay/usr/local/bin/rp6-ime-candidates" "$STAGE_LOCAL/"

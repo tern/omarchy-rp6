@@ -1,0 +1,155 @@
+#!/usr/bin/env python3
+"""RP6 fan curves with a high-cooling fallback.
+
+Balanced is the default. The kernel thermal governor remains active in all
+modes. pwm1_enable=1 is the driver's default zero-duty power behavior.
+"""
+import os
+from pathlib import Path
+import re
+import signal
+import sys
+from threading import Event
+
+MODE_FILE = Path("/var/lib/rp6/fan-mode")
+THERMAL = Path("/sys/class/thermal")
+ZONE = re.compile(r"cpuss[0-3]-thermal|gpuss-[0-9]+-thermal|cpu7-top-thermal")
+DTS_CURVE = (
+    (0, 0),
+    (50, 40),
+    (55, 65),
+    (60, 75),
+    (65, 90),
+    (70, 120),
+    (75, 150),
+    (80, 200),
+)
+CURVES = {
+    "quiet": ((0, 0), (55, 45), (65, 75), (75, 115), (82, 165), (88, 220)),
+    "balanced": ((0, 0), (48, 45), (56, 75), (64, 105), (72, 145), (80, 190), (85, 235)),
+    "performance": ((0, 50), (50, 85), (60, 130), (70, 185), (78, 240)),
+}
+
+
+def dts_pwm(temperature):
+    pwm = DTS_CURVE[0][1]
+    for threshold, value in DTS_CURVE:
+        if temperature >= threshold * 1000:
+            pwm = value
+    return pwm
+
+
+def find_fan():
+    return next(
+        name.parent for name in Path("/sys/class/hwmon").glob("hwmon*/name")
+        if name.read_text().strip() == "pwmfan"
+    )
+
+
+def find_sensors():
+    devices = {
+        kind.parent.resolve() for kind in THERMAL.glob("cooling_device*/type")
+        if kind.read_text().strip() == "pwm-fan"
+    }
+    sensors = [
+        kind.parent / "temp" for kind in THERMAL.glob("thermal_zone*/type")
+        if ZONE.fullmatch(kind.read_text().strip())
+        and any(link.is_symlink() and link.resolve() in devices
+                for link in kind.parent.glob("cdev[0-9]*"))
+    ]
+    if not sensors:
+        raise RuntimeError("No RP6 thermal sensors bound to pwm-fan")
+    return sensors
+
+
+def read_mode():
+    try:
+        mode = MODE_FILE.read_text().strip()
+    except FileNotFoundError:
+        return "balanced"
+    if mode == "auto" or mode in CURVES:
+        return mode
+    raise ValueError(f"Invalid fan mode: {mode!r}")
+
+
+def curve_step(curve, temperature, step):
+    while step + 1 < len(curve) and temperature >= curve[step + 1][0] * 1000:
+        step += 1
+    while step > 0 and temperature < (curve[step][0] - 3) * 1000:
+        step -= 1
+    return step
+
+
+def write_pwm(fan, pwm):
+    path = fan / "pwm1"
+    if int(path.read_text()) != pwm:
+        path.write_text(f"{pwm}\n")
+
+
+def release_fan(fan, temperature=None):
+    # The driver has no automatic-mode switch. Use a high duty cycle on
+    # abnormal exit, missing telemetry, or >= 70C; otherwise match the DTS
+    # step table so returning to kernel step_wise does not stay pinned high.
+    target = 220 if (temperature is None or temperature >= 70000) else dts_pwm(temperature)
+    (fan / "pwm1_enable").write_text("1\n")
+    write_pwm(fan, target)
+
+
+def run():
+    wake = Event()
+    stopping = False
+
+    def handle_signal(signum, _frame):
+        nonlocal stopping
+        if signum != signal.SIGHUP:
+            stopping = True
+        wake.set()
+
+    for sig in (signal.SIGHUP, signal.SIGTERM, signal.SIGINT):
+        signal.signal(sig, handle_signal)
+
+    fan = find_fan()
+    controlling = False
+    last_temperature = None
+    try:
+        sensors = find_sensors()
+        previous_mode = None
+        step = 0
+        hot = False
+        while not stopping:
+            wake.clear()
+            mode = read_mode()
+            temperature = max(int(sensor.read_text()) for sensor in sensors)
+            last_temperature = temperature
+            hot = temperature >= (82000 if hot else 85000)
+            if mode != previous_mode:
+                step = 0
+                previous_mode = mode
+
+            if mode == "auto" and not hot:
+                if controlling:
+                    release_fan(fan, temperature)
+                    controlling = False
+            else:
+                if not controlling:
+                    controlling = True
+                    (fan / "pwm1_enable").write_text("1\n")
+                pwm = 220
+                if mode in CURVES:
+                    curve = CURVES[mode]
+                    step = curve_step(curve, temperature, step)
+                    pwm = max(curve[step][1], 220 if hot else 0)
+                write_pwm(fan, pwm)
+            if not stopping:
+                wake.wait(1)
+    finally:
+        if controlling:
+            release_fan(fan, last_temperature if stopping else None)
+
+
+if __name__ == "__main__":
+    if sys.argv[1:] == ["--stop-post"]:
+        if os.environ.get("SERVICE_RESULT") != "success":
+            release_fan(find_fan())
+    else:
+        run()

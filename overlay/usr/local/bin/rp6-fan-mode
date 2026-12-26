@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+state=/var/lib/rp6/fan-mode
+mode=${1-status}
+
+if (( $# > 1 )); then
+  echo "Usage: rp6-fan-mode [status|auto|quiet|balanced|performance]" >&2
+  exit 2
+fi
+
+case "$mode" in
+  status)
+    current=balanced
+    if [[ -e "$state" ]]; then
+      current=$(cat "$state")
+    fi
+    printf 'Fan mode: %s\n' "$current"
+    exec rp6-fan-status
+    ;;
+  auto|quiet|balanced|performance)
+    if [[ -w "${state%/*}" ]]; then
+      writer=(bash)
+    else
+      writer=(sudo bash)
+    fi
+    "${writer[@]}" -c '
+      set -euo pipefail
+      state=$1
+      install -d -m 0755 "${state%/*}"
+      temp=$(mktemp "${state}.XXXXXX")
+      trap '\''rm -f -- "$temp"'\'' EXIT
+      printf "%s\n" "$2" >"$temp"
+      chmod 0644 "$temp"
+      mv -T -- "$temp" "$state"
+    ' bash "$state" "$mode"
+    if [[ "$EUID" -eq 0 ]]; then
+      systemctl reload rp6-fand.service
+    else
+      sudo systemctl reload rp6-fand.service
+    fi
+    ;;
+  *)
+    echo "Usage: rp6-fan-mode [status|auto|quiet|balanced|performance]" >&2
+    exit 2
+    ;;
+esac
