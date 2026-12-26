@@ -272,6 +272,8 @@ if rp6-input-mode status; then
   rp6-input-mode status
   rp6-input-mode gamepad
   rp6-input-mode status
+  rp6-input-mode desktop
+  rp6-input-mode status
   sudo journalctl -u inputplumber.service -n 20 --no-pager | grep -i "ERROR" || echo "CLEAN: no InputPlumber profile errors"
 else
   echo "WARN: InputPlumber CompositeDevice0 not ready yet; inspect: sudo journalctl -u inputplumber.service -n 40" >&2
