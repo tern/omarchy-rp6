@@ -6,7 +6,7 @@
 pkgbase=linux-omarchy-rp6
 pkgname=('linux-omarchy-rp6' 'linux-omarchy-rp6-headers')
 pkgver=7.3.0
-pkgrel=1
+pkgrel=2
 pkgdesc='Linux 7.3 kernel for Retroid Pocket 6 (QCS8550) based on Omarchy aarch64 config'
 url='https://github.com/RetroidPocket/linux'
 arch=('aarch64')
@@ -19,11 +19,30 @@ source=(
   'git+https://github.com/RetroidPocket/linux.git#branch=retroidpocket/v7.3'
   'config.aarch64::https://raw.githubusercontent.com/omacom/omarchy-pkgs/master/pkgbuilds/linux-omarchy-aarch64/config.aarch64'
   'kernel-rp6.fragment'
+  '0001-iommu-arm-smmu-qcom-add-sm8550-mdss-identity-domain.patch'
+  '0002-clk-qcom-dispcc-sm8550-enable-parent-for-mdp-rcg.patch'
+  '0003-drm-msm-dpu-reset-dsc-cmn-main-cnf-on-disable.patch'
+  '0004-drm-msm-dsi-reparent-byte-pixel-src-to-xo-on-disable.patch'
+  '0005-drm-msm-dsi-phy-7nm-init-pll-system-muxes-on-enable.patch'
+  '0006-drm-panel-vtdr6130-align-rp6-init-with-armada.patch'
+  '0007-arm64-dts-qcom-rp6-add-back-paddle-keys.patch'
 )
-sha256sums=('SKIP' 'SKIP' 'SKIP')
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
 
 prepare() {
   cd "$srcdir/linux"
+  local src
+  for src in "${source[@]}"; do
+    src="${src%%::*}"
+    src="${src##*/}"
+    [[ $src == *.patch ]] || continue
+    if git apply --reverse --check "$srcdir/$src" >/dev/null 2>&1; then
+      msg2 "Patch already applied: $src"
+    else
+      msg2 "Applying patch: $src"
+      git apply "$srcdir/$src"
+    fi
+  done
   cp "$srcdir/config.aarch64" .config
   ./scripts/kconfig/merge_config.sh -m .config "$srcdir/kernel-rp6.fragment"
   make olddefconfig
