@@ -13,3 +13,13 @@ o.window("^steam_app_.*", {
   center       = true,
   idle_inhibit = "fullscreen",
 })
+
+-- Launch Steam Big Picture Mode and PPSSPP fullscreen in gaming mode.
+o.window({ class = "steam", title = "^Steam Big Picture Mode$" }, {
+  fullscreen   = true,
+  idle_inhibit = "fullscreen",
+})
+o.window("^PPSSPPSDL$", {
+  fullscreen   = true,
+  idle_inhibit = "fullscreen",
+})
