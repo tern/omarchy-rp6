@@ -18,6 +18,8 @@ Item {
   property int currentTab: 0
   property int selectedIndex: 0
   property double lastWheelSwitchMs: 0
+  property double lastWheelEventMs: 0
+  property int lastWheelDir: 0
   property string inputModeLabel: "desktop"
   property string fanModeLabel: "balanced"
 
@@ -84,6 +86,9 @@ Item {
 
   function open(payloadJson) {
     root.selectedIndex = 0
+    root.lastWheelSwitchMs = 0
+    root.lastWheelEventMs = 0
+    root.lastWheelDir = 0
     root.opened = true
     refreshStatus()
     Qt.callLater(function() { keyCatcher.forceActiveFocus() })
@@ -119,10 +124,24 @@ Item {
 
   function handleWheelTab(deltaY) {
     if (!root.opened || deltaY === 0) return
+    var dir = deltaY > 0 ? 1 : -1
     var now = Date.now()
-    if (now - root.lastWheelSwitchMs < 150) return
+    var sinceEvent = now - root.lastWheelEventMs
+    var sinceSwitch = now - root.lastWheelSwitchMs
+    root.lastWheelEventMs = now
+
+    if (dir === root.lastWheelDir) {
+      // Suppress repeat ticks from a single press-and-hold; allow a new tap
+      // once there is a >=260ms quiet gap, or slow repeat after >=500ms hold.
+      if (sinceEvent < 260 && sinceSwitch < 500) return
+      if (sinceSwitch < 260) return
+    } else if (sinceSwitch < 100) {
+      return
+    }
+
+    root.lastWheelDir = dir
     root.lastWheelSwitchMs = now
-    root.switchTab(root.currentTab + (deltaY > 0 ? 1 : -1))
+    root.switchTab(root.currentTab + dir)
   }
 
   function moveSelection(delta) {
