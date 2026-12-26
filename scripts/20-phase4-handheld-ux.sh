@@ -66,9 +66,13 @@ REQUIRED_FILES=(
   "$WORKDIR/overlay/usr/local/bin/rp6-fan-status"
   "$WORKDIR/overlay/usr/local/bin/rp6-keyboard-theme"
   "$WORKDIR/overlay/usr/local/bin/rp6-ime-toggle"
+  "$WORKDIR/overlay/usr/local/bin/rp6-ime-candidates"
   "$WORKDIR/overlay/usr/local/bin/rp6-osk-layout"
   "$WORKDIR/overlay/usr/local/bin/rp6-mirror"
+  "$WORKDIR/overlay/etc/systemd/user/rp6-ime-candidates.service"
   "$WORKDIR/overlay/usr/local/share/rp6/hooks/50-rp6-keyboard"
+  "$WORKDIR/overlay/usr/local/share/rp6/rime/default.custom.yaml"
+  "$WORKDIR/overlay/usr/local/share/rp6/rime/bopomofo_tw.custom.yaml"
   "$WORKDIR/overlay/usr/local/share/rp6/squeekboard/keyboards/us_wide.yaml"
   "$WORKDIR/overlay/usr/local/share/rp6/squeekboard/keyboards/us+split_wide.yaml"
   "$WORKDIR/overlay/usr/local/share/rp6/squeekboard/keyboards/tw_wide.yaml"
@@ -135,7 +139,7 @@ sudo -v
 echo "=== [1/6] Recording GRUB checksum & installing squeekboard + inputplumber + wayvnc ==="
 GRUB_BEFORE="$(sudo sha256sum /boot/EFI/BOOT/grub.cfg)"
 echo "GRUB before: $GRUB_BEFORE"
-sudo pacman -S --needed --noconfirm squeekboard libbsd inputplumber wayvnc
+sudo pacman -S --needed --noconfirm squeekboard libbsd inputplumber wayvnc gtk-layer-shell fcitx5-rime rime-bopomofo
 
 echo
 echo "=== [2/6] Installing InputPlumber configs, udev rules, s2idle config & helpers ==="
@@ -169,9 +173,27 @@ sudo install -Dm755 "$STAGE/rp6-input-mode" /usr/local/bin/rp6-input-mode
 sudo install -Dm755 "$STAGE/rp6-fan-status" /usr/local/bin/rp6-fan-status
 sudo install -Dm755 "$STAGE/rp6-keyboard-theme" /usr/local/bin/rp6-keyboard-theme
 sudo install -Dm755 "$STAGE/rp6-ime-toggle" /usr/local/bin/rp6-ime-toggle
+sudo install -Dm755 "$STAGE/rp6-ime-candidates" /usr/local/bin/rp6-ime-candidates
 sudo install -Dm755 "$STAGE/rp6-osk-layout" /usr/local/bin/rp6-osk-layout
 sudo install -Dm755 "$STAGE/rp6-mirror" /usr/local/bin/rp6-mirror
+sudo install -Dm644 "$STAGE/rp6-ime-candidates.service" /etc/systemd/user/rp6-ime-candidates.service
+sudo systemctl --global enable rp6-ime-candidates.service
 sudo install -Dm755 "$STAGE/50-rp6-keyboard" /usr/local/share/rp6/hooks/50-rp6-keyboard
+sudo install -Dm644 "$STAGE/default.custom.yaml" /usr/local/share/rp6/rime/default.custom.yaml
+sudo install -Dm644 "$STAGE/bopomofo_tw.custom.yaml" /usr/local/share/rp6/rime/bopomofo_tw.custom.yaml
+mkdir -p "$HOME/.local/share/fcitx5/rime" "$HOME/.config/fcitx5"
+ln -sfn /usr/local/share/rp6/rime/default.custom.yaml "$HOME/.local/share/fcitx5/rime/default.custom.yaml"
+ln -sfn /usr/local/share/rp6/rime/bopomofo_tw.custom.yaml "$HOME/.local/share/fcitx5/rime/bopomofo_tw.custom.yaml"
+if command -v rime_deployer >/dev/null 2>&1; then
+  rime_deployer --build "$HOME/.local/share/fcitx5/rime" /usr/share/rime-data || true
+fi
+if [[ -f "$HOME/.config/fcitx5/profile" ]]; then
+  if grep -q '^Name=chewing$' "$HOME/.config/fcitx5/profile" && ! grep -q '^Name=rime$' "$HOME/.config/fcitx5/profile"; then
+    systemctl --user stop omarchy-fcitx5.service 2>/dev/null || true
+    sed -i 's/^Name=chewing$/Name=rime/; s/^DefaultIM=chewing$/DefaultIM=rime/' "$HOME/.config/fcitx5/profile"
+    systemctl --user start omarchy-fcitx5.service 2>/dev/null || true
+  fi
+fi
 for kbd in us_wide.yaml us+split_wide.yaml tw_wide.yaml tw+split_wide.yaml tw+array_wide.yaml tw+array_split_wide.yaml; do
   sudo install -Dm644 "$STAGE/${kbd}" "/usr/local/share/rp6/squeekboard/keyboards/${kbd}"
   sudo install -Dm644 "$STAGE/terminal_${kbd}" "/usr/local/share/rp6/squeekboard/keyboards/terminal/${kbd}"
@@ -242,7 +264,7 @@ echo "=== [4/6] Reloading Hyprland & verifying Squeekboard OSK ==="
 USER_UID="$(id -u)"
 export XDG_RUNTIME_DIR="/run/user/${USER_UID}"
 export DBUS_SESSION_BUS_ADDRESS="unix:path=${XDG_RUNTIME_DIR}/bus"
-systemctl --user daemon-reload && systemctl --user restart rp6-backlight.service || true
+systemctl --user daemon-reload && systemctl --user restart rp6-backlight.service rp6-ime-candidates.service || true
 SOCK_PATH="$(ls -t "${XDG_RUNTIME_DIR}"/hypr/*/.socket.sock 2>/dev/null | head -n 1 || true)"
 if [[ -n "$SOCK_PATH" ]]; then
   export HYPRLAND_INSTANCE_SIGNATURE="$(basename "$(dirname "$SOCK_PATH")")"
@@ -306,9 +328,13 @@ cp "$WORKDIR/overlay/usr/local/bin/rp6-input-mode" "$STAGE_LOCAL/"
 cp "$WORKDIR/overlay/usr/local/bin/rp6-fan-status" "$STAGE_LOCAL/"
 cp "$WORKDIR/overlay/usr/local/bin/rp6-keyboard-theme" "$STAGE_LOCAL/"
 cp "$WORKDIR/overlay/usr/local/bin/rp6-ime-toggle" "$STAGE_LOCAL/"
+cp "$WORKDIR/overlay/usr/local/bin/rp6-ime-candidates" "$STAGE_LOCAL/"
 cp "$WORKDIR/overlay/usr/local/bin/rp6-osk-layout" "$STAGE_LOCAL/"
 cp "$WORKDIR/overlay/usr/local/bin/rp6-mirror" "$STAGE_LOCAL/"
+cp "$WORKDIR/overlay/etc/systemd/user/rp6-ime-candidates.service" "$STAGE_LOCAL/"
 cp "$WORKDIR/overlay/usr/local/share/rp6/hooks/50-rp6-keyboard" "$STAGE_LOCAL/"
+cp "$WORKDIR/overlay/usr/local/share/rp6/rime/default.custom.yaml" "$STAGE_LOCAL/"
+cp "$WORKDIR/overlay/usr/local/share/rp6/rime/bopomofo_tw.custom.yaml" "$STAGE_LOCAL/"
 for kbd in us_wide.yaml us+split_wide.yaml tw_wide.yaml tw+split_wide.yaml tw+array_wide.yaml tw+array_split_wide.yaml; do
   cp "$WORKDIR/overlay/usr/local/share/rp6/squeekboard/keyboards/${kbd}" "$STAGE_LOCAL/${kbd}"
   cp "$WORKDIR/overlay/usr/local/share/rp6/squeekboard/keyboards/terminal/${kbd}" "$STAGE_LOCAL/terminal_${kbd}"

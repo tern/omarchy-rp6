@@ -1,0 +1,15 @@
+[Unit]
+Description=RP6 touch-friendly Fcitx5 Kimpanel candidate bar
+After=graphical-session.target omarchy-fcitx5.service
+PartOf=graphical-session.target
+
+[Service]
+Type=simple
+Environment=GDK_BACKEND=wayland
+Environment=LD_PRELOAD=/usr/lib/libgtk-layer-shell.so
+ExecStart=/usr/local/bin/rp6-ime-candidates
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=graphical-session.target

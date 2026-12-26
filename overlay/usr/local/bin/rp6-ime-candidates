@@ -1,0 +1,580 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
+"""Touch-friendly Fcitx5 Kimpanel candidate bar docked above Squeekboard on RP6.
+
+Claims org.kde.impanel on the session D-Bus so fcitx5 routes its lookup table
+and preedit here instead of its pointer-only classicui popup, and renders an
+OVERLAY gtk-layer-shell strip with KeyboardMode.NONE so tapping candidates
+never steals keyboard focus from the active application.
+"""
+
+import ctypes
+import os
+import shutil
+import signal
+import subprocess
+import tomllib
+from pathlib import Path
+
+# Preload libgtk-layer-shell before libwayland-client/Gtk is initialized so
+# gtk-layer-shell can hook Wayland window creation even without LD_PRELOAD.
+for _lib in ("libgtk-layer-shell.so", "libgtk-layer-shell.so.0"):
+    try:
+        ctypes.CDLL(_lib)
+        break
+    except OSError:
+        continue
+
+import dbus
+import dbus.mainloop.glib
+import dbus.service
+import gi
+
+gi.require_version("Gtk", "3.0")
+gi.require_version("Gdk", "3.0")
+gi.require_version("GtkLayerShell", "0.1")
+from gi.repository import Gdk, GLib, Gtk, GtkLayerShell  # noqa: E402
+try:
+    gi.require_version("GLibUnix", "2.0")
+    from gi.repository import GLibUnix
+except (ImportError, ValueError):
+    GLibUnix = None
+
+IMPANEL_BUS_NAME = "org.kde.impanel"
+IMPANEL_PATH = "/org/kde/impanel"
+IMPANEL_IFACE_V1 = "org.kde.impanel"
+IMPANEL_IFACE_V2 = "org.kde.impanel2"
+FCITX_KIMPANEL_IFACE = "org.kde.kimpanel.inputmethod"
+FCITX_BUS_NAME = "org.fcitx.Fcitx5"
+OSK_BUS_NAME = "sm.puri.OSK0"
+OSK_PATH = "/sm/puri/OSK0"
+OSK_IFACE = "sm.puri.OSK0"
+
+# Squeekboard reserves an exclusive_zone equal to its height (270px) when visible,
+# and Hyprland already offsets non-negative exclusive_zone layer surfaces above it.
+OSK_MARGIN_PX = 0
+HIDDEN_MARGIN_PX = 8
+
+
+def state_dir() -> str:
+    return os.environ.get("XDG_STATE_HOME") or os.path.join(os.path.expanduser("~"), ".local", "state")
+
+
+def colors_path() -> str:
+    return os.environ.get("RP6_KEYBOARD_COLORS") or os.path.join(
+        state_dir(), "omarchy", "current", "theme", "colors.toml"
+    )
+
+
+def parse_hex(value: str) -> tuple[int, int, int]:
+    cleaned = str(value).strip().lstrip("#")
+    if len(cleaned) == 3:
+        cleaned = "".join(c * 2 for c in cleaned)
+    if len(cleaned) != 6:
+        raise ValueError(cleaned)
+    return int(cleaned[0:2], 16), int(cleaned[2:4], 16), int(cleaned[4:6], 16)
+
+
+def to_hex(rgb: tuple[float, float, float]) -> str:
+    return "#%02x%02x%02x" % tuple(max(0, min(255, round(c))) for c in rgb)
+
+
+def mix(a: str, b: str, amount: float) -> str:
+    ra, ga, ba = parse_hex(a)
+    rb, gb, bb = parse_hex(b)
+    return to_hex((ra + (rb - ra) * amount, ga + (gb - ga) * amount, ba + (bb - ba) * amount))
+
+
+def load_palette() -> dict[str, str]:
+    colors: dict = {}
+    try:
+        with open(colors_path(), "rb") as f:
+            colors = tomllib.load(f)
+    except (OSError, tomllib.TOMLDecodeError):
+        pass
+
+    def pick(*names: str, default: str) -> str:
+        for name in names:
+            val = colors.get(name)
+            if val:
+                try:
+                    return to_hex(parse_hex(val))
+                except ValueError:
+                    continue
+        return default
+
+    bg = pick("background", default="#1a1b26")
+    fg = pick("foreground", default="#c0caf5")
+    accent = pick("accent", "blue", default=fg)
+    light = colors.get("mode") == "light"
+    lighter = pick("lighter_background", default=mix(bg, fg, 0.08))
+    darker = pick("dark_background", default=mix(bg, "#ffffff" if light else "#000000", 0.2))
+    key_bg = mix(lighter, fg, 0.06) if lighter == bg else lighter
+    return {
+        "base": darker,
+        "key": key_bg,
+        "pressed": mix(key_bg, fg, 0.28),
+        "text": fg,
+        "accent": accent,
+        "on_accent": bg,
+        "border": pick("muted", "selection", default=mix(key_bg, fg, 0.25)),
+        "preedit": pick("cyan", "blue", "accent", default=accent),
+    }
+
+
+def mono_font() -> str:
+    font = os.environ.get("RP6_KEYBOARD_FONT")
+    if font is None:
+        font = ""
+        if shutil.which("omarchy-font-current"):
+            try:
+                res = subprocess.run(
+                    ["omarchy-font-current"],
+                    capture_output=True,
+                    text=True,
+                    timeout=5,
+                    check=False,
+                )
+                lines = res.stdout.strip().splitlines()
+                font = lines[0] if lines else ""
+            except (subprocess.SubprocessError, OSError):
+                font = ""
+    return font.replace('"', "").replace("\\", "").strip()
+
+
+def build_css() -> str:
+    p = load_palette()
+    font = mono_font()
+    family = f'"{font}", monospace' if font else "monospace"
+    return f"""
+window.ime-window {{
+    background: {p['base']};
+    border-top: 2px solid {p['accent']};
+    font-family: {family};
+}}
+box.ime-bar {{
+    padding: 4px 8px;
+    background: transparent;
+}}
+label.ime-preedit {{
+    color: {p['preedit']};
+    font-size: 16px;
+    font-weight: bold;
+    padding: 0 10px 0 4px;
+    border-right: 1px solid {p['border']};
+}}
+label.ime-aux-down {{
+    color: {p['text']};
+    font-size: 16px;
+    padding: 0 8px;
+}}
+scrolledwindow.ime-scroll,
+scrolledwindow.ime-scroll overshoot,
+scrolledwindow.ime-scroll undershoot {{
+    background: transparent;
+    border: none;
+    box-shadow: none;
+}}
+button.ime-cand {{
+    min-height: 40px;
+    min-width: 64px;
+    padding: 0 12px;
+    font-size: 18px;
+    color: {p['text']};
+    background: {p['key']};
+    border: 1px solid {p['border']};
+    border-radius: 4px;
+    box-shadow: none;
+    text-shadow: none;
+    background-image: none;
+}}
+button.ime-cand:active {{
+    background: {p['pressed']};
+}}
+button.ime-cand-active {{
+    background: {p['accent']};
+    color: {p['on_accent']};
+    border-color: {p['accent']};
+    font-weight: bold;
+}}
+button.ime-cand-active:active {{
+    background: {p['accent']};
+    color: {p['on_accent']};
+}}
+button.ime-page {{
+    min-height: 40px;
+    min-width: 48px;
+    padding: 0 8px;
+    font-size: 16px;
+    color: {p['text']};
+    background: {p['key']};
+    border: 1px solid {p['border']};
+    border-radius: 4px;
+    box-shadow: none;
+    text-shadow: none;
+    background-image: none;
+}}
+button.ime-page:disabled {{
+    opacity: 0.35;
+}}
+button.ime-page:active {{
+    background: {p['pressed']};
+}}
+"""
+
+
+class CandidateBar:
+    def __init__(self, bus: dbus.SessionBus) -> None:
+        self.bus = bus
+        self.enabled = True
+        self.show_lookup = False
+        self.show_preedit = False
+        self.show_aux = False
+        self.preedit_text = ""
+        self.aux_text = ""
+        self.labels: list[str] = []
+        self.texts: list[str] = []
+        self.has_prev = False
+        self.has_next = False
+        self.cursor_pos = -1
+        self.osk_visible = False
+        self.panel_obj: KimpanelObject | None = None
+
+        self.css_provider = Gtk.CssProvider()
+        self.reload_theme()
+        Gtk.StyleContext.add_provider_for_screen(
+            Gdk.Screen.get_default(),
+            self.css_provider,
+            Gtk.STYLE_PROVIDER_PRIORITY_USER,
+        )
+
+        self.win = Gtk.Window(type=Gtk.WindowType.TOPLEVEL)
+        self.win.get_style_context().add_class("ime-window")
+        self.win.set_accept_focus(False)
+        self.win.set_decorated(False)
+        self.win.set_resizable(False)
+        self.win.set_size_request(-1, 48)
+
+        GtkLayerShell.init_for_window(self.win)
+        GtkLayerShell.set_namespace(self.win, "rp6-ime-candidates")
+        GtkLayerShell.set_layer(self.win, GtkLayerShell.Layer.OVERLAY)
+        GtkLayerShell.set_keyboard_mode(self.win, GtkLayerShell.KeyboardMode.NONE)
+        GtkLayerShell.set_anchor(self.win, GtkLayerShell.Edge.BOTTOM, True)
+        GtkLayerShell.set_anchor(self.win, GtkLayerShell.Edge.LEFT, True)
+        GtkLayerShell.set_anchor(self.win, GtkLayerShell.Edge.RIGHT, True)
+        GtkLayerShell.set_anchor(self.win, GtkLayerShell.Edge.TOP, False)
+        GtkLayerShell.set_exclusive_zone(self.win, 0)
+
+        self.bar = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        self.bar.get_style_context().add_class("ime-bar")
+        self.win.add(self.bar)
+
+        self.preedit_label = Gtk.Label()
+        self.preedit_label.get_style_context().add_class("ime-preedit")
+        self.preedit_label.set_no_show_all(True)
+        self.bar.pack_start(self.preedit_label, False, False, 0)
+
+        self.scroll = Gtk.ScrolledWindow()
+        self.scroll.get_style_context().add_class("ime-scroll")
+        self.scroll.set_policy(Gtk.PolicyType.AUTOMATIC, Gtk.PolicyType.NEVER)
+        self.scroll.set_propagate_natural_height(True)
+        self.scroll.set_overlay_scrolling(True)
+        self.cand_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        self.scroll.add(self.cand_box)
+        self.bar.pack_start(self.scroll, True, True, 0)
+
+        self.prev_btn = Gtk.Button(label="◀")
+        self.prev_btn.get_style_context().add_class("ime-page")
+        self.prev_btn.set_can_focus(False)
+        self.prev_btn.set_focus_on_click(False)
+        self.prev_btn.set_no_show_all(True)
+        self.prev_btn.connect("clicked", self._on_prev_clicked)
+        self.bar.pack_end(self.prev_btn, False, False, 0)
+
+        # Pack next button first at end so order from left to right is: ◀ ▶
+        self.bar.remove(self.prev_btn)
+        self.next_btn = Gtk.Button(label="▶")
+        self.next_btn.get_style_context().add_class("ime-page")
+        self.next_btn.set_can_focus(False)
+        self.next_btn.set_focus_on_click(False)
+        self.next_btn.set_no_show_all(True)
+        self.next_btn.connect("clicked", self._on_next_clicked)
+        self.bar.pack_end(self.next_btn, False, False, 0)
+        self.bar.pack_end(self.prev_btn, False, False, 0)
+
+        self.bar.show_all()
+        self.query_osk_visible()
+        self.update_margin()
+
+    def reload_theme(self) -> bool:
+        css = build_css().encode("utf-8")
+        try:
+            self.css_provider.load_from_data(css)
+        except GLib.Error as exc:
+            print(f"rp6-ime-candidates: CSS error: {exc}", flush=True)
+        return True
+
+    def query_osk_visible(self) -> None:
+        try:
+            obj = self.bus.get_object(OSK_BUS_NAME, OSK_PATH)
+            props = dbus.Interface(obj, "org.freedesktop.DBus.Properties")
+            self.osk_visible = bool(props.Get(OSK_IFACE, "Visible"))
+        except dbus.DBusException:
+            self.osk_visible = False
+
+    def set_osk_visible(self, visible: bool) -> None:
+        if self.osk_visible != visible:
+            self.osk_visible = visible
+            self.update_margin()
+
+    def update_margin(self) -> None:
+        margin = OSK_MARGIN_PX if self.osk_visible else HIDDEN_MARGIN_PX
+        GtkLayerShell.set_margin(self.win, GtkLayerShell.Edge.BOTTOM, margin)
+
+    def _on_cand_clicked(self, _btn: Gtk.Button, index: int) -> None:
+        if self.panel_obj is not None:
+            self.panel_obj.SelectCandidate(dbus.Int32(index))
+
+    def _on_prev_clicked(self, _btn: Gtk.Button) -> None:
+        if self.panel_obj is not None:
+            self.panel_obj.LookupTablePageUp()
+
+    def _on_next_clicked(self, _btn: Gtk.Button) -> None:
+        if self.panel_obj is not None:
+            self.panel_obj.LookupTablePageDown()
+
+    def set_lookup_table(
+        self,
+        labels: list[str],
+        texts: list[str],
+        has_prev: bool,
+        has_next: bool,
+        pos: int,
+    ) -> None:
+        self.labels = [str(x) for x in labels]
+        self.texts = [str(x) for x in texts]
+        self.has_prev = bool(has_prev)
+        self.has_next = bool(has_next)
+        self.cursor_pos = int(pos)
+        self._rebuild_candidates()
+        self.update_visibility()
+
+    def set_cursor_pos(self, pos: int) -> None:
+        self.cursor_pos = int(pos)
+        self._rebuild_candidates()
+
+    def _rebuild_candidates(self) -> None:
+        for child in self.cand_box.get_children():
+            self.cand_box.remove(child)
+            child.destroy()
+
+        for i, (label, text) in enumerate(zip(self.labels, self.texts)):
+            clean_label = label.strip()
+            # fcitx5 puts auxDown at index 0 with an empty label and subtracts 1
+            # on SelectCandidate when auxDownIsEmpty_ is false, so preserve raw i.
+            if i == 0 and not clean_label:
+                aux_lbl = Gtk.Label(label=text)
+                aux_lbl.get_style_context().add_class("ime-aux-down")
+                self.cand_box.pack_start(aux_lbl, False, False, 0)
+                continue
+
+            display = f"{clean_label} {text}" if clean_label else text
+            btn = Gtk.Button(label=display)
+            ctx = btn.get_style_context()
+            ctx.add_class("ime-cand")
+            if i == self.cursor_pos:
+                ctx.add_class("ime-cand-active")
+            btn.set_can_focus(False)
+            btn.set_focus_on_click(False)
+            btn.connect("clicked", self._on_cand_clicked, i)
+            self.cand_box.pack_start(btn, False, False, 0)
+
+        self.cand_box.show_all()
+
+        show_pager = self.show_lookup and (self.has_prev or self.has_next)
+        self.prev_btn.set_sensitive(self.has_prev)
+        self.next_btn.set_sensitive(self.has_next)
+        self.prev_btn.set_visible(show_pager)
+        self.next_btn.set_visible(show_pager)
+
+        adj = self.scroll.get_hadjustment()
+        if adj is not None:
+            adj.set_value(0)
+
+    def _update_preedit_label(self) -> None:
+        aux = self.aux_text.strip() if self.show_aux else ""
+        pre = self.preedit_text.strip() if self.show_preedit else ""
+        if aux and pre:
+            combined = f"{aux} {pre}"
+        else:
+            combined = aux or pre
+        if combined:
+            self.preedit_label.set_text(combined)
+            self.preedit_label.set_visible(True)
+        else:
+            self.preedit_label.set_visible(False)
+
+    def update_visibility(self) -> None:
+        self._update_preedit_label()
+        has_candidates = self.show_lookup and len(self.texts) > 0
+        has_aux = self.show_aux and bool(self.aux_text.strip())
+        has_preedit = self.show_preedit and bool(self.preedit_text.strip())
+        should_show = self.enabled and (has_candidates or has_aux or has_preedit)
+
+        show_pager = has_candidates and (self.has_prev or self.has_next)
+        self.prev_btn.set_visible(show_pager)
+        self.next_btn.set_visible(show_pager)
+        self.scroll.set_visible(has_candidates)
+
+        if should_show:
+            self.update_margin()
+            self.win.show()
+        else:
+            self.win.hide()
+
+
+class KimpanelObject(dbus.service.Object):
+    def __init__(self, bus_name: dbus.service.BusName, ui: CandidateBar) -> None:
+        super().__init__(bus_name, IMPANEL_PATH)
+        self.ui = ui
+
+    @dbus.service.method(IMPANEL_IFACE_V2, in_signature="asasasbbii", out_signature="")
+    def SetLookupTable(
+        self,
+        labels: dbus.Array,
+        texts: dbus.Array,
+        _attrs: dbus.Array,
+        has_prev: dbus.Boolean,
+        has_next: dbus.Boolean,
+        pos: dbus.Int32,
+        _layout: dbus.Int32,
+    ) -> None:
+        self.ui.set_lookup_table(labels, texts, bool(has_prev), bool(has_next), int(pos))
+
+    @dbus.service.method(IMPANEL_IFACE_V2, in_signature="iiii", out_signature="")
+    def SetSpotRect(self, _x: int, _y: int, _w: int, _h: int) -> None:
+        pass
+
+    @dbus.service.method(IMPANEL_IFACE_V2, in_signature="iiii", out_signature="")
+    def SetRelativeSpotRect(self, _x: int, _y: int, _w: int, _h: int) -> None:
+        pass
+
+    @dbus.service.method(IMPANEL_IFACE_V2, in_signature="iiiid", out_signature="")
+    def SetRelativeSpotRectV2(self, _x: int, _y: int, _w: int, _h: int, _scale: float) -> None:
+        pass
+
+    @dbus.service.signal(IMPANEL_IFACE_V1, signature="")
+    def PanelCreated(self) -> None:
+        pass
+
+    @dbus.service.signal(IMPANEL_IFACE_V2, signature="")
+    def PanelCreated2(self) -> None:
+        pass
+
+    @dbus.service.signal(IMPANEL_IFACE_V1, signature="i")
+    def SelectCandidate(self, _index: int) -> None:
+        pass
+
+    @dbus.service.signal(IMPANEL_IFACE_V1, signature="")
+    def LookupTablePageUp(self) -> None:
+        pass
+
+    @dbus.service.signal(IMPANEL_IFACE_V1, signature="")
+    def LookupTablePageDown(self) -> None:
+        pass
+
+
+def main() -> int:
+    dbus.mainloop.glib.DBusGMainLoop(set_as_default=True)
+    bus = dbus.SessionBus()
+
+    bus_name = dbus.service.BusName(
+        IMPANEL_BUS_NAME,
+        bus=bus,
+        allow_replacement=True,
+        replace_existing=True,
+    )
+    ui = CandidateBar(bus)
+    panel = KimpanelObject(bus_name, ui)
+    ui.panel_obj = panel
+
+    def emit_panel_created() -> bool:
+        panel.PanelCreated()
+        panel.PanelCreated2()
+        return False
+
+    def on_show_lookup(show: bool) -> None:
+        ui.show_lookup = bool(show)
+        ui.update_visibility()
+
+    def on_show_preedit(show: bool) -> None:
+        ui.show_preedit = bool(show)
+        ui.update_visibility()
+
+    def on_show_aux(show: bool) -> None:
+        ui.show_aux = bool(show)
+        ui.update_visibility()
+
+    def on_update_preedit(text: str, _attr: str) -> None:
+        ui.preedit_text = str(text)
+        ui.update_visibility()
+
+    def on_update_aux(text: str, _attr: str) -> None:
+        ui.aux_text = str(text)
+        ui.update_visibility()
+
+    def on_update_cursor(cursor: int) -> None:
+        ui.set_cursor_pos(int(cursor))
+
+    def on_enable(enable: bool) -> None:
+        ui.enabled = bool(enable)
+        ui.update_visibility()
+
+    def on_name_owner_changed(name: str, _old: str, new: str) -> None:
+        if name == FCITX_BUS_NAME and new:
+            GLib.timeout_add(150, emit_panel_created)
+        elif name == OSK_BUS_NAME:
+            if new:
+                ui.query_osk_visible()
+                ui.update_margin()
+            else:
+                ui.set_osk_visible(False)
+
+    def on_osk_props_changed(iface: str, changed: dict, _invalidated: list) -> None:
+        if iface == OSK_IFACE and "Visible" in changed:
+            ui.set_osk_visible(bool(changed["Visible"]))
+
+    bus.add_signal_receiver(on_show_lookup, "ShowLookupTable", FCITX_KIMPANEL_IFACE)
+    bus.add_signal_receiver(on_show_preedit, "ShowPreedit", FCITX_KIMPANEL_IFACE)
+    bus.add_signal_receiver(on_show_aux, "ShowAux", FCITX_KIMPANEL_IFACE)
+    bus.add_signal_receiver(on_update_preedit, "UpdatePreeditText", FCITX_KIMPANEL_IFACE)
+    bus.add_signal_receiver(on_update_aux, "UpdateAux", FCITX_KIMPANEL_IFACE)
+    bus.add_signal_receiver(on_update_cursor, "UpdateLookupTableCursor", FCITX_KIMPANEL_IFACE)
+    bus.add_signal_receiver(on_enable, "Enable", FCITX_KIMPANEL_IFACE)
+    bus.add_signal_receiver(
+        on_name_owner_changed,
+        "NameOwnerChanged",
+        "org.freedesktop.DBus",
+        bus_name="org.freedesktop.DBus",
+        path="/org/freedesktop/DBus",
+    )
+    bus.add_signal_receiver(
+        on_osk_props_changed,
+        "PropertiesChanged",
+        "org.freedesktop.DBus.Properties",
+        bus_name=OSK_BUS_NAME,
+        path=OSK_PATH,
+    )
+
+    signal_add = GLibUnix.signal_add if GLibUnix is not None else GLib.unix_signal_add
+    signal_add(GLib.PRIORITY_DEFAULT, signal.SIGUSR1, ui.reload_theme)
+    signal_add(GLib.PRIORITY_DEFAULT, signal.SIGTERM, lambda: (Gtk.main_quit(), False)[1])
+    signal_add(GLib.PRIORITY_DEFAULT, signal.SIGINT, lambda: (Gtk.main_quit(), False)[1])
+
+    GLib.idle_add(emit_panel_created)
+    Gtk.main()
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

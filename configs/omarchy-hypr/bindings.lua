@@ -2,8 +2,9 @@
 o.bind("SUPER + SHIFT + K", "Toggle on-screen keyboard", "rp6-osk-toggle")
 o.bind("SUPER + SHIFT + G", "Toggle gamepad/desktop input mode", "rp6-input-mode toggle")
 
--- Keep Squeekboard usable above lock screen if needed.
+-- Keep Squeekboard and its touch candidate bar usable above lock screen if needed.
 hl.layer_rule({ match = { namespace = "^osk$" }, above_lock = 2 })
+hl.layer_rule({ match = { namespace = "^rp6-ime-candidates$" }, above_lock = 2 })
 
 -- Scope Squeekboard action-row keysyms strictly to Squeekboard's
 -- virtual keyboard so physical keyboards and InputPlumber are never affected.

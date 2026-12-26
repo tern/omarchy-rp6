@@ -1,3 +1,4 @@
 #!/usr/bin/env bash
-# Regenerate Squeekboard CSS whenever Omarchy changes theme.
-exec /usr/local/bin/rp6-keyboard-theme --import --restart
+# Regenerate Squeekboard CSS and reload candidate bar theme whenever Omarchy changes theme.
+/usr/local/bin/rp6-keyboard-theme --import --restart
+pkill -USR1 -f /usr/local/bin/rp6-ime-candidates 2>/dev/null || true

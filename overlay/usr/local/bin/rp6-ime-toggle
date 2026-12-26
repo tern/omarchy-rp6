@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Cycle fcitx5 between English (keyboard-us), Zhuyin (chewing), and Array 30 (array),
-# and sync Squeekboard's active layout (split or center) via GSettings.
+# Cycle fcitx5 between English (keyboard-us), Zhuyin (rime bopomofo_tw, or chewing fallback),
+# and Array 30 (array), and sync Squeekboard's active layout (split or center) via GSettings.
 set -euo pipefail
 
 ACTION="cycle"
@@ -20,6 +20,17 @@ export DBUS_SESSION_BUS_ADDRESS="${DBUS_SESSION_BUS_ADDRESS:-unix:path=${XDG_RUN
 STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/rp6"
 IME_STATE_FILE="${STATE_DIR}/ime-mode"
 LAYOUT_STATE_FILE="${STATE_DIR}/osk-layout-mode"
+FCITX_PROFILE="${XDG_CONFIG_HOME:-$HOME/.config}/fcitx5/profile"
+
+preferred_zhuyin_im() {
+  if [[ -r "$FCITX_PROFILE" ]] && grep -q '^Name=rime$' "$FCITX_PROFILE"; then
+    printf 'rime\n'
+  elif [[ -f /usr/lib/fcitx5/librime.so ]] && { [[ ! -r "$FCITX_PROFILE" ]] || ! grep -q '^Name=chewing$' "$FCITX_PROFILE"; }; then
+    printf 'rime\n'
+  else
+    printf 'chewing\n'
+  fi
+}
 
 current_layout_mode() {
   local mode="split"
@@ -41,7 +52,7 @@ current_mode() {
     im="$(<"$IME_STATE_FILE")"
   fi
   case "$im" in
-    keyboard-us|chewing|array) printf '%s\n' "$im" ;;
+    keyboard-us|rime|chewing|array) printf '%s\n' "$im" ;;
     *) printf 'keyboard-us\n' ;;
   esac
 }
@@ -60,8 +71,16 @@ apply_mode() {
         sources="[('xkb', 'us'), ('xkb', 'tw')]"
       fi
       ;;
-    chewing|zhuyin|tw)
-      target="chewing"
+    zhuyin|tw)
+      target="$(preferred_zhuyin_im)"
+      label="注音"
+      if [[ "$layout_mode" == "split" ]]; then
+        sources="[('xkb', 'tw+split'), ('xkb', 'us+split')]"
+      else
+        sources="[('xkb', 'tw'), ('xkb', 'us')]"
+      fi
+      ;;
+    rime|chewing)
       label="注音"
       if [[ "$layout_mode" == "split" ]]; then
         sources="[('xkb', 'tw+split'), ('xkb', 'us+split')]"
@@ -79,7 +98,7 @@ apply_mode() {
       fi
       ;;
     *)
-      echo "Usage: $(basename "$0") [cycle|en|zhuyin|array|apply|status] [--quiet]" >&2
+      echo "Usage: $(basename "$0") [cycle|en|zhuyin|rime|chewing|array|apply|status] [--quiet]" >&2
       exit 1
       ;;
   esac
@@ -104,22 +123,22 @@ case "$ACTION" in
   cycle)
     cur="$(current_mode)"
     case "$cur" in
-      keyboard-us) apply_mode chewing ;;
-      chewing)     apply_mode array ;;
-      array)       apply_mode keyboard-us ;;
+      keyboard-us)  apply_mode "$(preferred_zhuyin_im)" ;;
+      rime|chewing) apply_mode array ;;
+      array)        apply_mode keyboard-us ;;
     esac
     ;;
   apply)
     apply_mode "$(current_mode)"
     ;;
-  en|keyboard-us|zhuyin|chewing|tw|array)
+  en|keyboard-us|zhuyin|rime|chewing|tw|array)
     apply_mode "$ACTION"
     ;;
   status)
     current_mode
     ;;
   *)
-    echo "Usage: $(basename "$0") [cycle|en|zhuyin|array|apply|status] [--quiet]" >&2
+    echo "Usage: $(basename "$0") [cycle|en|zhuyin|rime|chewing|array|apply|status] [--quiet]" >&2
     exit 1
     ;;
 esac
