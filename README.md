@@ -30,10 +30,22 @@ The chassis is the gray RP6 front view, with the D-pad on top and colored face b
 | Wi-Fi 7 | ✅ Working | WCN7850 `wlp1s0` (`ath12k_wifi7`), 5 GHz AP connectivity and package downloads verified |
 | USB-C Debug Networking | ✅ Working | `rp6-usb-gadget.service` (USB ECM `172.16.42.1/24`) with passwordless SSH |
 | Power / Thermals / Backlight | ✅ Working | `upower` (`qcom-battmgr-bat`), `omarchy-power-profiles-daemon`, `pwmfan`, `brightnessctl` (panel and RGB stick LEDs) |
-| Full Desktop | ✅ Working | `omarchy-4.6.3rc1-1` + `greetd` (`graphical.target` autologin on `tty1`) + `Quickshell` (top bar, App Grid dock, `.webp` wallpaper), `0` failed system/user units, no polkit prompts |
+| Full Desktop | ✅ Working | `omarchy 4.6.3-1` + `greetd` (`graphical.target` autologin on `tty1`) + `Quickshell` (top bar, App Grid dock, `.webp` wallpaper), `0` failed system/user units, no polkit prompts |
 | microSD Expansion | ✅ Working | `19-phase4-expand-rootfs.sh` verified online expansion of `OMARCHY_ROOT` (ext4) to the full 1 TB microSD capacity (`953.1 GiB` / `895 GiB` available) |
-| Handheld UX / Suspend | 🚧 Phase 4 | `s2idle` and desktop sticks/face buttons/right-stick toggle are verified. M1 sends `Super+Ctrl+T`; M2 has no hotkey. OSK typing and the fan curve are still open |
+| Handheld UX / Suspend | 🚧 Phase 4 | `s2idle`, desktop sticks/face buttons/right-stick toggle, themed Squeekboard + Fcitx5 OSK (EN / Zhuyin / Array 30, split & centered), `rp6-screen-off` dock toggle, and opt-in `rp6-mirror` (`wayvnc`) are verified. M1 sends `Super+Ctrl+T`; M2 hotkey and fan curve are still open |
 | External Expansion / Gaming | 🚧 Phase 4 | `steam`, `fex-emu`, and `fex-emu-steam` are installed. Game launch, DP Alt Mode, DP0 audio, and the 3.5mm headset/mic are not verified |
+
+## On-Screen Keyboard (Squeekboard + Fcitx5)
+
+- **Three input methods**: Tap the action-row `IME` key or bottom globe key (`rp6-ime-toggle` + `fcitx5`) to cycle **English (US)** → **Daqian Zhuyin (`fcitx5-chewing`)** → **Array 30 (`fcitx5-array`)**, with both standard and `terminal/` layouts.
+- **Split thumb mode (default) & centered toggle**: Split mode places left/right halves flush with the screen edges (`470 + 320 gap + 470` across `1280×270`) for comfortable handheld thumb reach. Tap **`置中` / `雙手`** (`rp6-osk-layout`) to switch instantly between split and centered modes across all three languages.
+- **Omarchy theme integration**: `rp6-keyboard-theme` (and its `theme-set.d` hook) styles Squeekboard automatically from the active `colors.toml` and monospace font. Action-row keys use device-scoped `F8`–`F12` bindings (`keymap_idx = 0`) so Hyprland + `fcitx5` never cache a mismatched XKB keymap.
+
+| Layout | Split Thumb Mode (Default) | Centered Mode |
+|---|---|---|
+| **English (US)** | <img src="docs/images/rp6-osk-split-en.png" width="440" alt="English split thumb keyboard"> | <img src="docs/images/rp6-osk-center-en.png" width="440" alt="English centered keyboard"> |
+| **Zhuyin (大千注音)** | <img src="docs/images/rp6-osk-split-zhuyin.png" width="440" alt="Zhuyin split thumb keyboard"> | <img src="docs/images/rp6-osk-center-zhuyin.png" width="440" alt="Zhuyin centered keyboard"> |
+| **Array 30 (行列30)** | <img src="docs/images/rp6-osk-split-array.png" width="440" alt="Array 30 split thumb keyboard"> | <img src="docs/images/rp6-osk-center-array.png" width="440" alt="Array 30 centered keyboard"> |
 
 ## Architecture & Kernel Patches
 
@@ -60,7 +72,7 @@ omarchy-rp6/
 │   ├── AGY-HANDOFF*.md                # Hardware verification log and development handoff (en / zh-TW / zh-CN)
 │   ├── omarchy-rp6-porting-plan*.md   # Full porting plan (en / zh-TW / zh-CN)
 │   ├── rp6-live-probe.txt             # Read-only probe dump from stock / Armada OS
-│   └── images/rp6-omarchy.png         # Gray RP6 front view with this unit's grim capture
+│   └── images/                        # rp6-omarchy.png & rp6-osk-{split,center}-{en,zhuyin,array}.png
 ├── configs/
 │   ├── grub-rp6.cfg                   # Non-destructive UEFI GRUB config (with Safe Debug)
 │   ├── hyprland-rp6.lua               # Phase 2 standalone Hyprland 0.57+ Lua config
@@ -106,7 +118,8 @@ omarchy-rp6/
     ├── 19-phase4-expand-rootfs.sh     # Online safe expansion of microSD OMARCHY_ROOT to full capacity
     ├── 20-phase4-handheld-ux.sh       # OSK, InputPlumber desktop mode, s2idle helper, fan status
     ├── 21-phase4-steam-fex.sh         # Native 4 KiB Steam + FEX-Emu (optional RetroArch / PPSSPP)
-    └── 22-phase4-verify-peripherals.sh # DP Alt Mode, headset/mic, and s2idle checks
+    ├── 22-phase4-verify-peripherals.sh # DP Alt Mode, headset/mic, and s2idle checks
+    └── 23-mirror-rp6.sh                # Opt-in wayvnc mirroring over USB-C or Tailscale
 ```
 
 ## Prerequisites (x86_64 Arch / Omarchy Host)
@@ -167,8 +180,8 @@ Connect the host to the RP6 over USB-C (`172.16.42.1`) and run in order:
 # Phase 4A: Online expansion of microSD OMARCHY_ROOT to full capacity (supports --dry-run and --host <ip>)
 ./scripts/19-phase4-expand-rootfs.sh
 
-# Phase 4B–4D are deployed on this unit. Still open: type on Squeekboard, tune the fan
-# curve, launch a game under FEX, and run the DP / headset checks.
+# Phase 4B–4D are deployed on this unit. Still open: tune the fan curve,
+# launch a game under FEX, and run the DP / headset checks.
 # ./scripts/20-phase4-handheld-ux.sh
 # ./scripts/21-phase4-steam-fex.sh
 # ./scripts/22-phase4-verify-peripherals.sh --host <wifi-ip>

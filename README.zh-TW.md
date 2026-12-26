@@ -30,10 +30,22 @@
 | Wi-Fi 7 | ✅ 正常 | WCN7850 `wlp1s0`（`ath12k_wifi7`）已驗證 5GHz AP 連線與套件下載 |
 | USB-C 除錯網路 | ✅ 正常 | `rp6-usb-gadget.service`（USB ECM `172.16.42.1/24`）免密碼 SSH |
 | 電源／溫控／背光 | ✅ 正常 | `upower`（`qcom-battmgr-bat`）、`omarchy-power-profiles-daemon`、`pwmfan`、`brightnessctl`（螢幕與 RGB 搖桿燈） |
-| 完整桌面 | ✅ 正常 | `omarchy-4.6.3rc1-1` + `greetd`（`graphical.target` 自動登入 `tty1`）+ `Quickshell`（頂部狀態列、App Grid dock、`.webp` 桌布），system/user failed units 皆為 `0`，無 polkit 彈窗 |
+| 完整桌面 | ✅ 正常 | `omarchy 4.6.3-1` + `greetd`（`graphical.target` 自動登入 `tty1`）+ `Quickshell`（頂部狀態列、App Grid dock、`.webp` 桌布），system/user failed units 皆為 `0`，無 polkit 彈窗 |
 | microSD 擴容 | ✅ 正常 | `19-phase4-expand-rootfs.sh` 已驗證線上擴展 `OMARCHY_ROOT`（ext4）至 1 TB microSD 完整容量（`953.1 GiB` / `895 GiB` 可用） |
-| 掌機 UX / 休眠 | 🚧 Phase 4 | `s2idle` 與桌面搖桿、面鍵、右搖桿切換已確認。M1 送 `Super+Ctrl+T`，M2 還沒有快捷鍵。OSK 打字與風扇曲線仍待做 |
+| 掌機 UX / 休眠 | 🚧 Phase 4 | 已驗證 `s2idle`、桌面搖桿／面鍵／右搖桿切換、主題化 Squeekboard + Fcitx5 螢幕鍵盤（英文／注音／行列30，雙手分欄與置中）、`rp6-screen-off` Dock 關螢幕與按需啟用的 `rp6-mirror`（`wayvnc`）。M1 送 `Super+Ctrl+T`；M2 快捷鍵與風扇曲線仍待做 |
 | 外接擴充 / 遊戲 | 🚧 Phase 4 | 已安裝 `steam`、`fex-emu`、`fex-emu-steam`。遊戲啟動、DP Alt Mode、DP0 音訊與 3.5mm 耳機／麥克風尚未驗證 |
+
+## 螢幕鍵盤（Squeekboard + Fcitx5）
+
+- **三種輸入法循環切換**：點擊動作列 `IME` 鍵或底部地球鍵（`rp6-ime-toggle` + `fcitx5`），可在 **英文（US）** → **大千注音（`fcitx5-chewing`）** → **行列30（`fcitx5-array`）** 之間循環，並同時提供一般與 `terminal/` 版型。
+- **雙手分欄（預設）與置中切換**：雙手模式將左右鍵區貼齊螢幕兩側（`1280×270` 內以 `470 + 320 空白間距 + 470` 排列），方便雙手握持掌機時以拇指輸入；點擊動作列 **`置中` / `雙手`**（`rp6-osk-layout`）即可在三種輸入法下免重啟即時切換。
+- **自動跟隨 Omarchy 主題**：`rp6-keyboard-theme`（含 `theme-set.d` hook）會依目前 `colors.toml` 與等寬字型自動產生樣式。動作列改用限定於 `hl-virtual-keyboard-squeekboard` 的 `F8`–`F12`（皆位於 `keymap_idx = 0`），避免 Hyprland + `fcitx5` 快取錯誤的 XKB keymap。
+
+| 輸入法 | 雙手分欄（預設） | 置中模式 |
+|---|---|---|
+| **英文（US）** | <img src="docs/images/rp6-osk-split-en.png" width="440" alt="英文雙手分欄螢幕鍵盤"> | <img src="docs/images/rp6-osk-center-en.png" width="440" alt="英文置中螢幕鍵盤"> |
+| **大千注音** | <img src="docs/images/rp6-osk-split-zhuyin.png" width="440" alt="注音雙手分欄螢幕鍵盤"> | <img src="docs/images/rp6-osk-center-zhuyin.png" width="440" alt="注音置中螢幕鍵盤"> |
+| **行列30** | <img src="docs/images/rp6-osk-split-array.png" width="440" alt="行列30雙手分欄螢幕鍵盤"> | <img src="docs/images/rp6-osk-center-array.png" width="440" alt="行列30置中螢幕鍵盤"> |
 
 ## 架構與核心補丁
 
@@ -60,7 +72,7 @@ omarchy-rp6/
 │   ├── AGY-HANDOFF*.md                # 實機驗收紀錄與開發交接（英／繁／簡）
 │   ├── omarchy-rp6-porting-plan*.md   # 完整移植規劃書（英／繁／簡）
 │   ├── rp6-live-probe.txt             # 原廠／Armada OS 唯讀探測紀錄
-│   └── images/rp6-omarchy.png         # 灰色 RP6 正面照，螢幕為本機 grim 截圖
+│   └── images/                        # rp6-omarchy.png 與 rp6-osk-{split,center}-{en,zhuyin,array}.png
 ├── configs/
 │   ├── grub-rp6.cfg                   # 無損 UEFI GRUB 設定（含 Safe Debug）
 │   ├── hyprland-rp6.lua               # Phase 2 獨立 Hyprland 0.57+ Lua 設定
@@ -106,7 +118,8 @@ omarchy-rp6/
     ├── 19-phase4-expand-rootfs.sh     # 線上安全擴容 microSD OMARCHY_ROOT 至完整容量
     ├── 20-phase4-handheld-ux.sh       # OSK、InputPlumber 桌面模式、s2idle 輔助與風扇狀態
     ├── 21-phase4-steam-fex.sh         # 原生 4 KiB Steam + FEX-Emu（可選 RetroArch / PPSSPP）
-    └── 22-phase4-verify-peripherals.sh # DP Alt Mode、耳機／麥克風與 s2idle 檢查
+    ├── 22-phase4-verify-peripherals.sh # DP Alt Mode、耳機／麥克風與 s2idle 檢查
+    └── 23-mirror-rp6.sh                # 透過 USB-C 或 Tailscale 按需啟用 wayvnc 鏡像
 ```
 
 ## 前置需求（x86_64 Arch / Omarchy 開發機）
@@ -167,7 +180,7 @@ sudo pacman -S --needed bc arch-install-scripts qemu-user-static cmake alsa-util
 # Phase 4A：線上擴充 microSD OMARCHY_ROOT 至完整容量（支援 --dry-run 與 --host <ip>）
 ./scripts/19-phase4-expand-rootfs.sh
 
-# Phase 4B–4D 已部署在這台機器上。尚未完成：用 Squeekboard 打字、調整風扇曲線、
+# Phase 4B–4D 已部署在這台機器上。尚未完成：調整風扇曲線、
 # 在 FEX 下啟動遊戲，以及 DP／耳機檢查。
 # ./scripts/20-phase4-handheld-ux.sh
 # ./scripts/21-phase4-steam-fex.sh
