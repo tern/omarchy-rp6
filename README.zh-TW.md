@@ -37,7 +37,7 @@
 
 ## 掌機大圖示啟動器與遊戲模式
 
-- **`rp6.launcher`（Omarchy 原生外掛）**：按下 `SUPER + SHIFT + L`、點擊頂部列手把圖示或底部 Dock 四色格狀圖示，即可開啟跟隨主題配色的超大圖示啟動器（**常用 Apps**、**遊戲模式**、**掌機快控** 三個分頁）。支援直接觸控或純手把操作（方向鍵／左搖桿移動、`A`/`Enter` 執行、`X`/`Tab` 切頁、`B`/`Esc` 關閉）。
+- **`rp6.launcher`（Omarchy 原生外掛）**：按下 `Select`（Desktop 模式）或 `SUPER + SHIFT + L`、點擊頂部列手把圖示或底部 Dock 四色格狀圖示，即可開啟跟隨主題配色的超大圖示啟動器（**常用 Apps**、**遊戲模式**、**掌機快控** 三個分頁）。支援直接觸控或純手把操作（方向鍵／左搖桿移動、`A`/`Enter` 執行、`L1`/`R1` 切分頁、`B`/`Esc` 關閉）。
 - **`rp6-gaming-mode`**：一鍵進入 **Steam Big Picture**、**RetroArch** 或 **PPSSPP**，自動隱藏螢幕鍵盤、切為 `RP6 Nintendo Gamepad` 手把模式並開啟 `performance` 風扇曲線；結束後（或執行 `rp6-gaming-mode desktop`）自動還原原本的輸入與風扇模式。
 - **`rp6-ui-scale`**：免重登即時切換 `DSI-1` 縮放倍率 `1.5×`（`1280×720`）↔ `2.0×`（`960×540`）。
 

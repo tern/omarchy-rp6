@@ -37,7 +37,7 @@ The chassis is the gray RP6 front view, with the D-pad on top and colored face b
 
 ## Handheld Big-Icon Launcher & Gaming Mode
 
-- **`rp6.launcher` (Omarchy Shell Plugin)**: Press `SUPER + SHIFT + L`, tap the gamepad icon on the top bar, or tap the 4-tile icon on the dock to open the theme-synced big-icon overlay (`Apps`, `Gaming`, and `Controls` tabs). Navigate with D-Pad / left stick, `A`/`Enter` to launch, `X`/`Tab` to switch tabs, `B`/`Esc` to close, or tap directly.
+- **`rp6.launcher` (Omarchy Shell Plugin)**: Press `Select` (desktop mode) or `SUPER + SHIFT + L`, tap the gamepad icon on the top bar, or tap the 4-tile icon on the dock to open the theme-synced big-icon overlay (`Apps`, `Gaming`, and `Controls` tabs). Navigate with D-Pad / left stick, `A`/`Enter` to launch, `L1`/`R1` to switch tabs, `B`/`Esc` to close, or tap directly.
 - **`rp6-gaming-mode`**: One-tap launcher for **Steam Big Picture**, **RetroArch**, and **PPSSPP** that hides the OSK, switches InputPlumber to `RP6 Nintendo Gamepad`, sets `rp6-fan-mode performance`, and restores your previous desktop/fan mode on exit (or via `rp6-gaming-mode desktop`).
 - **`rp6-ui-scale`**: Instantly toggles `DSI-1` between `1.5×` (`1280×720`) and `2.0×` (`960×540`) without disturbing rotation.
 

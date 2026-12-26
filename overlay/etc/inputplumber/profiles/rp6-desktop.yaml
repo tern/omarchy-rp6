@@ -177,12 +177,14 @@ mapping:
     target_events:
       - keyboard: KeyEnter
 
-  - name: Select Escape
+  - name: Select RP6 Launcher
     source_event:
       gamepad:
         button: Select
     target_events:
-      - keyboard: KeyEsc
+      - keyboard: KeyLeftMeta
+      - keyboard: KeyLeftShift
+      - keyboard: KeyL
 
   - name: North Backspace
     source_event:
