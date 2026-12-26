@@ -1,0 +1,10 @@
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Path
+Target = usr/share/omarchy/shell/Ui/KeyboardPanel.qml
+
+[Action]
+Description = Re-applying RP6 OSK input-mask patch to Omarchy KeyboardPanel.qml...
+When = PostTransaction
+Exec = /usr/local/sbin/rp6-patch-omarchy-osk.sh
