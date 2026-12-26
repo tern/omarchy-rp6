@@ -1,0 +1,160 @@
+name: Lint
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Install lint dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends lua5.4 python3-yaml
+
+      - name: Check diff whitespace and conflict markers
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+          PUSH_AFTER: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          if [[ "$EVENT_NAME" == "pull_request" && -n "$PR_BASE" && -n "$PR_HEAD" ]]; then
+            git diff --check "$PR_BASE" "$PR_HEAD"
+          elif [[ "$EVENT_NAME" == "push" && -n "$PUSH_BEFORE" && "$PUSH_BEFORE" != "0000000000000000000000000000000000000000" ]]; then
+            git diff --check "$PUSH_BEFORE" "$PUSH_AFTER"
+          else
+            git diff --check HEAD~1 HEAD 2>/dev/null || true
+          fi
+          if git grep -nE '^(<{7} |>{7} |={7}$)' -- \
+            scripts/ configs/ overlay/ pkgbuilds/ .github/ 'README*.md' 'docs/AGY-HANDOFF*.md'; then
+            echo "ERROR: unresolved merge conflict marker found" >&2
+            exit 1
+          fi
+
+      - name: Check Bash syntax
+        run: |
+          set -euo pipefail
+          files=(
+            scripts/*.sh
+            overlay/usr/local/sbin/*.sh
+            overlay/usr/lib/systemd/system-sleep/*
+            overlay/usr/local/share/rp6/hooks/*
+            pkgbuilds/*/PKGBUILD
+          )
+          for f in overlay/usr/local/bin/*; do
+            [[ -f "$f" ]] || continue
+            if head -n 1 "$f" | grep -q 'bash'; then
+              files+=("$f")
+            fi
+          done
+          for f in "${files[@]}"; do
+            bash -n "$f"
+          done
+          echo "Checked ${#files[@]} bash files"
+
+      - name: Check Python syntax (AST)
+        run: |
+          set -euo pipefail
+          py_files=()
+          for f in overlay/usr/local/bin/*; do
+            [[ -f "$f" ]] || continue
+            if head -n 1 "$f" | grep -q 'python'; then
+              py_files+=("$f")
+            fi
+          done
+          python3 -c 'import ast, sys; [ast.parse(open(p, encoding="utf-8").read(), filename=p) for p in sys.argv[1:]]' "${py_files[@]}"
+          echo "Checked ${#py_files[@]} python files"
+
+      - name: Check Lua syntax
+        run: |
+          set -euo pipefail
+          luac -p configs/hyprland-rp6.lua configs/omarchy-hypr/*.lua
+          echo "Lua syntax OK"
+
+      - name: Check YAML syntax
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import glob, sys, yaml
+          files = sorted(glob.glob("overlay/**/*.yaml", recursive=True) + glob.glob(".github/workflows/*.yml"))
+          for path in files:
+              with open(path, encoding="utf-8") as fh:
+                  yaml.safe_load(fh)
+          print(f"Checked {len(files)} YAML files")
+          PY
+
+      - name: Check PKGBUILD and symlink integrity
+        run: |
+          set -euo pipefail
+          kpkg="pkgbuilds/linux-omarchy-rp6"
+          for link in "$kpkg"/*; do
+            if [[ -L "$link" ]]; then
+              test -s "$link" || { echo "ERROR: broken or empty symlink: $link" >&2; exit 1; }
+            fi
+          done
+          bash -c '
+            set -euo pipefail
+            source pkgbuilds/linux-omarchy-rp6/PKGBUILD
+            [[ "${#source[@]}" -eq "${#sha256sums[@]}" ]] || {
+              echo "ERROR: linux-omarchy-rp6 source (${#source[@]}) != sha256sums (${#sha256sums[@]})" >&2
+              exit 1
+            }
+            check_item() {
+              local item="$1"
+              [[ -L "pkgbuilds/linux-omarchy-rp6/$item" ]] || {
+                echo "ERROR: missing symlink pkgbuilds/linux-omarchy-rp6/$item" >&2
+                exit 1
+              }
+              local found=0 s
+              for s in "${source[@]}"; do
+                [[ "${s%%::*}" == "$item" ]] && found=1 && break
+              done
+              [[ "$found" == 1 ]] || {
+                echo "ERROR: $item missing from linux-omarchy-rp6 source=()" >&2
+                exit 1
+              }
+            }
+            check_item "kernel-rp6.fragment"
+            for p in patches/kernel/*.patch; do
+              check_item "$(basename "$p")"
+            done
+            echo "linux-omarchy-rp6 OK (${#source[@]} sources)"
+          '
+          bash -c '
+            set -euo pipefail
+            source pkgbuilds/rp6-audio-config/PKGBUILD
+            [[ "${#source[@]}" -eq "${#sha256sums[@]}" ]] || {
+              echo "ERROR: rp6-audio-config source (${#source[@]}) != sha256sums (${#sha256sums[@]})" >&2
+              exit 1
+            }
+            has_any=0
+            for a in "${arch[@]}"; do
+              [[ "$a" == "any" ]] && has_any=1
+            done
+            if (( has_any && ${#arch[@]} > 1 )); then
+              echo "ERROR: rp6-audio-config mixes any with other architectures: ${arch[*]}" >&2
+              exit 1
+            fi
+            echo "rp6-audio-config OK (arch=${arch[*]}, ${#source[@]} sources)"
+          '
+
+      - name: Check proprietary firmware guard
+        run: |
+          set -euo pipefail
+          if git ls-files | grep -E '^(firmware-staging|build|repo)/|\.(mbn|bin|tlv|fw|tplg|img)$'; then
+            echo "ERROR: tracked build output or proprietary firmware file detected" >&2
+            exit 1
+          fi
+          echo "Firmware guard OK"
