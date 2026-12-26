@@ -5,7 +5,7 @@
   "tab.gaming": "Gaming",
   "tab.controls": "Controls",
   "status.line": "Input: %1  |  Fan: %2",
-  "hint": "D-Pad / Arrows: Move  •  A / Enter: Open  •  X / Tab: Tab  •  B / Esc: Close",
+  "hint": "D-Pad / Arrows: Move  •  A / Enter: Open  •  L1 / R1: Switch Tab  •  B / Esc: Close",
   "app.firefox": "Firefox",
   "app.firefox.sub": "Web browser",
   "app.terminal": "Terminal",

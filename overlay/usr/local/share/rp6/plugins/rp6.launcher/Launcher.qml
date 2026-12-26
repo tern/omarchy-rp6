@@ -17,6 +17,7 @@ Item {
   property bool opened: false
   property int currentTab: 0
   property int selectedIndex: 0
+  property double lastWheelSwitchMs: 0
   property string inputModeLabel: "desktop"
   property string fanModeLabel: "balanced"
 
@@ -116,6 +117,14 @@ Item {
     Qt.callLater(function() { keyCatcher.forceActiveFocus() })
   }
 
+  function handleWheelTab(deltaY) {
+    if (!root.opened || deltaY === 0) return
+    var now = Date.now()
+    if (now - root.lastWheelSwitchMs < 150) return
+    root.lastWheelSwitchMs = now
+    root.switchTab(root.currentTab + (deltaY > 0 ? 1 : -1))
+  }
+
   function moveSelection(delta) {
     var count = root.tabItems.length
     if (count === 0) return
@@ -163,17 +172,29 @@ Item {
     shown: root.opened
     WlrLayershell.namespace: "rp6-launcher"
 
-    Rectangle {
+    Item {
       anchors.fill: parent
-      color: root.scrim
-    }
 
-    MouseArea {
-      anchors.fill: parent
-      onClicked: root.dismiss()
-    }
+      WheelHandler {
+        acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+        target: null
+        onWheel: function(event) {
+          root.handleWheelTab(event.angleDelta.y)
+          event.accepted = true
+        }
+      }
 
-    BorderSurface {
+      Rectangle {
+        anchors.fill: parent
+        color: root.scrim
+      }
+
+      MouseArea {
+        anchors.fill: parent
+        onClicked: root.dismiss()
+      }
+
+      BorderSurface {
       id: card
       width: root.cardWidth
       height: root.cardHeight
@@ -428,6 +449,7 @@ Item {
             font.pixelSize: Style.space(13)
           }
         }
+      }
       }
     }
   }
