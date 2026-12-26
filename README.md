@@ -47,6 +47,10 @@ The chassis is the gray RP6 front view, with the D-pad on top and colored face b
 | **Zhuyin (大千注音)** | <img src="docs/images/rp6-osk-split-zhuyin.png" width="440" alt="Zhuyin split thumb keyboard"> | <img src="docs/images/rp6-osk-center-zhuyin.png" width="440" alt="Zhuyin centered keyboard"> |
 | **Array 30 (行列30)** | <img src="docs/images/rp6-osk-split-array.png" width="440" alt="Array 30 split thumb keyboard"> | <img src="docs/images/rp6-osk-center-array.png" width="440" alt="Array 30 centered keyboard"> |
 
+| Zhuyin Touch Candidate Bar (Rime `bopomofo_tw`) | Array 30 Touch Candidate Bar (`fcitx5-array`) |
+|---|---|
+| <img src="docs/images/rp6-osk-candidates-zhuyin.png" width="440" alt="Zhuyin touch candidate bar showing 你好"> | <img src="docs/images/rp6-osk-candidates-array.png" width="440" alt="Array 30 touch candidate bar showing 溫 and 渭"> |
+
 ## Architecture & Kernel Patches
 
 - **Userspace base**: clean `pacstrap` + official Omarchy aarch64 (`edge`) repositories

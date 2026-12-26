@@ -47,6 +47,10 @@
 | **大千注音** | <img src="docs/images/rp6-osk-split-zhuyin.png" width="440" alt="注音雙手分欄螢幕鍵盤"> | <img src="docs/images/rp6-osk-center-zhuyin.png" width="440" alt="注音置中螢幕鍵盤"> |
 | **行列30** | <img src="docs/images/rp6-osk-split-array.png" width="440" alt="行列30雙手分欄螢幕鍵盤"> | <img src="docs/images/rp6-osk-center-array.png" width="440" alt="行列30置中螢幕鍵盤"> |
 
+| 注音觸控選字列（Rime `bopomofo_tw`） | 行列30 觸控選字列（`fcitx5-array`） |
+|---|---|
+| <img src="docs/images/rp6-osk-candidates-zhuyin.png" width="440" alt="注音觸控選字列顯示你好與相關候選詞"> | <img src="docs/images/rp6-osk-candidates-array.png" width="440" alt="行列30觸控選字列顯示溫與渭"> |
+
 ## 架構與核心補丁
 
 - **Userspace 基底**：乾淨 `pacstrap` + Omarchy 官方 aarch64（`edge`）套件庫
