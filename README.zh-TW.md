@@ -37,7 +37,7 @@
 
 ## 螢幕鍵盤（Squeekboard + Fcitx5）
 
-- **三種輸入法循環切換**：點擊動作列 `IME` 鍵或底部地球鍵（`rp6-ime-toggle` + `fcitx5`），可在 **英文（US）** → **大千注音（`fcitx5-chewing`）** → **行列30（`fcitx5-array`）** 之間循環，並同時提供一般與 `terminal/` 版型。
+- **三種輸入法循環與觸控選字列**：點擊動作列 `IME` 鍵或底部地球鍵（`rp6-ime-toggle` + `fcitx5`），可在 **英文（US）** → **大千注音（`fcitx5-rime` `bopomofo_tw`，即時自動選字與一鍵上字）** → **行列30（`fcitx5-array`）** 之間循環，並同時提供一般與 `terminal/` 版型。`rp6-ime-candidates`（`gtk-layer-shell` Kimpanel）會在鍵盤正上方停靠大按鈕觸控選字列與 `◀`/`▶` 翻頁鍵，點擊不會搶走焦點。
 - **雙手分欄（預設）與置中切換**：雙手模式將左右鍵區貼齊螢幕兩側（`1280×270` 內以 `470 + 320 空白間距 + 470` 排列），方便雙手握持掌機時以拇指輸入；點擊動作列 **`置中` / `雙手`**（`rp6-osk-layout`）即可在三種輸入法下免重啟即時切換。
 - **自動跟隨 Omarchy 主題**：`rp6-keyboard-theme`（含 `theme-set.d` hook）會依目前 `colors.toml` 與等寬字型自動產生樣式。動作列改用限定於 `hl-virtual-keyboard-squeekboard` 的 `F8`–`F12`（皆位於 `keymap_idx = 0`），避免 Hyprland + `fcitx5` 快取錯誤的 XKB keymap。
 

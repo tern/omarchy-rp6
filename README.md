@@ -37,7 +37,7 @@ The chassis is the gray RP6 front view, with the D-pad on top and colored face b
 
 ## On-Screen Keyboard (Squeekboard + Fcitx5)
 
-- **Three input methods**: Tap the action-row `IME` key or bottom globe key (`rp6-ime-toggle` + `fcitx5`) to cycle **English (US)** → **Daqian Zhuyin (`fcitx5-chewing`)** → **Array 30 (`fcitx5-array`)**, with both standard and `terminal/` layouts.
+- **Three input methods & touch candidate bar**: Tap the action-row `IME` key or bottom globe key (`rp6-ime-toggle` + `fcitx5`) to cycle **English (US)** → **Daqian Zhuyin (`fcitx5-rime` `bopomofo_tw`, live auto-candidates & 1-tap selection)** → **Array 30 (`fcitx5-array`)**, with both standard and `terminal/` layouts. A docked `gtk-layer-shell` Kimpanel bar (`rp6-ime-candidates`) renders large touch-friendly candidates and `◀`/`▶` paging directly above the keyboard without stealing focus.
 - **Split thumb mode (default) & centered toggle**: Split mode places left/right halves flush with the screen edges (`470 + 320 gap + 470` across `1280×270`) for comfortable handheld thumb reach. Tap **`置中` / `雙手`** (`rp6-osk-layout`) to switch instantly between split and centered modes across all three languages.
 - **Omarchy theme integration**: `rp6-keyboard-theme` (and its `theme-set.d` hook) styles Squeekboard automatically from the active `colors.toml` and monospace font. Action-row keys use device-scoped `F8`–`F12` bindings (`keymap_idx = 0`) so Hyprland + `fcitx5` never cache a mismatched XKB keymap.
 
