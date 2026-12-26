@@ -1,0 +1,193 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Standard Taiwan Daqian (大千) Zhuyin terminal split layout for RP6 (1280x270 OSK layer).
+# Total width: 1260 (470 left + 320 transparent center gap + 470 right), height: 266.
+# ALL Zhuyin keys and space emit via `text:` (keymap_idx = 0). Action row uses F8-F12.
+# Language: Chinese (Taiwan)
+---
+outlines:
+    zhuyin-s5:      { width: 94,     height: 42 }
+    zhuyin-s6:      { width: 78.333, height: 42 }
+    zhuyin-sr4:     { width: 76,     height: 42 }
+    backspace-tw:   { width: 90,     height: 42 }
+    change-view-tw: { width: 110,    height: 44 }
+    special-tw:     { width: 90,     height: 44 }
+    space-s:        { width: 270,    height: 44 }
+    space-sr:       { width: 94,     height: 44 }
+    nav-tw:         { width: 72,     height: 44 }
+    return-tw:      { width: 160,    height: 44 }
+    default:        { width: 94,     height: 53 }
+    num-mid-l:      { width: 93.75,  height: 53 }
+    num-mid-r:      { width: 120,    height: 53 }
+    change-view:    { width: 95,     height: 53 }
+    change-view-2:  { width: 110,    height: 53 }
+    special:        { width: 90,     height: 53 }
+    special-2:      { width: 110,    height: 53 }
+    special-3:      { width: 160,    height: 53 }
+    space-num-l:    { width: 270,    height: 53 }
+    space-num-r:    { width: 170,    height: 53 }
+    nav:            { width: 70,     height: 53 }
+    term-key:       { width: 94,     height: 26 }
+    term-sym:       { width: 78,     height: 26 }
+    term-narrow:    { width: 78.5,   height: 26 }
+    gap-top:        { width: 320,    height: 28 }
+    gap-term:       { width: 320,    height: 26 }
+    gap-row:        { width: 320,    height: 42 }
+    gap-bot:        { width: 320,    height: 44 }
+    gap-digit:      { width: 320,    height: 53 }
+    ime:            { width: 235,    height: 28 }
+    layout:         { width: 235,    height: 28 }
+    paste:          { width: 160,    height: 28 }
+    emoji:          { width: 160,    height: 28 }
+    hide:           { width: 150,    height: 28 }
+
+views:
+    base:
+        - "IME LayoutMode GapTop Paste Emoji Hide"
+        - "Esc-small Tab-small Ctrl Alt ~-small GapTerm /-small |-small t_left t_up t_down t_right"
+        - "k_1 k_2 k_3 k_4 k_5 GapRow k_6 k_7 k_8 k_9 k_0 k_minus"
+        - "k_q k_w k_e k_r k_t GapRow k_y k_u k_i k_o k_p"
+        - "k_a k_s k_d k_f k_g GapRow k_h k_j k_k k_l k_semi"
+        - "k_z k_x k_c k_v k_b GapRow k_n k_m k_comma k_dot k_slash BackSpaceTW"
+        - "show_numbers_tw preferences_tw space_l GapBot space_r nav_left nav_down nav_right ReturnTW"
+    numbers:
+        - "IME LayoutMode GapTop Paste Emoji Hide"
+        - "Esc-small Tab-small Ctrl Alt ~-small GapTerm /-small |-small t_left t_up t_down t_right"
+        - "n_1 n_2 n_3 n_4 n_5 GapNum n_6 n_7 n_8 n_9 n_0"
+        - "@ # $ % & GapNum - _ + ( )"
+        - "show_symbols nl_comma nl_dquot nl_squot nl_colon GapNum nr_semi nr_excl nr_ques BackSpace"
+        - "show_letters preferences space_num_l GapNum space_num_r nav_num_l nav_num_r Return"
+    symbols:
+        - "IME LayoutMode GapTop Paste Emoji Hide"
+        - "Esc-small Tab-small Ctrl Alt ~-small GapTerm /-small |-small t_left t_up t_down t_right"
+        - "~ ` | · √ GapNum π τ ÷ × ¶"
+        - "© ® £ € ¥ GapNum ^ ° * { }"
+        - "show_numbers_from_symbols sl_bslash sl_slash sl_lt sl_gt GapNum sr_eq sr_lbr sr_rbr BackSpace"
+        - "show_letters preferences space_num_l GapNum space_num_r nav_num_l nav_num_r Return"
+
+buttons:
+    IME:        { outline: "ime",    keysym: "F9",  label: "注音" }
+    LayoutMode: { outline: "layout", keysym: "F8",  label: "置中" }
+    Paste:      { outline: "paste",  keysym: "F10", label: "Paste" }
+    Emoji:      { outline: "emoji",  keysym: "F11", label: "Emoji" }
+    Hide:       { outline: "hide",   keysym: "F12", label: "Hide" }
+
+    GapTop:  { outline: "gap-top",   text: "", label: " " }
+    GapTerm: { outline: "gap-term",  text: "", label: " " }
+    GapRow:  { outline: "gap-row",   text: "", label: " " }
+    GapBot:  { outline: "gap-bot",   text: "", label: " " }
+    GapNum:  { outline: "gap-digit", text: "", label: " " }
+
+    Esc-small: { outline: "term-key",    keysym: "Escape", label: "Esc" }
+    Tab-small: { outline: "term-key",    keysym: "Tab",    label: "Tab" }
+    Ctrl:      { outline: "term-key",    modifier: "Control", label: "Ctrl" }
+    Alt:       { outline: "term-key",    modifier: "Alt",     label: "Alt" }
+    "~-small": { outline: "term-key",    text: "~" }
+    "/-small": { outline: "term-sym",    text: "/" }
+    "|-small": { outline: "term-sym",    text: "|" }
+    t_left:    { outline: "term-narrow", keysym: "Left",  label: "←" }
+    t_up:      { outline: "term-narrow", keysym: "Up",    label: "↑" }
+    t_down:    { outline: "term-narrow", keysym: "Down",  label: "↓" }
+    t_right:   { outline: "term-narrow", keysym: "Right", label: "→" }
+
+    k_1:     { outline: "zhuyin-s5", text: "1", label: "ㄅ" }
+    k_2:     { outline: "zhuyin-s5", text: "2", label: "ㄉ" }
+    k_3:     { outline: "zhuyin-s5", text: "3", label: "ˇ" }
+    k_4:     { outline: "zhuyin-s5", text: "4", label: "ˋ" }
+    k_5:     { outline: "zhuyin-s5", text: "5", label: "ㄓ" }
+    k_6:     { outline: "zhuyin-s6", text: "6", label: "ˊ" }
+    k_7:     { outline: "zhuyin-s6", text: "7", label: "˙" }
+    k_8:     { outline: "zhuyin-s6", text: "8", label: "ㄚ" }
+    k_9:     { outline: "zhuyin-s6", text: "9", label: "ㄞ" }
+    k_0:     { outline: "zhuyin-s6", text: "0", label: "ㄢ" }
+    k_minus: { outline: "zhuyin-s6", text: "-", label: "ㄦ" }
+
+    k_q: { outline: "zhuyin-s5", text: "q", label: "ㄆ" }
+    k_w: { outline: "zhuyin-s5", text: "w", label: "ㄊ" }
+    k_e: { outline: "zhuyin-s5", text: "e", label: "ㄍ" }
+    k_r: { outline: "zhuyin-s5", text: "r", label: "ㄐ" }
+    k_t: { outline: "zhuyin-s5", text: "t", label: "ㄔ" }
+    k_y: { outline: "zhuyin-s5", text: "y", label: "ㄗ" }
+    k_u: { outline: "zhuyin-s5", text: "u", label: "ㄧ" }
+    k_i: { outline: "zhuyin-s5", text: "i", label: "ㄛ" }
+    k_o: { outline: "zhuyin-s5", text: "o", label: "ㄟ" }
+    k_p: { outline: "zhuyin-s5", text: "p", label: "ㄣ" }
+
+    k_a:    { outline: "zhuyin-s5", text: "a", label: "ㄇ" }
+    k_s:    { outline: "zhuyin-s5", text: "s", label: "ㄋ" }
+    k_d:    { outline: "zhuyin-s5", text: "d", label: "ㄎ" }
+    k_f:    { outline: "zhuyin-s5", text: "f", label: "ㄑ" }
+    k_g:    { outline: "zhuyin-s5", text: "g", label: "ㄕ" }
+    k_h:    { outline: "zhuyin-s5", text: "h", label: "ㄘ" }
+    k_j:    { outline: "zhuyin-s5", text: "j", label: "ㄨ" }
+    k_k:    { outline: "zhuyin-s5", text: "k", label: "ㄜ" }
+    k_l:    { outline: "zhuyin-s5", text: "l", label: "ㄠ" }
+    k_semi: { outline: "zhuyin-s5", text: ";", label: "ㄤ" }
+
+    k_z:     { outline: "zhuyin-s5",  text: "z", label: "ㄈ" }
+    k_x:     { outline: "zhuyin-s5",  text: "x", label: "ㄌ" }
+    k_c:     { outline: "zhuyin-s5",  text: "c", label: "ㄏ" }
+    k_v:     { outline: "zhuyin-s5",  text: "v", label: "ㄒ" }
+    k_b:     { outline: "zhuyin-s5",  text: "b", label: "ㄖ" }
+    k_n:     { outline: "zhuyin-sr4", text: "n", label: "ㄙ" }
+    k_m:     { outline: "zhuyin-sr4", text: "m", label: "ㄩ" }
+    k_comma: { outline: "zhuyin-sr4", text: ",", label: "ㄝ" }
+    k_dot:   { outline: "zhuyin-sr4", text: ".", label: "ㄡ" }
+    k_slash: { outline: "zhuyin-sr4", text: "/", label: "ㄥ" }
+
+    BackSpaceTW: { outline: "backspace-tw", icon: "edit-clear-symbolic", action: "erase" }
+    BackSpace:   { outline: "special-2",    icon: "edit-clear-symbolic", action: "erase" }
+    preferences_tw: { outline: "special-tw", keysym: "F9", icon: "keyboard-mode-symbolic" }
+    preferences:    { outline: "special",    keysym: "F9", icon: "keyboard-mode-symbolic" }
+    show_numbers_tw:
+        action: { set_view: "numbers" }
+        outline: "change-view-tw"
+        label: "123"
+    show_numbers_from_symbols:
+        action: { set_view: "numbers" }
+        outline: "change-view"
+        label: "123"
+    show_letters:
+        action: { set_view: "base" }
+        outline: "change-view-2"
+        label: "ㄅㄆ"
+    show_symbols:
+        action: { set_view: "symbols" }
+        outline: "change-view"
+        label: "*/="
+    space_l:     { outline: "space-s",     text: " ", label: "ˉ / 選字" }
+    space_r:     { outline: "space-sr",    text: " ", label: "ˉ" }
+    space_num_l: { outline: "space-num-l", text: " ", label: " " }
+    space_num_r: { outline: "space-num-r", text: " ", label: " " }
+    nav_left:    { outline: "nav-tw", keysym: "Left",  label: "←" }
+    nav_down:    { outline: "nav-tw", keysym: "Down",  label: "↓" }
+    nav_right:   { outline: "nav-tw", keysym: "Right", label: "→" }
+    nav_num_l:   { outline: "nav",    keysym: "Left",  label: "←" }
+    nav_num_r:   { outline: "nav",    keysym: "Right", label: "→" }
+    ReturnTW:    { outline: "return-tw", icon: "key-enter", keysym: "Return" }
+    Return:      { outline: "special-3", icon: "key-enter", keysym: "Return" }
+
+    n_1: { outline: "default", text: "1", label: "1" }
+    n_2: { outline: "default", text: "2", label: "2" }
+    n_3: { outline: "default", text: "3", label: "3" }
+    n_4: { outline: "default", text: "4", label: "4" }
+    n_5: { outline: "default", text: "5", label: "5" }
+    n_6: { outline: "default", text: "6", label: "6" }
+    n_7: { outline: "default", text: "7", label: "7" }
+    n_8: { outline: "default", text: "8", label: "8" }
+    n_9: { outline: "default", text: "9", label: "9" }
+    n_0: { outline: "default", text: "0", label: "0" }
+
+    nl_comma:  { outline: "num-mid-l", text: "," }
+    nl_dquot:  { outline: "num-mid-l", text: "\"" }
+    nl_squot:  { outline: "num-mid-l", text: "'" }
+    nl_colon:  { outline: "num-mid-l", text: ":" }
+    nr_semi:   { outline: "num-mid-r", text: ";" }
+    nr_excl:   { outline: "num-mid-r", text: "!" }
+    nr_ques:   { outline: "num-mid-r", text: "?" }
+    sl_bslash: { outline: "num-mid-l", text: "\\" }
+    sl_slash:  { outline: "num-mid-l", text: "/" }
+    sl_lt:     { outline: "num-mid-l", text: "<" }
+    sl_gt:     { outline: "num-mid-l", text: ">" }
+    sr_eq:     { outline: "num-mid-r", text: "=" }
+    sr_lbr:    { outline: "num-mid-r", text: "[" }
+    sr_rbr:    { outline: "num-mid-r", text: "]" }

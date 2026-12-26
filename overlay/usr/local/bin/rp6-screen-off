@@ -52,6 +52,7 @@ EXCLUDED_NAME_SUBSTRINGS = (
 )
 
 BACKLIGHT_PATH = Path("/sys/class/backlight/ae94000.dsi.0/brightness")
+ACTUAL_BRIGHTNESS_PATH = Path("/sys/class/backlight/ae94000.dsi.0/actual_brightness")
 BACKLIGHT_DEVICE = "ae94000.dsi.0"
 TOUCH_DISABLED_STATE = Path.home() / ".local/state/omarchy/toggles/hypr/touchscreen-disabled-name"
 
@@ -203,11 +204,38 @@ def get_monitors_dpms() -> list[bool] | None:
         return None
 
 
+def read_actual_brightness() -> int | None:
+    text = read_sysfs_text(ACTUAL_BRIGHTNESS_PATH)
+    if text.isdigit():
+        return int(text)
+    return None
+
+
 def dispatch_dpms(action: str) -> None:
     try:
         run_cmd(["hyprctl", "dispatch", f'hl.dsp.dpms({{ action = "{action}" }})'], timeout=3.0)
     except (OSError, subprocess.SubprocessError):
         pass
+
+
+def set_dpms_with_retry(action: str, retries: int = 5, interval: float = 0.15) -> bool:
+    """Dispatch DPMS disable/enable and retry when busy 120Hz flips refuse a commit."""
+    want_on = action == "enable"
+    for _ in range(retries):
+        dispatch_dpms(action)
+        time.sleep(interval)
+        statuses = get_monitors_dpms()
+        if not statuses:
+            continue
+        if not want_on and all(not s for s in statuses):
+            return True
+        if want_on and all(statuses):
+            if not ACTUAL_BRIGHTNESS_PATH.exists():
+                return True
+            actual = read_actual_brightness()
+            if actual is None or actual > 0:
+                return True
+    return False
 
 
 def notify_battery_screen(state: str) -> None:
@@ -451,10 +479,8 @@ def main() -> int:
                 touch_disabled = set_touchscreen_enabled(touch_name, False)
 
         notify_battery_screen("off")
-        dispatch_dpms("disable")
+        set_dpms_with_retry("disable")
         dpms_disabled_sent = True
-
-        time.sleep(0.15)
 
         def scan_and_open_devices() -> None:
             watched, _ = discover_input_devices()
@@ -581,7 +607,7 @@ def main() -> int:
         if dpms_disabled_sent:
             statuses = get_monitors_dpms()
             if statuses is None or any(not s for s in statuses):
-                dispatch_dpms("enable")
+                set_dpms_with_retry("enable")
             notify_battery_screen("on")
 
             time.sleep(0.2)

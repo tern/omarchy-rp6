@@ -1,0 +1,178 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# English (US) split thumb layout for Retroid Pocket 6 (1280x270 OSK layer).
+# Total width: 1260 (470 left + 320 transparent center gap + 470 right), height: 266.
+# Action row uses F8-F12 (hardcoded in Squeekboard keymap_idx = 0) and is device-scoped
+# to hl-virtual-keyboard-squeekboard in bindings.lua.
+# Language: English (US)
+---
+outlines:
+    default:       { width: 94,    height: 59 }
+    narrow-l:      { width: 75,    height: 59 }
+    narrow-r:      { width: 90,    height: 59 }
+    num-mid-l:     { width: 93.75, height: 59 }
+    num-mid-r:     { width: 120,   height: 59 }
+    change-view:   { width: 95,    height: 59 }
+    change-view-2: { width: 110,   height: 59 }
+    special:       { width: 90,    height: 59 }
+    backspace:     { width: 110,   height: 59 }
+    nav:           { width: 70,    height: 59 }
+    special-3:     { width: 160,   height: 59 }
+    space-s:       { width: 270,   height: 59 }
+    space-sr:      { width: 170,   height: 59 }
+    gap-top:       { width: 320,   height: 30 }
+    gap-row:       { width: 320,   height: 59 }
+    ime:           { width: 235,   height: 30 }
+    layout:        { width: 235,   height: 30 }
+    paste:         { width: 160,   height: 30 }
+    emoji:         { width: 160,   height: 30 }
+    hide:          { width: 150,   height: 30 }
+
+views:
+    base:
+        - "IME LayoutMode GapTop Paste Emoji Hide"
+        - "q w e r t GapRow y u i o p"
+        - "a s d f g GapRow h j k l apos"
+        - "show_upper z_l x_l c_l v_l b_l GapRow n_r m_r comma_r dot_r BackSpace"
+        - "show_numbers preferences space_l GapRow space_r nav_left nav_right Return"
+    upper:
+        - "IME LayoutMode GapTop Paste Emoji Hide"
+        - "Q W E R T GapRow Y U I O P"
+        - "A S D F G GapRow H J K L apos"
+        - "show_upper Z_l X_l C_l V_l B_l GapRow N_r M_r comma_r dot_r BackSpace"
+        - "show_numbers preferences space_l GapRow space_r nav_left nav_right Return"
+    numbers:
+        - "IME LayoutMode GapTop Paste Emoji Hide"
+        - "1 2 3 4 5 GapRow 6 7 8 9 0"
+        - "@ # $ % & GapRow - _ + ( )"
+        - "show_symbols nl_comma nl_dquot nl_squot nl_colon GapRow nr_semi nr_excl nr_ques BackSpace"
+        - "show_letters preferences space_l GapRow space_r nav_left nav_right Return"
+    symbols:
+        - "IME LayoutMode GapTop Paste Emoji Hide"
+        - "~ ` | · √ GapRow π τ ÷ × ¶"
+        - "© ® £ € ¥ GapRow ^ ° * { }"
+        - "show_numbers_from_symbols sl_bslash sl_slash sl_lt sl_gt GapRow sr_eq sr_lbr sr_rbr BackSpace"
+        - "show_letters preferences space_l GapRow space_r nav_left nav_right Return"
+
+buttons:
+    # Action row (F8-F12 in keymap_idx = 0, bound only to Squeekboard device).
+    IME:
+        outline: "ime"
+        keysym: "F9"
+        label: "EN"
+    LayoutMode:
+        outline: "layout"
+        keysym: "F8"
+        label: "置中"
+    Paste:
+        outline: "paste"
+        keysym: "F10"
+        label: "Paste"
+    Emoji:
+        outline: "emoji"
+        keysym: "F11"
+        label: "Emoji"
+    Hide:
+        outline: "hide"
+        keysym: "F12"
+        label: "Hide"
+
+    # Transparent inert center gaps.
+    GapTop:
+        outline: "gap-top"
+        text: ""
+        label: " "
+    GapRow:
+        outline: "gap-row"
+        text: ""
+        label: " "
+
+    apos:    { outline: "default",  text: "'" }
+    z_l:     { outline: "narrow-l", text: "z" }
+    x_l:     { outline: "narrow-l", text: "x" }
+    c_l:     { outline: "narrow-l", text: "c" }
+    v_l:     { outline: "narrow-l", text: "v" }
+    b_l:     { outline: "narrow-l", text: "b" }
+    n_r:     { outline: "narrow-r", text: "n" }
+    m_r:     { outline: "narrow-r", text: "m" }
+    comma_r: { outline: "narrow-r", text: "," }
+    dot_r:   { outline: "narrow-r", text: "." }
+
+    Z_l:     { outline: "narrow-l", text: "Z" }
+    X_l:     { outline: "narrow-l", text: "X" }
+    C_l:     { outline: "narrow-l", text: "C" }
+    V_l:     { outline: "narrow-l", text: "V" }
+    B_l:     { outline: "narrow-l", text: "B" }
+    N_r:     { outline: "narrow-r", text: "N" }
+    M_r:     { outline: "narrow-r", text: "M" }
+
+    nl_comma: { outline: "num-mid-l", text: "," }
+    nl_dquot: { outline: "num-mid-l", text: "\"" }
+    nl_squot: { outline: "num-mid-l", text: "'" }
+    nl_colon: { outline: "num-mid-l", text: ":" }
+    nr_semi:  { outline: "num-mid-r", text: ";" }
+    nr_excl:  { outline: "num-mid-r", text: "!" }
+    nr_ques:  { outline: "num-mid-r", text: "?" }
+
+    sl_bslash: { outline: "num-mid-l", text: "\\" }
+    sl_slash:  { outline: "num-mid-l", text: "/" }
+    sl_lt:     { outline: "num-mid-l", text: "<" }
+    sl_gt:     { outline: "num-mid-l", text: ">" }
+    sr_eq:     { outline: "num-mid-r", text: "=" }
+    sr_lbr:    { outline: "num-mid-r", text: "[" }
+    sr_rbr:    { outline: "num-mid-r", text: "]" }
+
+    show_upper:
+        action:
+            locking:
+                lock_view: "upper"
+                unlock_view: "base"
+        outline: "change-view"
+        icon: "key-shift"
+    BackSpace:
+        outline: "backspace"
+        icon: "edit-clear-symbolic"
+        action: "erase"
+    preferences:
+        keysym: "F9"
+        outline: "special"
+        icon: "keyboard-mode-symbolic"
+    show_numbers:
+        action:
+            set_view: "numbers"
+        outline: "change-view-2"
+        label: "123"
+    show_numbers_from_symbols:
+        action:
+            set_view: "numbers"
+        outline: "change-view"
+        label: "123"
+    show_letters:
+        action:
+            set_view: "base"
+        outline: "change-view-2"
+        label: "ABC"
+    show_symbols:
+        action:
+            set_view: "symbols"
+        outline: "change-view"
+        label: "*/="
+    space_l:
+        outline: "space-s"
+        text: " "
+        label: " "
+    space_r:
+        outline: "space-sr"
+        text: " "
+        label: " "
+    nav_left:
+        outline: "nav"
+        keysym: "Left"
+        label: "←"
+    nav_right:
+        outline: "nav"
+        keysym: "Right"
+        label: "→"
+    Return:
+        outline: "special-3"
+        icon: "key-enter"
+        keysym: "Return"

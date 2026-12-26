@@ -1,0 +1,120 @@
+#!/usr/bin/env bash
+# On-demand wayvnc screen mirroring for Retroid Pocket 6.
+# Binds strictly to usb0 (172.16.42.1) or tailscale0 IPv4, never 0.0.0.0.
+set -euo pipefail
+
+ACTION="${1:-status}"
+MODE="${2:-auto}"
+PORT=5900
+UNIT="rp6-mirror"
+
+USER_UID="$(id -u)"
+export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/${USER_UID}}"
+export DBUS_SESSION_BUS_ADDRESS="${DBUS_SESSION_BUS_ADDRESS:-unix:path=${XDG_RUNTIME_DIR}/bus}"
+
+detect_wayland_env() {
+  if [[ -z "${WAYLAND_DISPLAY:-}" ]]; then
+    WAYLAND_DISPLAY="$(ls -t "${XDG_RUNTIME_DIR}"/wayland-* 2>/dev/null | grep -v '\.lock$' | head -n 1 | xargs -r basename || true)"
+    export WAYLAND_DISPLAY
+  fi
+  if [[ -z "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]]; then
+    local sock
+    sock="$(ls -t "${XDG_RUNTIME_DIR}"/hypr/*/.socket.sock 2>/dev/null | head -n 1 || true)"
+    if [[ -n "$sock" ]]; then
+      HYPRLAND_INSTANCE_SIGNATURE="$(basename "$(dirname "$sock")")"
+      export HYPRLAND_INSTANCE_SIGNATURE
+    fi
+  fi
+}
+
+usb_ip() {
+  ip -4 -o addr show dev usb0 up 2>/dev/null | awk '{print $4}' | cut -d/ -f1 | grep -x '172\.16\.42\.1' | head -n 1 || true
+}
+
+tailscale_ip() {
+  if command -v tailscale >/dev/null 2>&1; then
+    tailscale ip -4 2>/dev/null | head -n 1 || true
+  fi
+}
+
+pick_bind_ip() {
+  local mode="$1" ip=""
+  case "$mode" in
+    usb)
+      ip="$(usb_ip)"
+      [[ -n "$ip" ]] || { echo "ERROR: usb0 is not up with 172.16.42.1" >&2; exit 1; }
+      ;;
+    tailscale)
+      ip="$(tailscale_ip)"
+      [[ -n "$ip" ]] || { echo "ERROR: no tailscale0 IPv4 address found" >&2; exit 1; }
+      ;;
+    auto)
+      ip="$(usb_ip)"
+      if [[ -z "$ip" ]]; then
+        ip="$(tailscale_ip)"
+      fi
+      [[ -n "$ip" ]] || { echo "ERROR: neither usb0 (172.16.42.1) nor tailscale0 IPv4 is available" >&2; exit 1; }
+      ;;
+    *)
+      echo "Usage: $(basename "$0") on [auto|usb|tailscale]" >&2
+      exit 1
+      ;;
+  esac
+  printf '%s\n' "$ip"
+}
+
+case "$ACTION" in
+  on)
+    if ! command -v wayvnc >/dev/null 2>&1; then
+      echo "ERROR: wayvnc is not installed" >&2
+      exit 1
+    fi
+    detect_wayland_env
+    if [[ -z "${WAYLAND_DISPLAY:-}" ]]; then
+      echo "ERROR: WAYLAND_DISPLAY not found in ${XDG_RUNTIME_DIR}" >&2
+      exit 1
+    fi
+    bind_ip="$(pick_bind_ip "$MODE")"
+
+    systemctl --user stop "${UNIT}.service" 2>/dev/null || true
+    systemd-run --user --unit="$UNIT" --collect \
+      --property=Environment="WAYLAND_DISPLAY=${WAYLAND_DISPLAY}" \
+      --property=Environment="XDG_RUNTIME_DIR=${XDG_RUNTIME_DIR}" \
+      /usr/bin/wayvnc --max-fps=30 "$bind_ip" "$PORT" >/dev/null
+
+    ready=0
+    for _ in $(seq 1 30); do
+      if ss -tln 2>/dev/null | grep -qE "[[:space:]]${bind_ip//./\\.}:${PORT}[[:space:]]"; then
+        ready=1
+        break
+      fi
+      sleep 0.1
+    done
+    if (( ready == 0 )); then
+      echo "ERROR: wayvnc did not start listening on ${bind_ip}:${PORT} within 3s" >&2
+      journalctl --user -u "${UNIT}.service" -n 20 --no-pager >&2 || true
+      exit 1
+    fi
+    echo "MIRROR_READY ${bind_ip}:${PORT}"
+    ;;
+  off)
+    systemctl --user stop "${UNIT}.service" 2>/dev/null || true
+    echo "Mirror stopped"
+    ;;
+  status)
+    state="$(systemctl --user is-active "${UNIT}.service" 2>/dev/null || true)"
+    [[ -n "$state" ]] || state="inactive"
+    echo "service:  ${state}"
+    listen="$(ss -tln 2>/dev/null | awk -v p=":${PORT}" '$4 ~ p"$" {print $4}' | tr '\n' ' ' || true)"
+    echo "listen:   ${listen:-none}"
+    if sudo -n nft list table inet rp6_mirror >/dev/null 2>&1; then
+      echo "firewall: rp6_mirror loaded"
+    else
+      echo "firewall: rp6_mirror not checked/missing"
+    fi
+    ;;
+  *)
+    echo "Usage: $(basename "$0") [on [auto|usb|tailscale]|off|status]" >&2
+    exit 1
+    ;;
+esac

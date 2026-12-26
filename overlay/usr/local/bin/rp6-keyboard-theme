@@ -1,0 +1,379 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
+# Adapted from omamobile's omamobile-keyboard-theme for Retroid Pocket 6.
+"""Style Squeekboard using the active Omarchy theme and monospace font.
+
+    rp6-keyboard-theme              write the stylesheet from the theme
+    rp6-keyboard-theme --import     ...and add its @import to gtk.css
+    rp6-keyboard-theme --restart    ...and restart a running squeekboard
+                                    when the stylesheet changed
+    rp6-keyboard-theme --force      restart even if the stylesheet is unchanged
+    rp6-keyboard-theme --print      print the stylesheet, write nothing
+"""
+
+import glob
+import os
+import shutil
+import subprocess
+import sys
+import time
+import tomllib
+from pathlib import Path
+
+MARK = "/* rp6-keyboard-theme */"
+
+
+def home() -> str:
+    return os.path.expanduser("~")
+
+
+def state_dir() -> str:
+    return os.environ.get("XDG_STATE_HOME") or os.path.join(home(), ".local", "state")
+
+
+def config_dir() -> str:
+    return os.environ.get("XDG_CONFIG_HOME") or os.path.join(home(), ".config")
+
+
+def colors_path() -> str:
+    return os.environ.get("RP6_KEYBOARD_COLORS") or os.path.join(
+        state_dir(), "omarchy", "current", "theme", "colors.toml"
+    )
+
+
+def css_path() -> str:
+    return os.path.join(state_dir(), "rp6", "keyboard.css")
+
+
+def gtk_css_path() -> str:
+    return os.path.join(config_dir(), "gtk-3.0", "gtk.css")
+
+
+def parse_hex(value: str) -> tuple[int, int, int]:
+    cleaned = str(value).strip().lstrip("#")
+    if len(cleaned) == 3:
+        cleaned = "".join(c * 2 for c in cleaned)
+    if len(cleaned) != 6:
+        raise ValueError(cleaned)
+    return int(cleaned[0:2], 16), int(cleaned[2:4], 16), int(cleaned[4:6], 16)
+
+
+def to_hex(rgb: tuple[float, float, float]) -> str:
+    return "#%02x%02x%02x" % tuple(max(0, min(255, round(c))) for c in rgb)
+
+
+def mix(a: str, b: str, amount: float) -> str:
+    ra, ga, ba = parse_hex(a)
+    rb, gb, bb = parse_hex(b)
+    return to_hex((ra + (rb - ra) * amount, ga + (gb - ga) * amount, ba + (bb - ba) * amount))
+
+
+def palette(colors: dict) -> dict[str, str]:
+    def pick(*names: str, default: str) -> str:
+        for name in names:
+            val = colors.get(name)
+            if val:
+                try:
+                    return to_hex(parse_hex(val))
+                except ValueError:
+                    continue
+        return default
+
+    bg = pick("background", default="#1a1b26")
+    fg = pick("foreground", default="#c0caf5")
+    accent = pick("accent", "blue", default=fg)
+    light = colors.get("mode") == "light"
+    lighter = pick("lighter_background", default=mix(bg, fg, 0.08))
+    darker = pick("dark_background", default=mix(bg, "#ffffff" if light else "#000000", 0.2))
+    key_bg = mix(lighter, fg, 0.06) if lighter == bg else lighter
+    return {
+        "base": darker,
+        "key": key_bg,
+        "special": mix(key_bg, fg, 0.12),
+        "pressed": mix(key_bg, fg, 0.28),
+        "text": fg,
+        "accent": accent,
+        "on_accent": bg,
+        "accent_pressed": mix(accent, bg, 0.25),
+        "ime": pick("cyan", "blue", "accent", default=accent),
+        "outline": pick("muted", "selection", default=mix(key_bg, fg, 0.25)),
+    }
+
+
+def mono_font() -> str:
+    font = os.environ.get("RP6_KEYBOARD_FONT")
+    if font is None:
+        font = ""
+        if shutil.which("omarchy-font-current"):
+            try:
+                res = subprocess.run(
+                    ["omarchy-font-current"],
+                    capture_output=True,
+                    text=True,
+                    timeout=5,
+                    check=False,
+                )
+                lines = res.stdout.strip().splitlines()
+                font = lines[0] if lines else ""
+            except (subprocess.SubprocessError, OSError):
+                font = ""
+    return font.replace('"', "").replace("\\", "").strip()
+
+
+def theme_name() -> str:
+    try:
+        return Path(state_dir(), "omarchy", "current", "theme.name").read_text(encoding="utf-8").strip()
+    except OSError:
+        return ""
+
+
+def stylesheet(colors: dict, font: str, name: str = "") -> str:
+    p = palette(colors)
+    family = f'"{font}", monospace' if font else "monospace"
+    special = ", ".join(
+        f"sq_button.{c}"
+        for c in (
+            "special",
+            "special-2",
+            "special-3",
+            "special-tw",
+            "special-arr",
+            "backspace",
+            "backspace-tw",
+            "backspace-arr",
+            "nav",
+            "nav-act",
+            "nav-tw",
+            "nav-arr",
+            "change-view",
+            "change-view-2",
+            "change-view-3",
+            "change-view-tw",
+            "change-view-arr",
+            "altline",
+            "wide",
+            "action",
+            "large",
+            "small-row",
+            "term-key",
+            "term-narrow",
+            "emoji-group",
+            "character-group",
+            "subtle-highlight",
+            "subtle-highlight-2",
+        )
+    )
+    special_active = ", ".join(f"{s}:active" for s in special.split(", "))
+    header = f" {name}" if name else ""
+    lines = [
+        f"/* Squeekboard theme CSS for Omarchy{header}, generated by rp6-keyboard-theme.",
+        "   Rewritten on theme changes: edit the theme, not this file. */",
+        "",
+        "sq_view {",
+        f"    background: {p['base']};",
+        f"    box-shadow: inset 0 2px 0 0 {p['accent']};",
+        "    border: none;",
+        "}",
+        "",
+        "sq_button {",
+        f"    color: {p['text']};",
+        f"    background: {p['key']};",
+        "    border: none;",
+        "    border-radius: 0;",
+        "    box-shadow: none;",
+        f"    font-family: {family};",
+        "}",
+        "",
+        "sq_button:active {",
+        f"    background: {p['pressed']};",
+        "}",
+        "",
+        f"{special} {{",
+        f"    background: {p['special']};",
+        "    border: none;",
+        "}",
+        "",
+        f"{special_active} {{",
+        f"    background: {p['pressed']};",
+        "}",
+        "",
+        "sq_button.gap, sq_button.gap:active,",
+        "sq_button.gap-top, sq_button.gap-top:active,",
+        "sq_button.gap-term, sq_button.gap-term:active,",
+        "sq_button.gap-digit, sq_button.gap-digit:active,",
+        "sq_button.gap-row, sq_button.gap-row:active,",
+        "sq_button.gap-bot, sq_button.gap-bot:active {",
+        "    background: transparent;",
+        "    border: none;",
+        "    box-shadow: none;",
+        "    color: transparent;",
+        "}",
+        "",
+        "sq_button.placeholder, sq_button.placeholder-2 {",
+        f"    background: {p['base']};",
+        "}",
+        "",
+        "sq_button.latched, sq_button.locked {",
+        f"    background: {p['accent']};",
+        f"    color: {p['on_accent']};",
+        "    font-weight: bold;",
+        "}",
+        "",
+        "sq_button.locked {",
+        f"    box-shadow: inset 0 -3px 0 0 {p['on_accent']};",
+        "}",
+        "",
+        "#Return, #ReturnTW, #ReturnR, #ReturnArr, #ReturnArray {",
+        f"    background: {p['accent']};",
+        f"    color: {p['on_accent']};",
+        "}",
+        "",
+        "#Return:active, #ReturnTW:active, #ReturnR:active, #ReturnArr:active, #ReturnArray:active {",
+        f"    background: {p['accent_pressed']};",
+        f"    color: {p['on_accent']};",
+        "}",
+        "",
+        "/* RP6 action row: IME, LayoutMode, Paste, Emoji, Hide */",
+        "sq_button.ime, sq_button.layout, sq_button.paste, sq_button.emoji, sq_button.hide {",
+        f"    background: {p['key']};",
+        f"    border: 2px solid {p['outline']};",
+        f"    color: {p['text']};",
+        "}",
+        "",
+        "sq_button.ime {",
+        f"    border-color: {p['ime']};",
+        f"    color: {p['text']};",
+        "}",
+        "",
+        "sq_button.ime:active {",
+        f"    background: {p['ime']};",
+        f"    color: {p['on_accent']};",
+        "}",
+        "",
+        "sq_button.layout:active, sq_button.paste:active, sq_button.emoji:active, sq_button.hide:active {",
+        f"    background: {p['pressed']};",
+        "}",
+        "",
+        "sq_button.term-key, sq_button.term-narrow, sq_button.ime, sq_button.layout, sq_button.paste, sq_button.emoji, sq_button.hide {",
+        "    font-size: 0.6em;",
+        "}",
+        "",
+        "sq_button.zhuyin-11, sq_button.zhuyin-10, sq_button.zhuyin-row4, sq_button.zhuyin-s5, sq_button.zhuyin-s6, sq_button.zhuyin-sr4 {",
+        "    font-size: 0.85em;",
+        "}",
+        "",
+        "sq_button.array-10, sq_button.array-s5, sq_button.array-digit, sq_button.array-digit-s5 {",
+        "    font-size: 0.78em;",
+        "}",
+        "",
+        "sq_button.space-tw, sq_button.space-s, sq_button.space-arr, sq_button.space-sr {",
+        "    font-size: 0.68em;",
+        "}",
+        "",
+    ]
+    return "\n".join(lines)
+
+
+def write_if_changed(path: str, text: str) -> bool:
+    try:
+        if Path(path).read_text(encoding="utf-8") == text:
+            return False
+    except OSError:
+        pass
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    tmp = f"{path}.tmp.{os.getpid()}"
+    Path(tmp).write_text(text, encoding="utf-8")
+    os.replace(tmp, path)
+    return True
+
+
+def ensure_import(css: str) -> bool:
+    gtk = gtk_css_path()
+    line = f'@import url("file://{css}"); {MARK}'
+    try:
+        existing = Path(gtk).read_text(encoding="utf-8").splitlines()
+    except FileNotFoundError:
+        existing = []
+    kept = [l for l in existing if MARK not in l and "omamobile-keyboard-theme" not in l]
+    updated = [line] + kept
+    if updated == existing:
+        return False
+    os.makedirs(os.path.dirname(gtk), exist_ok=True)
+    tmp = f"{gtk}.tmp.{os.getpid()}"
+    Path(tmp).write_text("\n".join(updated) + "\n", encoding="utf-8")
+    os.replace(tmp, gtk)
+    return True
+
+
+def ensure_hypr_env() -> None:
+    runtime_dir = os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}"
+    os.environ["XDG_RUNTIME_DIR"] = runtime_dir
+    if not os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"):
+        sockets = sorted(
+            glob.glob(f"{runtime_dir}/hypr/*/.socket.sock"),
+            key=lambda p: os.path.getmtime(p),
+            reverse=True,
+        )
+        if sockets:
+            os.environ["HYPRLAND_INSTANCE_SIGNATURE"] = Path(sockets[0]).parent.name
+
+
+def restart_squeekboard() -> bool:
+    if subprocess.run(["pgrep", "-x", "squeekboard"], capture_output=True, check=False).returncode != 0:
+        return False
+    ensure_hypr_env()
+    subprocess.run(["pkill", "-x", "squeekboard"], capture_output=True, check=False)
+    for _ in range(30):
+        if subprocess.run(["pgrep", "-x", "squeekboard"], capture_output=True, check=False).returncode != 0:
+            break
+        time.sleep(0.1)
+    cmd = "uwsm-app -- squeekboard" if shutil.which("uwsm-app") else "squeekboard"
+    if os.environ.get("HYPRLAND_INSTANCE_SIGNATURE") and shutil.which("hyprctl"):
+        subprocess.run(
+            ["hyprctl", "dispatch", f'hl.dsp.exec_cmd("{cmd}")'],
+            capture_output=True,
+            check=False,
+        )
+        return True
+    subprocess.Popen(
+        cmd.split(),
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        start_new_session=True,
+    )
+    return True
+
+
+def main(argv: list[str]) -> int:
+    flags = set(argv[1:])
+    unknown = flags - {"--import", "--restart", "--force", "--print"}
+    if unknown:
+        print(
+            "Usage: rp6-keyboard-theme [--import] [--restart] [--force] [--print]",
+            file=sys.stderr,
+        )
+        return 2
+    try:
+        with open(colors_path(), "rb") as f:
+            colors = tomllib.load(f)
+    except (OSError, tomllib.TOMLDecodeError) as exc:
+        print(f"rp6-keyboard-theme: cannot read theme colors ({exc})", file=sys.stderr)
+        return 0 if "--print" not in flags else 1
+
+    text = stylesheet(colors, mono_font(), theme_name())
+    if "--print" in flags:
+        sys.stdout.write(text)
+        return 0
+
+    css = css_path()
+    changed = write_if_changed(css, text)
+    if "--import" in flags:
+        changed = ensure_import(css) or changed
+    if "--restart" in flags and (changed or "--force" in flags):
+        restart_squeekboard()
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv))

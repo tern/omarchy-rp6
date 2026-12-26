@@ -1,0 +1,185 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# English (US) terminal centered layout for Retroid Pocket 6.
+# Every row sums to 620. Action row uses F8-F12 (keymap_idx = 0);
+# actions view omits F8-F12 so they stay reserved.
+# Language: English (US)
+---
+outlines:
+    default:       { width: 62,     height: 42 }
+    mid-row:       { width: 68.889, height: 42 }
+    action:        { width: 103.333, height: 42 }
+    change-view:   { width: 92,     height: 42 }
+    change-view-2: { width: 104,    height: 42 }
+    large:         { width: 62,     height: 42 }
+    small-row:     { width: 74.4,   height: 24 }
+    term-key:      { width: 62,     height: 24 }
+    term-sym:      { width: 50,     height: 24 }
+    term-narrow:   { width: 55.5,   height: 24 }
+    ime:           { width: 136,    height: 28 }
+    layout:        { width: 136,    height: 28 }
+    paste:         { width: 120,    height: 28 }
+    emoji:         { width: 120,    height: 28 }
+    hide:          { width: 108,    height: 28 }
+    spaceline:     { width: 228,    height: 42 }
+    spaceline-num: { width: 258,    height: 42 }
+    special:       { width: 92,     height: 42 }
+    special-2:     { width: 94,     height: 42 }
+    special-3:     { width: 104,    height: 42 }
+    halfwidth:     { width: 31,     height: 42 }
+    num-row3:      { width: 62,     height: 42 }
+    sym-row1:      { width: 62,     height: 42 }
+    act-mid:       { width: 86,     height: 42 }
+    act-bot:       { width: 103.333, height: 42 }
+
+views:
+    base:
+        - "IME LayoutMode Paste Emoji Hide"
+        - "Esc-small Tab-small Ctrl Alt |-small ~-small /-small t_left t_up t_down t_right"
+        - "q w e r t y u i o p"
+        - "a_m s_m d_m f_m g_m h_m j_m k_m l_m"
+        - "show_upper z x c v b n m BackSpace"
+        - "show_numbers preferences space show_actions Return"
+    upper:
+        - "IME LayoutMode Paste Emoji Hide"
+        - "Esc-small Tab-small Ctrl Alt Shift PageUp PageDown Home End"
+        - "Q W E R T Y U I O P"
+        - "A_m S_m D_m F_m G_m H_m J_m K_m L_m"
+        - "show_upper Z X C V B N M BackSpace"
+        - "show_numbers preferences space show_actions Return"
+    numbers:
+        - "IME LayoutMode Paste Emoji Hide"
+        - "Esc-small Tab-small Ctrl Alt |-small ~-small /-small t_left t_up t_down t_right"
+        - "1 2 3 4 5 6 7 8 9 0"
+        - "@ # $ % & - _ + ( )"
+        - "show_symbols , \" ' : ; ! ? BackSpace"
+        - "show_letters preferences space_num . Return"
+    symbols:
+        - "IME LayoutMode Paste Emoji Hide"
+        - "Esc-small Tab-small Ctrl Alt |-small ~-small /-small t_left t_up t_down t_right"
+        - "~ ` | · √ π τ ÷ × ¶"
+        - "© ® £ € ¥ ^ ° * { }"
+        - "show_numbers_from_symbols \\ / < > = [ ] BackSpace"
+        - "show_letters preferences space_num . Return"
+    actions:
+        - "IME LayoutMode Paste Emoji Hide"
+        - "Esc-small Tab-small Ctrl Alt Shift PageUp PageDown Home End"
+        - "F1 F2 F3 F4 F5 F6"
+        - "F7 Esc Tab Pause Insert Del"
+        - "show_letters_actions Menu Break Left Down Up Right"
+
+buttons:
+    IME:        { outline: "ime",    keysym: "F9",  label: "EN" }
+    LayoutMode: { outline: "layout", keysym: "F8",  label: "雙手" }
+    Paste:      { outline: "paste",  keysym: "F10", label: "Paste" }
+    Emoji:      { outline: "emoji",  keysym: "F11", label: "Emoji" }
+    Hide:       { outline: "hide",   keysym: "F12", label: "Hide" }
+
+    a_m: { outline: "mid-row", text: "a" }
+    s_m: { outline: "mid-row", text: "s" }
+    d_m: { outline: "mid-row", text: "d" }
+    f_m: { outline: "mid-row", text: "f" }
+    g_m: { outline: "mid-row", text: "g" }
+    h_m: { outline: "mid-row", text: "h" }
+    j_m: { outline: "mid-row", text: "j" }
+    k_m: { outline: "mid-row", text: "k" }
+    l_m: { outline: "mid-row", text: "l" }
+    A_m: { outline: "mid-row", text: "A" }
+    S_m: { outline: "mid-row", text: "S" }
+    D_m: { outline: "mid-row", text: "D" }
+    F_m: { outline: "mid-row", text: "F" }
+    G_m: { outline: "mid-row", text: "G" }
+    H_m: { outline: "mid-row", text: "H" }
+    J_m: { outline: "mid-row", text: "J" }
+    K_m: { outline: "mid-row", text: "K" }
+    L_m: { outline: "mid-row", text: "L" }
+
+    show_upper:
+        action:
+            locking:
+                lock_view: "upper"
+                unlock_view: "base"
+        outline: "change-view"
+        icon: "key-shift"
+    BackSpace:
+        outline: "special-2"
+        icon: "edit-clear-symbolic"
+        action: "erase"
+    preferences:
+        keysym: "F9"
+        outline: "special"
+        icon: "keyboard-mode-symbolic"
+    show_numbers:
+        action: { set_view: "numbers" }
+        outline: "change-view-2"
+        label: "123"
+    show_numbers_from_symbols:
+        action: { set_view: "numbers" }
+        outline: "change-view"
+        label: "123"
+    show_letters:
+        action: { set_view: "base" }
+        outline: "change-view-2"
+        label: "ABC"
+    show_letters_actions:
+        action: { set_view: "base" }
+        outline: "change-view-2"
+        label: "ABC"
+    show_symbols:
+        action: { set_view: "symbols" }
+        outline: "change-view"
+        label: "*/="
+    show_actions:
+        action: { set_view: "actions" }
+        outline: "change-view"
+        label: ">_"
+    .:
+        outline: "large"
+        text: "."
+    space:
+        outline: "spaceline"
+        text: " "
+        label: " "
+    space_num:
+        outline: "spaceline-num"
+        text: " "
+        label: " "
+    Return:
+        outline: "special-3"
+        icon: "key-enter"
+        keysym: "Return"
+
+    F1:     { outline: "action", keysym: "F1" }
+    F2:     { outline: "action", keysym: "F2" }
+    F3:     { outline: "action", keysym: "F3" }
+    F4:     { outline: "action", keysym: "F4" }
+    F5:     { outline: "action", keysym: "F5" }
+    F6:     { outline: "action", keysym: "F6" }
+    F7:     { outline: "action", keysym: "F7" }
+    Esc:    { outline: "action", keysym: "Escape" }
+    Tab:    { outline: "action", keysym: "Tab" }
+    Del:    { outline: "action", keysym: "Delete" }
+    Insert: { outline: "action", keysym: "Insert" }
+    Pause:  { outline: "action", keysym: "Pause" }
+    Menu:   { outline: "act-mid", keysym: "Menu" }
+    Break:  { outline: "act-mid", keysym: "Break" }
+    Up:     { outline: "act-mid", keysym: "Up",    label: "↑" }
+    Left:   { outline: "act-mid", keysym: "Left",  label: "←" }
+    Down:   { outline: "act-mid", keysym: "Down",  label: "↓" }
+    Right:  { outline: "act-mid", keysym: "Right", label: "→" }
+
+    Esc-small: { outline: "term-key", keysym: "Escape", label: "Esc" }
+    Tab-small: { outline: "term-key", keysym: "Tab",    label: "Tab" }
+    Ctrl:      { outline: "term-key", modifier: "Control", label: "Ctrl" }
+    Alt:       { outline: "term-key", modifier: "Alt",     label: "Alt" }
+    Shift:     { outline: "small-row", modifier: "Shift",  label: "Shift" }
+    Home:      { outline: "small-row", keysym: "Home" }
+    End:       { outline: "small-row", keysym: "End" }
+    PageUp:    { outline: "small-row", keysym: "Page_Up",   label: "Page ↑" }
+    PageDown:  { outline: "small-row", keysym: "Page_Down", label: "Page ↓" }
+    "|-small": { outline: "term-sym",    text: "|" }
+    "~-small": { outline: "term-sym",    text: "~" }
+    "/-small": { outline: "term-sym",    text: "/" }
+    t_left:    { outline: "term-narrow", keysym: "Left",  label: "←" }
+    t_up:      { outline: "term-narrow", keysym: "Up",    label: "↑" }
+    t_down:    { outline: "term-narrow", keysym: "Down",  label: "↓" }
+    t_right:   { outline: "term-narrow", keysym: "Right", label: "→" }

@@ -1,0 +1,125 @@
+#!/usr/bin/env bash
+# Cycle fcitx5 between English (keyboard-us), Zhuyin (chewing), and Array 30 (array),
+# and sync Squeekboard's active layout (split or center) via GSettings.
+set -euo pipefail
+
+ACTION="cycle"
+QUIET=0
+
+for arg in "$@"; do
+  case "$arg" in
+    --quiet|-q) QUIET=1 ;;
+    *) ACTION="$arg" ;;
+  esac
+done
+
+USER_UID="$(id -u)"
+export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/${USER_UID}}"
+export DBUS_SESSION_BUS_ADDRESS="${DBUS_SESSION_BUS_ADDRESS:-unix:path=${XDG_RUNTIME_DIR}/bus}"
+
+STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/rp6"
+IME_STATE_FILE="${STATE_DIR}/ime-mode"
+LAYOUT_STATE_FILE="${STATE_DIR}/osk-layout-mode"
+
+current_layout_mode() {
+  local mode="split"
+  if [[ -r "$LAYOUT_STATE_FILE" ]]; then
+    mode="$(<"$LAYOUT_STATE_FILE")"
+  fi
+  case "$mode" in
+    split|center) printf '%s\n' "$mode" ;;
+    *) printf 'split\n' ;;
+  esac
+}
+
+current_mode() {
+  local im=""
+  if command -v fcitx5-remote >/dev/null 2>&1; then
+    im="$(fcitx5-remote -n 2>/dev/null || true)"
+  fi
+  if [[ -z "$im" && -r "$IME_STATE_FILE" ]]; then
+    im="$(<"$IME_STATE_FILE")"
+  fi
+  case "$im" in
+    keyboard-us|chewing|array) printf '%s\n' "$im" ;;
+    *) printf 'keyboard-us\n' ;;
+  esac
+}
+
+apply_mode() {
+  local target="$1" layout_mode label="" sources=""
+  layout_mode="$(current_layout_mode)"
+
+  case "$target" in
+    keyboard-us|en)
+      target="keyboard-us"
+      label="EN"
+      if [[ "$layout_mode" == "split" ]]; then
+        sources="[('xkb', 'us+split'), ('xkb', 'us')]"
+      else
+        sources="[('xkb', 'us'), ('xkb', 'tw')]"
+      fi
+      ;;
+    chewing|zhuyin|tw)
+      target="chewing"
+      label="注音"
+      if [[ "$layout_mode" == "split" ]]; then
+        sources="[('xkb', 'tw+split'), ('xkb', 'us+split')]"
+      else
+        sources="[('xkb', 'tw'), ('xkb', 'us')]"
+      fi
+      ;;
+    array)
+      target="array"
+      label="行列"
+      if [[ "$layout_mode" == "split" ]]; then
+        sources="[('xkb', 'tw+array_split'), ('xkb', 'us+split')]"
+      else
+        sources="[('xkb', 'tw+array'), ('xkb', 'us')]"
+      fi
+      ;;
+    *)
+      echo "Usage: $(basename "$0") [cycle|en|zhuyin|array|apply|status] [--quiet]" >&2
+      exit 1
+      ;;
+  esac
+
+  if command -v fcitx5-remote >/dev/null 2>&1; then
+    fcitx5-remote -s "$target" 2>/dev/null || true
+  fi
+  if command -v gsettings >/dev/null 2>&1; then
+    gsettings set org.gnome.desktop.input-sources sources "$sources" 2>/dev/null || true
+  fi
+
+  mkdir -p "$STATE_DIR"
+  printf '%s\n' "$target" >"$IME_STATE_FILE"
+
+  if [[ "$QUIET" -eq 0 ]] && command -v omarchy-osd >/dev/null 2>&1; then
+    omarchy-osd -i keyboard -m "$label" -d 900 >/dev/null 2>&1 &
+  fi
+  echo "$target"
+}
+
+case "$ACTION" in
+  cycle)
+    cur="$(current_mode)"
+    case "$cur" in
+      keyboard-us) apply_mode chewing ;;
+      chewing)     apply_mode array ;;
+      array)       apply_mode keyboard-us ;;
+    esac
+    ;;
+  apply)
+    apply_mode "$(current_mode)"
+    ;;
+  en|keyboard-us|zhuyin|chewing|tw|array)
+    apply_mode "$ACTION"
+    ;;
+  status)
+    current_mode
+    ;;
+  *)
+    echo "Usage: $(basename "$0") [cycle|en|zhuyin|array|apply|status] [--quiet]" >&2
+    exit 1
+    ;;
+esac

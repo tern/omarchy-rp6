@@ -1,0 +1,192 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Array 30 (行列30) terminal split thumb layout for RP6 (1280x270 OSK layer).
+# Total width: 1260 (470 left + 320 transparent center gap + 470 right), height: 266.
+# ALL digits, Array 30 keys, and space emit via `text:` (keymap_idx = 0). Action row uses F8-F12.
+# Language: Chinese (Taiwan)
+---
+outlines:
+    array-digit-s5:  { width: 94,    height: 34 }
+    array-s5:        { width: 94,    height: 45 }
+    change-view-arr: { width: 110,   height: 43 }
+    special-arr:     { width: 90,    height: 43 }
+    space-s:         { width: 270,   height: 43 }
+    space-sr:        { width: 130,   height: 43 }
+    nav-arr:         { width: 65,    height: 43 }
+    backspace-arr:   { width: 95,    height: 43 }
+    return-arr:      { width: 115,   height: 43 }
+    default:         { width: 94,    height: 53 }
+    num-mid-l:       { width: 93.75, height: 53 }
+    num-mid-r:       { width: 120,   height: 53 }
+    change-view:     { width: 95,    height: 53 }
+    change-view-2:   { width: 110,   height: 53 }
+    special:         { width: 90,    height: 53 }
+    special-2:       { width: 110,   height: 53 }
+    special-3:       { width: 160,   height: 53 }
+    space-num-l:     { width: 270,   height: 53 }
+    space-num-r:     { width: 170,   height: 53 }
+    nav:             { width: 70,    height: 53 }
+    term-key:        { width: 94,    height: 26 }
+    term-sym:        { width: 78,    height: 26 }
+    term-narrow:     { width: 78.5,  height: 26 }
+    gap-top:         { width: 320,   height: 28 }
+    gap-term:        { width: 320,   height: 26 }
+    gap-digit:       { width: 320,   height: 34 }
+    gap-row:         { width: 320,   height: 45 }
+    gap-bot:         { width: 320,   height: 43 }
+    gap-num:         { width: 320,   height: 53 }
+    ime:             { width: 235,   height: 28 }
+    layout:          { width: 235,   height: 28 }
+    paste:           { width: 160,   height: 28 }
+    emoji:           { width: 160,   height: 28 }
+    hide:            { width: 150,   height: 28 }
+
+views:
+    base:
+        - "IME LayoutMode GapTop Paste Emoji Hide"
+        - "Esc-small Tab-small Ctrl Alt ~-small GapTerm /-small |-small t_left t_up t_down t_right"
+        - "d_1 d_2 d_3 d_4 d_5 GapDigit d_6 d_7 d_8 d_9 d_0"
+        - "a_q a_w a_e a_r a_t GapRow a_y a_u a_i a_o a_p"
+        - "a_a a_s a_d a_f a_g GapRow a_h a_j a_k a_l a_semi"
+        - "a_z a_x a_c a_v a_b GapRow a_n a_m a_comma a_dot a_slash"
+        - "show_numbers_arr preferences_arr space_l GapBot space_r nav_left nav_right BackSpaceArr ReturnArr"
+    numbers:
+        - "IME LayoutMode GapTop Paste Emoji Hide"
+        - "Esc-small Tab-small Ctrl Alt ~-small GapTerm /-small |-small t_left t_up t_down t_right"
+        - "n_1 n_2 n_3 n_4 n_5 GapNum n_6 n_7 n_8 n_9 n_0"
+        - "@ # $ % & GapNum - _ + ( )"
+        - "show_symbols nl_comma nl_dquot nl_squot nl_colon GapNum nr_semi nr_excl nr_ques BackSpace"
+        - "show_letters preferences space_num_l GapNum space_num_r nav_num_l nav_num_r Return"
+    symbols:
+        - "IME LayoutMode GapTop Paste Emoji Hide"
+        - "Esc-small Tab-small Ctrl Alt ~-small GapTerm /-small |-small t_left t_up t_down t_right"
+        - "~ ` | · √ GapNum π τ ÷ × ¶"
+        - "© ® £ € ¥ GapNum ^ ° * { }"
+        - "show_numbers_from_symbols sl_bslash sl_slash sl_lt sl_gt GapNum sr_eq sr_lbr sr_rbr BackSpace"
+        - "show_letters preferences space_num_l GapNum space_num_r nav_num_l nav_num_r Return"
+
+buttons:
+    IME:        { outline: "ime",    keysym: "F9",  label: "行列" }
+    LayoutMode: { outline: "layout", keysym: "F8",  label: "置中" }
+    Paste:      { outline: "paste",  keysym: "F10", label: "Paste" }
+    Emoji:      { outline: "emoji",  keysym: "F11", label: "Emoji" }
+    Hide:       { outline: "hide",   keysym: "F12", label: "Hide" }
+
+    GapTop:   { outline: "gap-top",   text: "", label: " " }
+    GapTerm:  { outline: "gap-term",  text: "", label: " " }
+    GapDigit: { outline: "gap-digit", text: "", label: " " }
+    GapRow:   { outline: "gap-row",   text: "", label: " " }
+    GapBot:   { outline: "gap-bot",   text: "", label: " " }
+    GapNum:   { outline: "gap-num",   text: "", label: " " }
+
+    Esc-small: { outline: "term-key",    keysym: "Escape", label: "Esc" }
+    Tab-small: { outline: "term-key",    keysym: "Tab",    label: "Tab" }
+    Ctrl:      { outline: "term-key",    modifier: "Control", label: "Ctrl" }
+    Alt:       { outline: "term-key",    modifier: "Alt",     label: "Alt" }
+    "~-small": { outline: "term-key",    text: "~" }
+    "/-small": { outline: "term-sym",    text: "/" }
+    "|-small": { outline: "term-sym",    text: "|" }
+    t_left:    { outline: "term-narrow", keysym: "Left",  label: "←" }
+    t_up:      { outline: "term-narrow", keysym: "Up",    label: "↑" }
+    t_down:    { outline: "term-narrow", keysym: "Down",  label: "↓" }
+    t_right:   { outline: "term-narrow", keysym: "Right", label: "→" }
+
+    d_1: { outline: "array-digit-s5", text: "1", label: "1" }
+    d_2: { outline: "array-digit-s5", text: "2", label: "2" }
+    d_3: { outline: "array-digit-s5", text: "3", label: "3" }
+    d_4: { outline: "array-digit-s5", text: "4", label: "4" }
+    d_5: { outline: "array-digit-s5", text: "5", label: "5" }
+    d_6: { outline: "array-digit-s5", text: "6", label: "6" }
+    d_7: { outline: "array-digit-s5", text: "7", label: "7" }
+    d_8: { outline: "array-digit-s5", text: "8", label: "8" }
+    d_9: { outline: "array-digit-s5", text: "9", label: "9" }
+    d_0: { outline: "array-digit-s5", text: "0", label: "0" }
+
+    a_q: { outline: "array-s5", text: "q", label: "1^" }
+    a_w: { outline: "array-s5", text: "w", label: "2^" }
+    a_e: { outline: "array-s5", text: "e", label: "3^" }
+    a_r: { outline: "array-s5", text: "r", label: "4^" }
+    a_t: { outline: "array-s5", text: "t", label: "5^" }
+    a_y: { outline: "array-s5", text: "y", label: "6^" }
+    a_u: { outline: "array-s5", text: "u", label: "7^" }
+    a_i: { outline: "array-s5", text: "i", label: "8^" }
+    a_o: { outline: "array-s5", text: "o", label: "9^" }
+    a_p: { outline: "array-s5", text: "p", label: "0^" }
+
+    a_a:    { outline: "array-s5", text: "a", label: "1-" }
+    a_s:    { outline: "array-s5", text: "s", label: "2-" }
+    a_d:    { outline: "array-s5", text: "d", label: "3-" }
+    a_f:    { outline: "array-s5", text: "f", label: "4-" }
+    a_g:    { outline: "array-s5", text: "g", label: "5-" }
+    a_h:    { outline: "array-s5", text: "h", label: "6-" }
+    a_j:    { outline: "array-s5", text: "j", label: "7-" }
+    a_k:    { outline: "array-s5", text: "k", label: "8-" }
+    a_l:    { outline: "array-s5", text: "l", label: "9-" }
+    a_semi: { outline: "array-s5", text: ";", label: "0-" }
+
+    a_z:     { outline: "array-s5", text: "z", label: "1v" }
+    a_x:     { outline: "array-s5", text: "x", label: "2v" }
+    a_c:     { outline: "array-s5", text: "c", label: "3v" }
+    a_v:     { outline: "array-s5", text: "v", label: "4v" }
+    a_b:     { outline: "array-s5", text: "b", label: "5v" }
+    a_n:     { outline: "array-s5", text: "n", label: "6v" }
+    a_m:     { outline: "array-s5", text: "m", label: "7v" }
+    a_comma: { outline: "array-s5", text: ",", label: "8v" }
+    a_dot:   { outline: "array-s5", text: ".", label: "9v" }
+    a_slash: { outline: "array-s5", text: "/", label: "0v" }
+
+    BackSpaceArr:    { outline: "backspace-arr", icon: "edit-clear-symbolic", action: "erase" }
+    BackSpace:       { outline: "special-2",     icon: "edit-clear-symbolic", action: "erase" }
+    preferences_arr: { outline: "special-arr", keysym: "F9", icon: "keyboard-mode-symbolic" }
+    preferences:     { outline: "special",     keysym: "F9", icon: "keyboard-mode-symbolic" }
+    show_numbers_arr:
+        action: { set_view: "numbers" }
+        outline: "change-view-arr"
+        label: "123"
+    show_numbers_from_symbols:
+        action: { set_view: "numbers" }
+        outline: "change-view"
+        label: "123"
+    show_letters:
+        action: { set_view: "base" }
+        outline: "change-view-2"
+        label: "行列"
+    show_symbols:
+        action: { set_view: "symbols" }
+        outline: "change-view"
+        label: "*/="
+    space_l:     { outline: "space-s",     text: " ", label: "選字 / 空白" }
+    space_r:     { outline: "space-sr",    text: " ", label: "空白" }
+    space_num_l: { outline: "space-num-l", text: " ", label: " " }
+    space_num_r: { outline: "space-num-r", text: " ", label: " " }
+    nav_left:    { outline: "nav-arr", keysym: "Left",  label: "←" }
+    nav_right:   { outline: "nav-arr", keysym: "Right", label: "→" }
+    nav_num_l:   { outline: "nav",     keysym: "Left",  label: "←" }
+    nav_num_r:   { outline: "nav",     keysym: "Right", label: "→" }
+    ReturnArr:   { outline: "return-arr", icon: "key-enter", keysym: "Return" }
+    Return:      { outline: "special-3",  icon: "key-enter", keysym: "Return" }
+
+    n_1: { outline: "default", text: "1", label: "1" }
+    n_2: { outline: "default", text: "2", label: "2" }
+    n_3: { outline: "default", text: "3", label: "3" }
+    n_4: { outline: "default", text: "4", label: "4" }
+    n_5: { outline: "default", text: "5", label: "5" }
+    n_6: { outline: "default", text: "6", label: "6" }
+    n_7: { outline: "default", text: "7", label: "7" }
+    n_8: { outline: "default", text: "8", label: "8" }
+    n_9: { outline: "default", text: "9", label: "9" }
+    n_0: { outline: "default", text: "0", label: "0" }
+
+    nl_comma:  { outline: "num-mid-l", text: "," }
+    nl_dquot:  { outline: "num-mid-l", text: "\"" }
+    nl_squot:  { outline: "num-mid-l", text: "'" }
+    nl_colon:  { outline: "num-mid-l", text: ":" }
+    nr_semi:   { outline: "num-mid-r", text: ";" }
+    nr_excl:   { outline: "num-mid-r", text: "!" }
+    nr_ques:   { outline: "num-mid-r", text: "?" }
+    sl_bslash: { outline: "num-mid-l", text: "\\" }
+    sl_slash:  { outline: "num-mid-l", text: "/" }
+    sl_lt:     { outline: "num-mid-l", text: "<" }
+    sl_gt:     { outline: "num-mid-l", text: ">" }
+    sr_eq:     { outline: "num-mid-r", text: "=" }
+    sr_lbr:    { outline: "num-mid-r", text: "[" }
+    sr_rbr:    { outline: "num-mid-r", text: "]" }

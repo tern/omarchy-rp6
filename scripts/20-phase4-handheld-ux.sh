@@ -64,6 +64,25 @@ REQUIRED_FILES=(
   "$WORKDIR/overlay/usr/local/bin/rp6-osk-toggle"
   "$WORKDIR/overlay/usr/local/bin/rp6-input-mode"
   "$WORKDIR/overlay/usr/local/bin/rp6-fan-status"
+  "$WORKDIR/overlay/usr/local/bin/rp6-keyboard-theme"
+  "$WORKDIR/overlay/usr/local/bin/rp6-ime-toggle"
+  "$WORKDIR/overlay/usr/local/bin/rp6-osk-layout"
+  "$WORKDIR/overlay/usr/local/bin/rp6-mirror"
+  "$WORKDIR/overlay/usr/local/share/rp6/hooks/50-rp6-keyboard"
+  "$WORKDIR/overlay/usr/local/share/rp6/squeekboard/keyboards/us_wide.yaml"
+  "$WORKDIR/overlay/usr/local/share/rp6/squeekboard/keyboards/us+split_wide.yaml"
+  "$WORKDIR/overlay/usr/local/share/rp6/squeekboard/keyboards/tw_wide.yaml"
+  "$WORKDIR/overlay/usr/local/share/rp6/squeekboard/keyboards/tw+split_wide.yaml"
+  "$WORKDIR/overlay/usr/local/share/rp6/squeekboard/keyboards/tw+array_wide.yaml"
+  "$WORKDIR/overlay/usr/local/share/rp6/squeekboard/keyboards/tw+array_split_wide.yaml"
+  "$WORKDIR/overlay/usr/local/share/rp6/squeekboard/keyboards/terminal/us_wide.yaml"
+  "$WORKDIR/overlay/usr/local/share/rp6/squeekboard/keyboards/terminal/us+split_wide.yaml"
+  "$WORKDIR/overlay/usr/local/share/rp6/squeekboard/keyboards/terminal/tw_wide.yaml"
+  "$WORKDIR/overlay/usr/local/share/rp6/squeekboard/keyboards/terminal/tw+split_wide.yaml"
+  "$WORKDIR/overlay/usr/local/share/rp6/squeekboard/keyboards/terminal/tw+array_wide.yaml"
+  "$WORKDIR/overlay/usr/local/share/rp6/squeekboard/keyboards/terminal/tw+array_split_wide.yaml"
+  "$WORKDIR/overlay/etc/nftables.d/rp6-mirror-only.nft"
+  "$WORKDIR/overlay/etc/systemd/system/rp6-mirror-firewall.service"
   "$WORKDIR/overlay/usr/local/bin/rp6-backlight"
   "$WORKDIR/overlay/etc/systemd/user/rp6-backlight.service"
   "$WORKDIR/overlay/usr/local/bin/rp6-screen-off"
@@ -113,10 +132,10 @@ trap 'rm -rf "$STAGE" /tmp/rp6-phase4-ux.sh' EXIT
 
 sudo -v
 
-echo "=== [1/6] Recording GRUB checksum & installing squeekboard + inputplumber ==="
+echo "=== [1/6] Recording GRUB checksum & installing squeekboard + inputplumber + wayvnc ==="
 GRUB_BEFORE="$(sudo sha256sum /boot/EFI/BOOT/grub.cfg)"
 echo "GRUB before: $GRUB_BEFORE"
-sudo pacman -S --needed --noconfirm squeekboard libbsd inputplumber
+sudo pacman -S --needed --noconfirm squeekboard libbsd inputplumber wayvnc
 
 echo
 echo "=== [2/6] Installing InputPlumber configs, udev rules, s2idle config & helpers ==="
@@ -148,6 +167,30 @@ sudo install -Dm755 "$STAGE/rp6-s2idle-cpuidle" /usr/lib/systemd/system-sleep/rp
 sudo install -Dm755 "$STAGE/rp6-osk-toggle" /usr/local/bin/rp6-osk-toggle
 sudo install -Dm755 "$STAGE/rp6-input-mode" /usr/local/bin/rp6-input-mode
 sudo install -Dm755 "$STAGE/rp6-fan-status" /usr/local/bin/rp6-fan-status
+sudo install -Dm755 "$STAGE/rp6-keyboard-theme" /usr/local/bin/rp6-keyboard-theme
+sudo install -Dm755 "$STAGE/rp6-ime-toggle" /usr/local/bin/rp6-ime-toggle
+sudo install -Dm755 "$STAGE/rp6-osk-layout" /usr/local/bin/rp6-osk-layout
+sudo install -Dm755 "$STAGE/rp6-mirror" /usr/local/bin/rp6-mirror
+sudo install -Dm755 "$STAGE/50-rp6-keyboard" /usr/local/share/rp6/hooks/50-rp6-keyboard
+for kbd in us_wide.yaml us+split_wide.yaml tw_wide.yaml tw+split_wide.yaml tw+array_wide.yaml tw+array_split_wide.yaml; do
+  sudo install -Dm644 "$STAGE/${kbd}" "/usr/local/share/rp6/squeekboard/keyboards/${kbd}"
+  sudo install -Dm644 "$STAGE/terminal_${kbd}" "/usr/local/share/rp6/squeekboard/keyboards/terminal/${kbd}"
+done
+sudo install -Dm644 "$STAGE/rp6-mirror-only.nft" /etc/nftables.d/rp6-mirror-only.nft
+sudo install -Dm644 "$STAGE/rp6-mirror-firewall.service" /etc/systemd/system/rp6-mirror-firewall.service
+sudo systemctl daemon-reload
+sudo systemctl enable --now rp6-mirror-firewall.service
+mkdir -p "$HOME/.config/omarchy/hooks/theme-set.d" "$HOME/.local/share/squeekboard/keyboards/terminal" "$HOME/.local/state/rp6"
+ln -sfn /usr/local/share/rp6/hooks/50-rp6-keyboard "$HOME/.config/omarchy/hooks/theme-set.d/50-rp6-keyboard"
+for kbd in us_wide.yaml us+split_wide.yaml tw_wide.yaml tw+split_wide.yaml tw+array_wide.yaml tw+array_split_wide.yaml; do
+  ln -sfn "/usr/local/share/rp6/squeekboard/keyboards/${kbd}" "$HOME/.local/share/squeekboard/keyboards/${kbd}"
+  ln -sfn "/usr/local/share/rp6/squeekboard/keyboards/terminal/${kbd}" "$HOME/.local/share/squeekboard/keyboards/terminal/${kbd}"
+done
+if [[ ! -s "$HOME/.local/state/rp6/osk-layout-mode" ]]; then
+  printf 'split\n' >"$HOME/.local/state/rp6/osk-layout-mode"
+fi
+/usr/local/bin/rp6-ime-toggle apply --quiet || true
+/usr/local/bin/rp6-keyboard-theme --import || true
 sudo install -Dm755 "$STAGE/rp6-backlight" /usr/local/bin/rp6-backlight
 sudo install -Dm644 "$STAGE/rp6-backlight.service" /etc/systemd/user/rp6-backlight.service
 sudo systemctl mask systemd-backlight@backlight:ae94000.dsi.0.service
@@ -261,6 +304,17 @@ cp "$WORKDIR/overlay/usr/lib/systemd/system-sleep/rp6-s2idle-cpuidle" "$STAGE_LO
 cp "$WORKDIR/overlay/usr/local/bin/rp6-osk-toggle" "$STAGE_LOCAL/"
 cp "$WORKDIR/overlay/usr/local/bin/rp6-input-mode" "$STAGE_LOCAL/"
 cp "$WORKDIR/overlay/usr/local/bin/rp6-fan-status" "$STAGE_LOCAL/"
+cp "$WORKDIR/overlay/usr/local/bin/rp6-keyboard-theme" "$STAGE_LOCAL/"
+cp "$WORKDIR/overlay/usr/local/bin/rp6-ime-toggle" "$STAGE_LOCAL/"
+cp "$WORKDIR/overlay/usr/local/bin/rp6-osk-layout" "$STAGE_LOCAL/"
+cp "$WORKDIR/overlay/usr/local/bin/rp6-mirror" "$STAGE_LOCAL/"
+cp "$WORKDIR/overlay/usr/local/share/rp6/hooks/50-rp6-keyboard" "$STAGE_LOCAL/"
+for kbd in us_wide.yaml us+split_wide.yaml tw_wide.yaml tw+split_wide.yaml tw+array_wide.yaml tw+array_split_wide.yaml; do
+  cp "$WORKDIR/overlay/usr/local/share/rp6/squeekboard/keyboards/${kbd}" "$STAGE_LOCAL/${kbd}"
+  cp "$WORKDIR/overlay/usr/local/share/rp6/squeekboard/keyboards/terminal/${kbd}" "$STAGE_LOCAL/terminal_${kbd}"
+done
+cp "$WORKDIR/overlay/etc/nftables.d/rp6-mirror-only.nft" "$STAGE_LOCAL/"
+cp "$WORKDIR/overlay/etc/systemd/system/rp6-mirror-firewall.service" "$STAGE_LOCAL/"
 cp "$WORKDIR/overlay/usr/local/bin/rp6-backlight" "$STAGE_LOCAL/"
 cp "$WORKDIR/overlay/etc/systemd/user/rp6-backlight.service" "$STAGE_LOCAL/"
 cp "$WORKDIR/overlay/usr/local/bin/rp6-screen-off" "$STAGE_LOCAL/"

@@ -1,0 +1,13 @@
+[Unit]
+Description=Allow VNC mirroring (TCP/5900) only on USB gadget and Tailscale
+After=tailscaled.service
+Wants=tailscaled.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/bin/nft -f /etc/nftables.d/rp6-mirror-only.nft
+ExecStop=/usr/bin/nft delete table inet rp6_mirror
+
+[Install]
+WantedBy=multi-user.target

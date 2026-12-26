@@ -1,0 +1,137 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# English (US) centered layout for Retroid Pocket 6.
+# Every row sums to 580. Action row uses F8-F12 (keymap_idx = 0).
+# Language: English (US)
+---
+outlines:
+    default:       { width: 58,     height: 44 }
+    mid-row:       { width: 64.444, height: 44 }
+    change-view:   { width: 84,     height: 44 }
+    change-view-2: { width: 98,     height: 44 }
+    large:         { width: 58,     height: 44 }
+    spaceline:     { width: 266,    height: 44 }
+    special:       { width: 58,     height: 44 }
+    special-2:     { width: 90,     height: 44 }
+    special-3:     { width: 100,    height: 44 }
+    num-mid:       { width: 58,     height: 44 }
+    num-row3:      { width: 58,     height: 44 }
+    ime:           { width: 128,    height: 30 }
+    layout:        { width: 128,    height: 30 }
+    paste:         { width: 112,    height: 30 }
+    emoji:         { width: 112,    height: 30 }
+    hide:          { width: 100,    height: 30 }
+
+views:
+    base:
+        - "IME LayoutMode Paste Emoji Hide"
+        - "q w e r t y u i o p"
+        - "a_m s_m d_m f_m g_m h_m j_m k_m l_m"
+        - "show_upper z x c v b n m BackSpace"
+        - "show_numbers preferences space . Return"
+    upper:
+        - "IME LayoutMode Paste Emoji Hide"
+        - "Q W E R T Y U I O P"
+        - "A_m S_m D_m F_m G_m H_m J_m K_m L_m"
+        - "show_upper Z X C V B N M BackSpace"
+        - "show_numbers preferences space . Return"
+    numbers:
+        - "IME LayoutMode Paste Emoji Hide"
+        - "1 2 3 4 5 6 7 8 9 0"
+        - "@ # $ % & - _ + ( )"
+        - "show_symbols , \" ' : ; ! ? BackSpace"
+        - "show_letters preferences space . Return"
+    symbols:
+        - "IME LayoutMode Paste Emoji Hide"
+        - "~ ` | · √ π τ ÷ × ¶"
+        - "© ® £ € ¥ ^ ° * { }"
+        - "show_numbers_from_symbols \\ / < > = [ ] BackSpace"
+        - "show_letters preferences space . Return"
+
+buttons:
+    IME:
+        outline: "ime"
+        keysym: "F9"
+        label: "EN"
+    LayoutMode:
+        outline: "layout"
+        keysym: "F8"
+        label: "雙手"
+    Paste:
+        outline: "paste"
+        keysym: "F10"
+        label: "Paste"
+    Emoji:
+        outline: "emoji"
+        keysym: "F11"
+        label: "Emoji"
+    Hide:
+        outline: "hide"
+        keysym: "F12"
+        label: "Hide"
+
+    a_m: { outline: "mid-row", text: "a" }
+    s_m: { outline: "mid-row", text: "s" }
+    d_m: { outline: "mid-row", text: "d" }
+    f_m: { outline: "mid-row", text: "f" }
+    g_m: { outline: "mid-row", text: "g" }
+    h_m: { outline: "mid-row", text: "h" }
+    j_m: { outline: "mid-row", text: "j" }
+    k_m: { outline: "mid-row", text: "k" }
+    l_m: { outline: "mid-row", text: "l" }
+
+    A_m: { outline: "mid-row", text: "A" }
+    S_m: { outline: "mid-row", text: "S" }
+    D_m: { outline: "mid-row", text: "D" }
+    F_m: { outline: "mid-row", text: "F" }
+    G_m: { outline: "mid-row", text: "G" }
+    H_m: { outline: "mid-row", text: "H" }
+    J_m: { outline: "mid-row", text: "J" }
+    K_m: { outline: "mid-row", text: "K" }
+    L_m: { outline: "mid-row", text: "L" }
+
+    show_upper:
+        action:
+            locking:
+                lock_view: "upper"
+                unlock_view: "base"
+        outline: "change-view"
+        icon: "key-shift"
+    BackSpace:
+        outline: "special-2"
+        icon: "edit-clear-symbolic"
+        action: "erase"
+    preferences:
+        keysym: "F9"
+        outline: "special"
+        icon: "keyboard-mode-symbolic"
+    show_numbers:
+        action:
+            set_view: "numbers"
+        outline: "change-view-2"
+        label: "123"
+    show_numbers_from_symbols:
+        action:
+            set_view: "numbers"
+        outline: "change-view"
+        label: "123"
+    show_letters:
+        action:
+            set_view: "base"
+        outline: "change-view-2"
+        label: "ABC"
+    show_symbols:
+        action:
+            set_view: "symbols"
+        outline: "change-view"
+        label: "*/="
+    .:
+        outline: "large"
+        text: "."
+    space:
+        outline: "spaceline"
+        text: " "
+        label: " "
+    Return:
+        outline: "special-3"
+        icon: "key-enter"
+        keysym: "Return"
