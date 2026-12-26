@@ -32,8 +32,18 @@
 | 電源／溫控／背光 | ✅ 正常 | `upower`（`qcom-battmgr-bat`）、`omarchy-power-profiles-daemon`、`pwmfan`、`brightnessctl`（螢幕與 RGB 搖桿燈） |
 | 完整桌面 | ✅ 正常 | `omarchy 4.6.3-1` + `greetd`（`graphical.target` 自動登入 `tty1`）+ `Quickshell`（頂部狀態列、App Grid dock、`.webp` 桌布），system/user failed units 皆為 `0`，無 polkit 彈窗 |
 | microSD 擴容 | ✅ 正常 | `19-phase4-expand-rootfs.sh` 已驗證線上擴展 `OMARCHY_ROOT`（ext4）至 1 TB microSD 完整容量（`953.1 GiB` / `895 GiB` 可用） |
-| 掌機 UX / 休眠 | ✅ Phase 4B | 已驗證 `s2idle`、桌面搖桿／面鍵／右搖桿切換、主題化 Squeekboard + Fcitx5 螢幕鍵盤（英文／注音／行列30，雙手分欄與置中）、`rp6-screen-off`、`rp6-backlight.service`、`rp6-mirror`（`wayvnc`）、`rp6-fand` / `rp6-fan-mode` 風扇曲線（`quiet`/`balanced`/`performance`/`auto`）、`zram-generator`（`5.6G` `lzo-rle`）與 `journald` 上限（`64M` / `14day`）。Desktop 模式 M1 送 `Super+Ctrl+T`、M2 送 `Super+Alt+W`（循環切換工作區 1–5）；Gamepad 模式保留 M2 為 `RightPaddle1` |
+| 掌機 UX / 休眠 | ✅ Phase 4B | 已驗證 `s2idle`、桌面搖桿／面鍵／右搖桿切換、主題化 Squeekboard + Fcitx5 螢幕鍵盤（英文／注音／行列30，雙手分欄與置中）、`rp6.launcher` 大圖示掌機啟動器（`SUPER+SHIFT+L`、頂部列＋Dock）、`rp6-gaming-mode`（`steam`/`retroarch`/`ppsspp`）、`rp6-ui-scale`（`1.5×`/`2.0×`）、`rp6-screen-off`、`rp6-backlight.service`、`rp6-mirror`（`wayvnc`）、`rp6-fand` / `rp6-fan-mode` 風扇曲線、`zram-generator`（`5.6G` `lzo-rle`）與 `journald` 上限（`64M` / `14day`）。Desktop 模式 M1 送 `Super+Ctrl+T`、M2 送 `Super+Alt+W`（循環切換工作區 1–5）；Gamepad 模式保留 M2 為 `RightPaddle1` |
 | 外接擴充 / 遊戲 | 🚧 Phase 4 | 已安裝 `steam`、`fex-emu`、`fex-emu-steam`、`retroarch`、`ppsspp`。已透過 `rp6-fex-mesa.service` 在 `fex-emu-rootfs-arch` 上疊加 x86_64/i686 Turnip + Freedreno，`FEXBash vulkaninfo` 已可識別 `Turnip Adreno (TM) 740`（Mesa `26.3.1`）。內建麥克風收音已實測通過（`peak=19143/32767`）。遊戲啟動、DP Alt Mode、DP0 音訊與 3.5mm 耳機尚未驗證 |
+
+## 掌機大圖示啟動器與遊戲模式
+
+- **`rp6.launcher`（Omarchy 原生外掛）**：按下 `SUPER + SHIFT + L`、點擊頂部列手把圖示或底部 Dock 四色格狀圖示，即可開啟跟隨主題配色的超大圖示啟動器（**常用 Apps**、**遊戲模式**、**掌機快控** 三個分頁）。支援直接觸控或純手把操作（方向鍵／左搖桿移動、`A`/`Enter` 執行、`X`/`Tab` 切頁、`B`/`Esc` 關閉）。
+- **`rp6-gaming-mode`**：一鍵進入 **Steam Big Picture**、**RetroArch** 或 **PPSSPP**，自動隱藏螢幕鍵盤、切為 `RP6 Nintendo Gamepad` 手把模式並開啟 `performance` 風扇曲線；結束後（或執行 `rp6-gaming-mode desktop`）自動還原原本的輸入與風扇模式。
+- **`rp6-ui-scale`**：免重登即時切換 `DSI-1` 縮放倍率 `1.5×`（`1280×720`）↔ `2.0×`（`960×540`）。
+
+<p align="center">
+  <img src="docs/images/rp6-launcher.png" width="760" alt="RP6 大圖示掌機啟動器">
+</p>
 
 ## 螢幕鍵盤（Squeekboard + Fcitx5）
 

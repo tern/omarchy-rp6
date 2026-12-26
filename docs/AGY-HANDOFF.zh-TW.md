@@ -110,6 +110,9 @@
      - 新增 [rp6-fand](../overlay/usr/local/sbin/rp6-fand)、[rp6-fan-mode](../overlay/usr/local/bin/rp6-fan-mode) 與 [rp6-fand.service](../overlay/etc/systemd/system/rp6-fand.service)，支援 `quiet` / `balanced`（預設）/ `performance` / `auto` 四檔、3°C 遲滯（彙整 `cpuss0..3`、`gpuss-0/1/2/7`、`cpu7-top` 最高溫）、≥85°C 強制高轉速，以及安全釋放（正常切回 `auto` 時對齊 DTS 階梯；異常退出或 ≥70°C 保底 PWM 220）。實機驗證：`performance` `pwm1=50` / `1627 RPM`、`auto`（42.6°C）立即降至 `pwm1=0` / `117 RPM` 減速中、`balanced`（42.2°C）`0 RPM` /（45.7°C）`pwm1=75` / `498 RPM`。
      - 已安裝 `zram-generator 1.2.1-1`（由 `omarchy-settings` 的 `90-omarchy.conf` 提供 `5.6G` `lzo-rle`、`priority=100`、`discard=pages`），並套用 [99-rp6-zram.conf](../overlay/etc/sysctl.d/99-rp6-zram.conf)（`vm.swappiness=180`、`vm.page-cluster=0`）。
      - 已部署 [50-rp6-size.conf](../overlay/etc/systemd/journald.conf.d/50-rp6-size.conf)（`SystemMaxUse=64M`、`RuntimeMaxUse=32M`、`MaxRetentionSec=14day`），日誌容量由 `102M` 縮減至 `61.3M`。
+   - **大圖示掌機啟動器與遊戲模式 — 已驗證（2026-12-26）**：
+     - 新增 Omarchy 原生外掛 `rp6.launcher`（位於 `overlay/usr/local/share/rp6/plugins/rp6.launcher/`，部署時複製為一般檔案至 `~/.config/omarchy/plugins/rp6.launcher/`），綁定 `SUPER + SHIFT + L`、加入頂部列並釘選於 Dock（`rp6-launcher.desktop`）。通過 `omarchy-plugin-validate` 與 `omarchy-agent-look-plugin`（0 錯誤），並以 `grim` 實機截圖確認排版（`docs/images/rp6-launcher.png`）。
+     - 新增 [rp6-gaming-mode](../overlay/usr/local/bin/rp6-gaming-mode)（`steam` Big Picture / `retroarch` / `ppsspp` 全螢幕啟動，自動隱藏 OSK、切 `gamepad` 與 `performance` 風扇並於退出時還原）、[rp6-launcher-toggle](../overlay/usr/local/bin/rp6-launcher-toggle) 與 [rp6-ui-scale](../overlay/usr/local/bin/rp6-ui-scale)（實測 `DSI-1` `1.5×` ↔ `2.0×` 即時切換正常）。
    - **尚未完成**：選配修正 Squeekboard 英文模式在 `fcitx5` 運作時的 `Shift` 大寫輸出，以及實機確認 `rp6-screen-off` 按鍵／搖桿喚醒手感與 `rp6-backlight.service` 跨重開機亮度恢復。
 3. 外接擴充與遊戲 — **FEX Turnip Vulkan 與模擬器已驗證；遊戲啟動與有線周邊待實測**（2026-12-26）：
    - 已安裝：`steam 1.0.0.87-4`、`fex-emu` / `fex-emu-steam 2611.1.r20261207.f6abfc287b-2`、`retroarch 1.22.2-6` 與 `ppsspp 1.20.4-4`。

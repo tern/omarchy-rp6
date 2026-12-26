@@ -32,8 +32,18 @@ The chassis is the gray RP6 front view, with the D-pad on top and colored face b
 | Power / Thermals / Backlight | ✅ Working | `upower` (`qcom-battmgr-bat`), `omarchy-power-profiles-daemon`, `pwmfan`, `brightnessctl` (panel and RGB stick LEDs) |
 | Full Desktop | ✅ Working | `omarchy 4.6.3-1` + `greetd` (`graphical.target` autologin on `tty1`) + `Quickshell` (top bar, App Grid dock, `.webp` wallpaper), `0` failed system/user units, no polkit prompts |
 | microSD Expansion | ✅ Working | `19-phase4-expand-rootfs.sh` verified online expansion of `OMARCHY_ROOT` (ext4) to the full 1 TB microSD capacity (`953.1 GiB` / `895 GiB` available) |
-| Handheld UX / Suspend | ✅ Phase 4B | `s2idle`, desktop sticks/face buttons/right-stick toggle, themed Squeekboard + Fcitx5 OSK (EN / Zhuyin / Array 30, split & centered), `rp6-screen-off`, `rp6-backlight.service`, `rp6-mirror` (`wayvnc`), `rp6-fand` / `rp6-fan-mode` fan curves (`quiet`/`balanced`/`performance`/`auto`), `zram-generator` (`5.6G` `lzo-rle`), and `journald` cap (`64M` / `14day`) are verified. Desktop mode maps M1 to `Super+Ctrl+T` and M2 to `Super+Alt+W` (cycle workspaces 1–5); Gamepad mode preserves M2 as `RightPaddle1` |
+| Handheld UX / Suspend | ✅ Phase 4B | `s2idle`, desktop sticks/face buttons/right-stick toggle, themed Squeekboard + Fcitx5 OSK (EN / Zhuyin / Array 30, split & centered), `rp6.launcher` big-icon touch/gamepad hub (`SUPER+SHIFT+L`, bar + dock), `rp6-gaming-mode` (`steam`/`retroarch`/`ppsspp`), `rp6-ui-scale` (`1.5×`/`2.0×`), `rp6-screen-off`, `rp6-backlight.service`, `rp6-mirror` (`wayvnc`), `rp6-fand` / `rp6-fan-mode` fan curves, `zram-generator` (`5.6G` `lzo-rle`), and `journald` cap (`64M` / `14day`) are verified. Desktop mode maps M1 to `Super+Ctrl+T` and M2 to `Super+Alt+W` (cycle workspaces 1–5); Gamepad mode preserves M2 as `RightPaddle1` |
 | External Expansion / Gaming | 🚧 Phase 4 | `steam`, `fex-emu`, `fex-emu-steam`, `retroarch`, and `ppsspp` are installed. `rp6-fex-mesa.service` mounts an x86_64/i686 Turnip + Freedreno overlay over `fex-emu-rootfs-arch` so `FEXBash vulkaninfo` exposes `Turnip Adreno (TM) 740` (Mesa `26.3.1`). Built-in mic verified (`peak=19143/32767`). Game launch, DP Alt Mode, DP0 audio, and 3.5mm headset are not verified |
+
+## Handheld Big-Icon Launcher & Gaming Mode
+
+- **`rp6.launcher` (Omarchy Shell Plugin)**: Press `SUPER + SHIFT + L`, tap the gamepad icon on the top bar, or tap the 4-tile icon on the dock to open the theme-synced big-icon overlay (`Apps`, `Gaming`, and `Controls` tabs). Navigate with D-Pad / left stick, `A`/`Enter` to launch, `X`/`Tab` to switch tabs, `B`/`Esc` to close, or tap directly.
+- **`rp6-gaming-mode`**: One-tap launcher for **Steam Big Picture**, **RetroArch**, and **PPSSPP** that hides the OSK, switches InputPlumber to `RP6 Nintendo Gamepad`, sets `rp6-fan-mode performance`, and restores your previous desktop/fan mode on exit (or via `rp6-gaming-mode desktop`).
+- **`rp6-ui-scale`**: Instantly toggles `DSI-1` between `1.5×` (`1280×720`) and `2.0×` (`960×540`) without disturbing rotation.
+
+<p align="center">
+  <img src="docs/images/rp6-launcher.png" width="760" alt="RP6 big-icon handheld launcher overlay">
+</p>
 
 ## On-Screen Keyboard (Squeekboard + Fcitx5)
 
