@@ -92,7 +92,7 @@
 2. 掌机操作体验优化：
    - **休眠与唤醒（`s2idle`）— 已在真机验证通过（2026-12-24）**：定位到 SM8550 在 `s2idle` 下进入 `cpuidle/state1`（`cpu-sleep-*-0` PSCI/RPMh 深睡）会导致卡死或重启；已新增 [rp6-s2idle-cpuidle](../overlay/usr/lib/systemd/system-sleep/rp6-s2idle-cpuidle) 在 `pre`/`post` 休眠期间暂时切换 `state1`，并新增 [50-rp6-suspend.rules](../configs/polkit/50-rp6-suspend.rules) 允许 `wheel` 经 SSH 免密码执行 `systemctl suspend`。已完成 SSH 休眠与电源键唤醒实测（唤醒后 `state1/disable` 自动恢复为 `0`）。
    - **桌面操作 — 已在真机确认（2026-12-24）**：摇杆、面键、右摇杆点击双向切换桌面／手柄，以及蓝色 X 关闭当前窗口（`Super+W`）都已由用户确认。Hyprland 登录时执行 `rp6-input-mode desktop`；开机 `b100a47d` 保持在 **RP6 Desktop**，没有回到 InputPlumber 的空白 Default。
-   - **背面按键 — 已在设备上，M2 尚无快捷键**：`patches/kernel/0007-arm64-dts-qcom-rp6-add-back-paddle-keys.patch` 把 M1/M2 做成 gpio-keys（GPIO 57 `BTN_Z`、GPIO 58 `BTN_C`）。正在运行的 DTB 已有这两个节点。桌面配置把 M1 对应到 `Super+Ctrl+T`。M2 目前只送出 `RightPaddle1`。
+   - **背面按键 — M1/M2 已于 Desktop 模式绑定**：`patches/kernel/0007-arm64-dts-qcom-rp6-add-back-paddle-keys.patch` 把 M1/M2 做成 gpio-keys（GPIO 57 `BTN_Z`、GPIO 58 `BTN_C`）。正在运行的 DTB 已有这两个节点。Desktop 模式把 M1 对应到 `Super+Ctrl+T`、M2（`RightPaddle1`）对应到 `Super+Alt+W`（循环切换当前屏幕的工作区 1–5）；Gamepad 模式保留 M2 为 `RightPaddle1`。
    - **Dock 关闭屏幕（`rp6-screen-off`）— 已部署并通过 DPMS 测试（2026-12-26，`37099bc`）**：已固定于 Omarchy Dock；运行期临时停用触控、取得 ScreenSaver idle/lock inhibit、通过 `hl.dsp.dpms` 搭配 `set_dpms_with_retry()`（5×150 ms）关闭 `DSI-1`，并于按键按下或摇杆移动时唤醒（支持桌面与手柄模式）。自动化 DPMS 关／开循环已验证；真机按键／摇杆唤醒手感待确认。
    - **启动速度优化 — 已验证（2026-12-26，`ad0d127`）**：GRUB `timeout=1`（真机 `/boot/EFI/BOOT/grub.cfg` SHA-256 为 `248d217e8d54cf2fdb6b4d2b22fd10cbdd9bca2c5a11b6dcca680220b1fe2478`）、`zstd` initramfs（`zz-rp6-hooks.conf`）、`/boot` `x-systemd.automount`，并将 `rp6-usb-gadget.service` 移出 `Before=network.target sshd.service`。重启验证 `graphical.target` 由 `10.4s` 降至 `8.4s`（总启动约 `22.1s → 19.2s`）。
    - **屏幕键盘与触控选字栏 — 已在 Firefox 真机验证（2026-12-26，`37099bc`、`7c98c13`、`795eb94`）**：
@@ -105,7 +105,7 @@
    - **背光亮度持久化（`rp6-backlight.service`）— 已验证（2026-12-26）**：已 mask 开机早期会返回 `EINVAL` 的 `systemd-backlight@backlight:ae94000.dsi.0.service`；新增绑定 `graphical-session.target` 的 `rp6-backlight` user 服务与 `90-rp6-backlight.rules`（赋予 `video` 组写入权限）。保存／恢复循环已验证且 `systemctl --failed` 为 **0**；跨重启亮度恢复待真机确认。
    - **启动日志清理 — 已验证（2026-12-26）**：以 `60-rp6-io-scheduler.rules` 搭配 pacman `NoExtract` 取代 `60-omarchy-io-scheduler.rules`，跳过内部 UFS（`*ufshc*`）共享 tagset 的 `EBUSY` 错误并保留 `mmcblk0` 使用 `kyber`；新增 `90-rp6-iio.rules`（将 `spmi-adc5-gen3` PMIC ADC 标记为 `ID_INPUT=0`），消除 InputPlumber 30 次重试超时警告。
    - **省电启动参数评估（2026-12-26）**：目前维持 `configs/grub-rp6.cfg` 中的 `clk_ignore_unused pd_ignore_unused regulator_ignore_unused`（`gcc-sm8550` / `gpu_cc-sm8550` 仍因 `3d6a000.gmu` 维持 `sync_state()` pending，且 `1c00000.pcie`、`wcn7850-pmu`、`3d00000.gpu` 使用 dummy regulator）。
-   - **尚未完成**：调整风扇曲线（已有 `rp6-fan-status`，曲线还没调）、设置 M2 快捷键、确认是否启用 `zram-generator`（目前 `Swap: 0B`），以及选配修复英文模式 `Shift` 大写输出。
+   - **尚未完成**：调整风扇曲线（已有 `rp6-fan-status`，曲线还没调）、确认是否启用 `zram-generator`（目前 `Swap: 0B`），以及选配修复英文模式 `Shift` 大写输出。
 3. 外接扩展与游戏 — **软件包已装，游玩与周边尚未验证**（2026-12-25 经 USB 检查）：
    - 已安装：`steam` 1.0.0.87-4、`fex-emu` 与 `fex-emu-steam` 2611.1.r20261207.f6abfc287b-2。尚未安装 RetroArch 与 PPSSPP（还没跑 `21-phase4-steam-fex.sh --with-emulators`）。没有游戏启动记录。
    - 尚未执行：`22-phase4-verify-peripherals.sh` 的 USB-C DP Alt Mode、DP0 音频，以及 3.5mm 耳机／麦克风测试。

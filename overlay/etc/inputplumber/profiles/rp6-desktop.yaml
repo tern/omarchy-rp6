@@ -159,6 +159,16 @@ mapping:
       - keyboard: KeyLeftCtrl
       - keyboard: KeyT
 
+  # Back-right paddle (M2, BTN_C) -> Super + Alt + W (cycle workspaces 1-5)
+  - name: Right Back Cycle Workspaces 1-5
+    source_event:
+      gamepad:
+        button: RightPaddle1
+    target_events:
+      - keyboard: KeyLeftMeta
+      - keyboard: KeyLeftAlt
+      - keyboard: KeyW
+
   # Utility & editing keys
   - name: Start Enter
     source_event:

@@ -2,6 +2,33 @@
 o.bind("SUPER + SHIFT + K", "Toggle on-screen keyboard", "rp6-osk-toggle")
 o.bind("SUPER + SHIFT + G", "Toggle gamepad/desktop input mode", "rp6-input-mode toggle")
 
+-- Cycle workspaces 1-5 on the focused monitor (triggered by back-right paddle M2).
+local function rp6_cycle_workspaces_1_to_5()
+  local monitor = hl.get_active_monitor()
+  local ws = (monitor and monitor.active_workspace) or hl.get_active_workspace()
+  local slots = (o.workspaces and o.workspaces.slots) or 10
+  local id = ws and ws.id or 0
+  local next_slot = 1
+  if id >= 1 then
+    local slot = ((id - 1) % slots) + 1
+    if slot >= 1 and slot < 5 then
+      next_slot = slot + 1
+    end
+  end
+
+  if o.workspaces and o.workspaces.focus then
+    o.workspaces.focus(next_slot)()
+  else
+    hl.dispatch(hl.dsp.focus({ workspace = tostring(next_slot) }))
+  end
+end
+
+o.rp6_cycle_workspaces_1_to_5 = rp6_cycle_workspaces_1_to_5
+if o.bind_expressions then
+  o.bind_expressions[rp6_cycle_workspaces_1_to_5] = "o.rp6_cycle_workspaces_1_to_5()"
+end
+o.bind("SUPER + ALT + W", "Cycle workspaces 1-5", rp6_cycle_workspaces_1_to_5)
+
 -- Keep Squeekboard and its touch candidate bar usable above lock screen if needed.
 hl.layer_rule({ match = { namespace = "^osk$" }, above_lock = 2 })
 hl.layer_rule({ match = { namespace = "^rp6-ime-candidates$" }, above_lock = 2 })

@@ -32,7 +32,7 @@ The chassis is the gray RP6 front view, with the D-pad on top and colored face b
 | Power / Thermals / Backlight | ✅ Working | `upower` (`qcom-battmgr-bat`), `omarchy-power-profiles-daemon`, `pwmfan`, `brightnessctl` (panel and RGB stick LEDs) |
 | Full Desktop | ✅ Working | `omarchy 4.6.3-1` + `greetd` (`graphical.target` autologin on `tty1`) + `Quickshell` (top bar, App Grid dock, `.webp` wallpaper), `0` failed system/user units, no polkit prompts |
 | microSD Expansion | ✅ Working | `19-phase4-expand-rootfs.sh` verified online expansion of `OMARCHY_ROOT` (ext4) to the full 1 TB microSD capacity (`953.1 GiB` / `895 GiB` available) |
-| Handheld UX / Suspend | 🚧 Phase 4 | `s2idle`, desktop sticks/face buttons/right-stick toggle, themed Squeekboard + Fcitx5 OSK (EN / Zhuyin / Array 30, split & centered), `rp6-screen-off` dock toggle, and opt-in `rp6-mirror` (`wayvnc`) are verified. M1 sends `Super+Ctrl+T`; M2 hotkey and fan curve are still open |
+| Handheld UX / Suspend | 🚧 Phase 4 | `s2idle`, desktop sticks/face buttons/right-stick toggle, themed Squeekboard + Fcitx5 OSK (EN / Zhuyin / Array 30, split & centered), `rp6-screen-off` dock toggle, and opt-in `rp6-mirror` (`wayvnc`) are verified. Desktop mode maps M1 to `Super+Ctrl+T` and M2 to `Super+Alt+W` (cycle workspaces 1–5); Gamepad mode preserves M2 as `RightPaddle1`. Fan curve is still open |
 | External Expansion / Gaming | 🚧 Phase 4 | `steam`, `fex-emu`, and `fex-emu-steam` are installed. Game launch, DP Alt Mode, DP0 audio, and the 3.5mm headset/mic are not verified |
 
 ## On-Screen Keyboard (Squeekboard + Fcitx5)

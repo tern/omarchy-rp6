@@ -32,7 +32,7 @@
 | 电源／温控／背光 | ✅ 正常 | `upower`（`qcom-battmgr-bat`）、`omarchy-power-profiles-daemon`、`pwmfan`、`brightnessctl`（屏幕与 RGB 摇杆灯） |
 | 完整桌面 | ✅ 正常 | `omarchy 4.6.3-1` + `greetd`（`graphical.target` 自动登录 `tty1`）+ `Quickshell`（顶部状态栏、App Grid dock、`.webp` 壁纸），system/user failed units 均为 `0`，无 polkit 弹窗 |
 | microSD 扩容 | ✅ 正常 | `19-phase4-expand-rootfs.sh` 已验证在线扩展 `OMARCHY_ROOT`（ext4）至 1 TB microSD 完整容量（`953.1 GiB` / `895 GiB` 可用） |
-| 掌机 UX / 休眠 | 🚧 Phase 4 | 已验证 `s2idle`、桌面摇杆／面键／右摇杆切换、主题化 Squeekboard + Fcitx5 屏幕键盘（英文／注音／行列30，双手分栏与居中）、`rp6-screen-off` Dock 关屏与按需启用的 `rp6-mirror`（`wayvnc`）。M1 送 `Super+Ctrl+T`；M2 快捷键与风扇曲线仍待做 |
+| 掌机 UX / 休眠 | 🚧 Phase 4 | 已验证 `s2idle`、桌面摇杆／面键／右摇杆切换、主题化 Squeekboard + Fcitx5 屏幕键盘（英文／注音／行列30，双手分栏与居中）、`rp6-screen-off` Dock 关屏与按需启用的 `rp6-mirror`（`wayvnc`）。Desktop 模式 M1 送 `Super+Ctrl+T`、M2 送 `Super+Alt+W`（循环切换工作区 1–5）；Gamepad 模式保留 M2 为 `RightPaddle1`。风扇曲线仍待做 |
 | 外接扩展 / 游戏 | 🚧 Phase 4 | 已安装 `steam`、`fex-emu`、`fex-emu-steam`。游戏启动、DP Alt Mode、DP0 音频与 3.5mm 耳机／麦克风尚未验证 |
 
 ## 屏幕键盘（Squeekboard + Fcitx5）
