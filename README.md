@@ -16,7 +16,7 @@ Hardware verification & handoff notes: [docs/AGY-HANDOFF.md](docs/AGY-HANDOFF.md
 
 The chassis is the gray RP6 front view, with the D-pad on top and colored face buttons. The screen is a `grim` capture from this unit at 22:23 on 2026-12-24.
 
-## Hardware Verification Status (2026-12-24, Phases 1–4A Passed)
+## Hardware Verification Status (2026-12-26, Phases 1–4A Passed; Phase 4B Active)
 
 | Subsystem | Status | Notes |
 |---|---|---|
@@ -66,40 +66,62 @@ The chassis is the gray RP6 front view, with the D-pad on top and colored face b
   7. `0007-arm64-dts-qcom-rp6-add-back-paddle-keys.patch` — Expose M1/M2 as gpio-keys, matching Armada OS
   - Panel rails in `qcs8550-retroidpocket-rp6.dts` stay without `regulator-boot-on`, so a cold boot still power-cycles the panel. Patch 0007 only adds the back-paddle gpio-keys.
 - **Audio**: `RetroidPocket/audioreach-topology` (`retroidpocket/v1.0.5`) builds `SM8550-RetroidPocket-I2S-tplg.bin` + SM8550 RetroidPocket UCM2 configs from `RetroidPocket/alsa-ucm-conf` (`retroidpocket/v1.2.16`); `snd-soc-aw88166` is loaded via `/etc/modules-load.d/rp6-audio.conf`.
-- **Omarchy boot protection**: `/etc/pacman.d/hooks/90-omarchy-boot-splash.hook` and `91-omarchy-initcpio-rebuild.hook` are masked to `/dev/null`, and `overlay/etc/mkinitcpio.conf.d/zz-rp6-hooks.conf` pins `HOOKS` and `COMPRESSION="gzip"` to prevent overwriting the RP6 GRUB/initramfs.
+- **Omarchy boot protection**: `/etc/pacman.d/hooks/90-omarchy-boot-splash.hook` and `91-omarchy-initcpio-rebuild.hook` are masked to `/dev/null`, and `overlay/etc/mkinitcpio.conf.d/zz-rp6-hooks.conf` pins `HOOKS` and `COMPRESSION="zstd"` to prevent overwriting the RP6 GRUB/initramfs.
 
 ## Repository Structure
 
 ```text
 omarchy-rp6/
+├── .github/workflows/lint.yml         # CI checks for scripts, configs, PKGBUILDs, and firmware guards
 ├── docs/
 │   ├── AGY-HANDOFF*.md                # Hardware verification log and development handoff (en / zh-TW / zh-CN)
 │   ├── omarchy-rp6-porting-plan*.md   # Full porting plan (en / zh-TW / zh-CN)
 │   ├── rp6-live-probe.txt             # Read-only probe dump from stock / Armada OS
-│   └── images/                        # rp6-omarchy.png & rp6-osk-{split,center}-{en,zhuyin,array}.png
+│   └── images/                        # rp6-omarchy.png, rp6-osk-{split,center}-{en,zhuyin,array}.png, rp6-osk-candidates-{zhuyin,array}.png
 ├── configs/
 │   ├── grub-rp6.cfg                   # Non-destructive UEFI GRUB config (with Safe Debug)
 │   ├── hyprland-rp6.lua               # Phase 2 standalone Hyprland 0.57+ Lua config
 │   ├── kernel-rp6.fragment            # RP6 / QCS8550 Kconfig fragment
 │   ├── mkinitcpio-rp6.conf            # Required initramfs modules
 │   ├── pacman-rp6-edge.conf           # Omarchy aarch64 edge repository config
-│   ├── omarchy-hypr/                  # Omarchy 4.6.3 handheld overrides (monitors/input/looknfeel.lua)
-│   └── polkit/
-│       └── 50-rp6-networkmanager.rules # Allow wheel to manage NetworkManager (kept outside overlay to preserve 0750 root:polkitd)
+│   ├── omarchy-hypr/                  # Omarchy 4.6.3 handheld overrides (monitors/input/looknfeel/autostart/bindings.lua)
+│   └── polkit/                        # Polkit rules (kept outside overlay to preserve 0750 root:polkitd)
+│       ├── 50-rp6-networkmanager.rules # Allow wheel to manage NetworkManager
+│       └── 50-rp6-suspend.rules        # Allow wheel to suspend via systemd
 ├── overlay/
 │   ├── etc/greetd/config.toml         # greetd autologin template (actual user filled in by script)
+│   ├── etc/inputplumber/              # RP6 device config and desktop/gamepad profiles
 │   ├── etc/mkinitcpio.conf.d/zz-rp6-hooks.conf
 │   ├── etc/modules-load.d/rp6-audio.conf
-│   ├── etc/systemd/system/rp6-bt-bdaddr.service
-│   ├── etc/systemd/system/rp6-usb-gadget.service
+│   ├── etc/nftables.d/rp6-mirror-only.nft # Restrict wayvnc TCP/5900 to USB-C and Tailscale
+│   ├── etc/systemd/sleep.conf.d/10-rp6-s2idle.conf
+│   ├── etc/systemd/system/
+│   │   ├── rp6-bt-bdaddr.service
+│   │   ├── rp6-mirror-firewall.service
+│   │   └── rp6-usb-gadget.service
+│   ├── etc/systemd/user/
+│   │   ├── rp6-backlight.service
+│   │   └── rp6-ime-candidates.service
 │   ├── etc/systemd/zram-generator.conf
-│   ├── etc/udev/rules.d/99-rp6-gamepad.rules
-│   └── usr/local/sbin/
-│       ├── rp6-bt-bdaddr.sh           # Generate persistent locally administered BD_ADDR for WCN7850 hci0 (with retry)
-│       └── rp6-usb-gadget.sh          # Set up USB-C ECM debug interface (172.16.42.1/24)
-├── patches/kernel/                    # 6 hardware-verified kernel patches for RP6
+│   ├── etc/tmpfiles.d/10-rp6-s2idle.conf
+│   ├── etc/udev/rules.d/
+│   │   ├── 60-rp6-io-scheduler.rules
+│   │   ├── 90-rp6-backlight.rules
+│   │   ├── 90-rp6-iio.rules
+│   │   └── 99-rp6-gamepad.rules
+│   ├── usr/lib/systemd/system-sleep/
+│   │   └── rp6-s2idle-cpuidle         # Disable cpuidle state1 across s2idle suspend/resume
+│   ├── usr/local/bin/                 # Handheld helpers (rp6-backlight, rp6-fan-status, rp6-ime-*, rp6-input-mode, rp6-keyboard-theme, rp6-mirror, rp6-osk-*, rp6-screen-off)
+│   ├── usr/local/sbin/
+│   │   ├── rp6-bt-bdaddr.sh           # Generate persistent locally administered BD_ADDR for WCN7850 hci0 (with retry)
+│   │   └── rp6-usb-gadget.sh          # Set up USB-C ECM debug interface (172.16.42.1/24)
+│   └── usr/local/share/
+│       ├── applications/rp6-screen-off.desktop
+│       ├── icons/rp6-screen-off.svg
+│       └── rp6/                       # Theme hook, Rime Zhuyin config, and 12 Squeekboard layouts
+├── patches/kernel/                    # 7 hardware-verified kernel patches for RP6
 ├── pkgbuilds/
-│   ├── linux-omarchy-rp6/PKGBUILD
+│   ├── linux-omarchy-rp6/             # PKGBUILD + symlinks to kernel-rp6.fragment & patches/kernel/*
 │   └── rp6-audio-config/PKGBUILD
 └── scripts/
     ├── 00-probe-rp6.sh                # Read-only probe of running Armada OS (ssh rp6)

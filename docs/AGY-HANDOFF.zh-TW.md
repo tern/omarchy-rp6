@@ -41,12 +41,12 @@
 | 音訊 | `snd-soc-aw88166`（`/etc/modules-load.d/rp6-audio.conf`）自動綁定 I2C `1-0034` / `1-0035`，`SM8550-RetroidPocket-I2S` + PipeWire / WirePlumber + RTKit 開機自動就緒（雙喇叭 440Hz 實聽通過、耳機與內建麥克風已註冊） |
 | 藍牙 5.4 | `rp6-bt-bdaddr.service`（含 25s mgmt index 重試）開機自動設定 `hci0` 為固定本地管理位址 `02:52:50:XX:YY:ZZ`（由 `/sys/devices/soc0/serial_number` 雜湊產生），`Powered: yes`，`bt-agent.service` active |
 | 電源、溫控與輸入 | `upower`（`qcom-battmgr-bat` 6000mAh，42%／3.79V／33°C）、`omarchy-power-profiles-daemon`（`performance` / `balanced`）、`pwmfan`（`hwmon47` / `cooling_device4`）、`brightnessctl`（`ae94000.dsi.0` + `htr3212` RGB）、音量／亮度實體鍵 |
-| 開機與套件保護 | `/etc/pacman.d/hooks/90-omarchy-boot-splash.hook` 與 `91-omarchy-initcpio-rebuild.hook` 遮蔽至 `/dev/null`、`/etc/mkinitcpio.conf.d/zz-rp6-hooks.conf` 鎖定 `HOOKS` 與 `COMPRESSION="gzip"`、`/etc/polkit-1/rules.d/50-rp6-networkmanager.rules`（保留 `0750 root:polkitd`）、`/boot/EFI/BOOT/grub.cfg` SHA-256 全程未改動 |
+| 開機與套件保護 | `/etc/pacman.d/hooks/90-omarchy-boot-splash.hook` 與 `91-omarchy-initcpio-rebuild.hook` 遮蔽至 `/dev/null`、`/etc/mkinitcpio.conf.d/zz-rp6-hooks.conf` 鎖定 `HOOKS` 與 `COMPRESSION="zstd"`、`/etc/polkit-1/rules.d/50-rp6-networkmanager.rules`（保留 `0750 root:polkitd`）、`/boot/EFI/BOOT/grub.cfg` SHA-256 全程未改動 |
 | 補齊執行期套件 | `qt6-imageformats`（`.webp` 桌布）、`bluez-tools`（`bt-agent`）、`omarchy-power-profiles-daemon`、`python-gobject`（`screensaver.py`） |
 
 ## 已持久化的核心補丁與映像資訊
 
-所有 6 份驗證過的核心補丁已匯出至 `patches/kernel/`，並由 [02-build-kernel.sh](../scripts/02-build-kernel.sh) 在建置時自動冪等套用（`git apply --reverse --check`）：
+所有 7 份驗證過的核心補丁已匯出至 `patches/kernel/`，並由 [02-build-kernel.sh](../scripts/02-build-kernel.sh) 在建置時自動冪等套用（`git apply --reverse --check`）：
 
 1. `0001-iommu-arm-smmu-qcom-add-sm8550-mdss-identity-domain.patch` — 加入 `qcom,sm8550-mdss` 至 `qcom_smmu_client_of_match`，避開 `15000000.iommu` `SID=0x1c00` context fault。
 2. `0002-clk-qcom-dispcc-sm8550-enable-parent-for-mdp-rcg.patch` — Armada/ROCKNIX `0002`：`disp_cc_mdss_mdp_clk_src` 啟用 `CLK_OPS_PARENT_ENABLE`。
@@ -54,8 +54,9 @@
 4. `0004-drm-msm-dsi-reparent-byte-pixel-src-to-xo-on-disable.patch` — Armada/ROCKNIX `0048`：DSI 關閉時將 byte/pixel 時脈源切回 XO。
 5. `0005-drm-msm-dsi-phy-7nm-init-pll-system-muxes-on-enable.patch` — **關鍵修復（Armada `0048b`，修 Linux 7.3 回歸 `cb55f39bf7b1`）**：在 `dsi_7nm_phy_enable()` 設定 `pll->pll_enable_cnt = 1` 時寫入 `REG_DSI_7nm_PHY_PLL_SYSTEM_MUXES = 0xc0` 並 `ndelay(250)`。
 6. `0006-drm-panel-vtdr6130-align-rp6-init-with-armada.patch` — 對齊 Armada 的 RP6 Visionox VTDR6130 初始化序列、延遲與 `MIPI_DSI_MODE_LPM`。
+7. `0007-arm64-dts-qcom-rp6-add-back-paddle-keys.patch` — 比照 Armada OS，將背面 M1/M2 按鍵註冊為 `gpio-keys`（GPIO 57 `BTN_Z`、GPIO 58 `BTN_C`）。
 
-> `qcs8550-retroidpocket-rp6.dts` 維持上游 `RetroidPocket/linux` 原貌（已移除暫存的 `0007` patch，不在 `vdd_disp_1v8` / `vdd_disp_2v8` 加上 `regulator-boot-on`），讓 `regulator-fixed` 在 `msm_dpu` 首次啟用前能完整斷電重置面板電源，冷開機即可直接點亮螢幕，無需手動執行 DPMS off→on。
+> `qcs8550-retroidpocket-rp6.dts` 的面板供電（`vdd_disp_1v8` / `vdd_disp_2v8`）維持不加 `regulator-boot-on`，讓 `regulator-fixed` 在 `msm_dpu` 首次啟用前能完整斷電重置面板電源，冷開機即可直接點亮螢幕，無需手動執行 DPMS off→on；現行 `0007` 補丁僅新增背面按鍵 `gpio-keys` 節點。
 
 此外，[kernel-rp6.fragment](../configs/kernel-rp6.fragment) 已將 `CONFIG_DRM_MSM`、`CONFIG_DRM_PANEL_VISIONOX_VTDR6130` 與 `CONFIG_QRTR` / `CONFIG_QCOM_PD_MAPPER` 等完整相依鏈編入核心（`=y`），讓 `msm_dpu` 於 `t=0.717s` 提早綁定，同時維持 `CONFIG_IOMMU_DEFAULT_DMA_STRICT=y`。
 

@@ -41,12 +41,12 @@
 | Audio | `snd-soc-aw88166` (`/etc/modules-load.d/rp6-audio.conf`) auto-binds I2C `1-0034` / `1-0035`; `SM8550-RetroidPocket-I2S` + PipeWire / WirePlumber + RTKit ready automatically at boot (stereo speakers verified by ear with 440 Hz tone; headset and built-in mic registered) |
 | Bluetooth 5.4 | `rp6-bt-bdaddr.service` (with 25s mgmt index retry) sets `hci0` at boot to a persistent locally administered address `02:52:50:XX:YY:ZZ` (hashed from `/sys/devices/soc0/serial_number`), `Powered: yes`, `bt-agent.service` active |
 | Power, Thermals & Input | `upower` (`qcom-battmgr-bat` 6000mAh, 42% / 3.79V / 33°C), `omarchy-power-profiles-daemon` (`performance` / `balanced`), `pwmfan` (`hwmon47` / `cooling_device4`), `brightnessctl` (`ae94000.dsi.0` + `htr3212` RGB), hardware volume/brightness keys |
-| Boot & Package Protection | `/etc/pacman.d/hooks/90-omarchy-boot-splash.hook` and `91-omarchy-initcpio-rebuild.hook` masked to `/dev/null`, `/etc/mkinitcpio.conf.d/zz-rp6-hooks.conf` pins `HOOKS` and `COMPRESSION="gzip"`, `/etc/polkit-1/rules.d/50-rp6-networkmanager.rules` (keeping `0750 root:polkitd`), `/boot/EFI/BOOT/grub.cfg` SHA-256 unchanged throughout |
+| Boot & Package Protection | `/etc/pacman.d/hooks/90-omarchy-boot-splash.hook` and `91-omarchy-initcpio-rebuild.hook` masked to `/dev/null`, `/etc/mkinitcpio.conf.d/zz-rp6-hooks.conf` pins `HOOKS` and `COMPRESSION="zstd"`, `/etc/polkit-1/rules.d/50-rp6-networkmanager.rules` (keeping `0750 root:polkitd`), `/boot/EFI/BOOT/grub.cfg` SHA-256 unchanged throughout |
 | Added Runtime Packages | `qt6-imageformats` (`.webp` wallpaper), `bluez-tools` (`bt-agent`), `omarchy-power-profiles-daemon`, `python-gobject` (`screensaver.py`) |
 
 ## Persisted Kernel Patches & Image Details
 
-All 6 verified kernel patches are exported under `patches/kernel/` and applied idempotently by [02-build-kernel.sh](../scripts/02-build-kernel.sh) during builds (`git apply --reverse --check`):
+All 7 verified kernel patches are exported under `patches/kernel/` and applied idempotently by [02-build-kernel.sh](../scripts/02-build-kernel.sh) during builds (`git apply --reverse --check`):
 
 1. `0001-iommu-arm-smmu-qcom-add-sm8550-mdss-identity-domain.patch` — Add `qcom,sm8550-mdss` to `qcom_smmu_client_of_match` to avoid the `15000000.iommu` `SID=0x1c00` context fault.
 2. `0002-clk-qcom-dispcc-sm8550-enable-parent-for-mdp-rcg.patch` — Armada/ROCKNIX `0002`: enable `CLK_OPS_PARENT_ENABLE` on `disp_cc_mdss_mdp_clk_src`.
@@ -54,8 +54,9 @@ All 6 verified kernel patches are exported under `patches/kernel/` and applied i
 4. `0004-drm-msm-dsi-reparent-byte-pixel-src-to-xo-on-disable.patch` — Armada/ROCKNIX `0048`: reparent byte/pixel clock sources back to XO on DSI disable.
 5. `0005-drm-msm-dsi-phy-7nm-init-pll-system-muxes-on-enable.patch` — **Critical fix (Armada `0048b`, fixes Linux 7.3 regression `cb55f39bf7b1`)**: write `REG_DSI_7nm_PHY_PLL_SYSTEM_MUXES = 0xc0` and call `ndelay(250)` when `dsi_7nm_phy_enable()` sets `pll->pll_enable_cnt = 1`.
 6. `0006-drm-panel-vtdr6130-align-rp6-init-with-armada.patch` — Align RP6 Visionox VTDR6130 init sequence, delays, and `MIPI_DSI_MODE_LPM` with Armada.
+7. `0007-arm64-dts-qcom-rp6-add-back-paddle-keys.patch` — Register back paddles M1/M2 as `gpio-keys` (GPIO 57 `BTN_Z`, GPIO 58 `BTN_C`), matching Armada OS.
 
-> `qcs8550-retroidpocket-rp6.dts` remains identical to upstream `RetroidPocket/linux` (the temporary `0007` patch was removed so `vdd_disp_1v8` / `vdd_disp_2v8` do not carry `regulator-boot-on`), letting `regulator-fixed` fully power-cycle reset the panel before `msm_dpu` first enables it. Cold boots light up directly with no manual DPMS off→on toggle required.
+> Panel rails (`vdd_disp_1v8` / `vdd_disp_2v8`) in `qcs8550-retroidpocket-rp6.dts` remain without `regulator-boot-on`, letting `regulator-fixed` fully power-cycle reset the panel before `msm_dpu` first enables it. Cold boots light up directly with no manual DPMS off→on toggle required. Patch `0007` only adds the back-paddle `gpio-keys` nodes.
 
 Additionally, [kernel-rp6.fragment](../configs/kernel-rp6.fragment) builds `CONFIG_DRM_MSM`, `CONFIG_DRM_PANEL_VISIONOX_VTDR6130`, and the full dependency chain including `CONFIG_QRTR` / `CONFIG_QCOM_PD_MAPPER` into the kernel (`=y`) so `msm_dpu` binds early at `t=0.717s`, while keeping `CONFIG_IOMMU_DEFAULT_DMA_STRICT=y`.
 

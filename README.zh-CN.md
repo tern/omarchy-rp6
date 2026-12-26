@@ -16,7 +16,7 @@
 
 机身是灰色 RP6 正面照（十字键在上、右侧彩色按键）。屏幕是这台机器在 2026-12-24 22:23 的 `grim` 截图。
 
-## 真机验证状态（2026-12-24，Phase 1–4A 已通过）
+## 真机验证状态（2026-12-26，Phase 1–4A 已通过、Phase 4B 推进中）
 
 | 子系统 | 状态 | 备注 |
 |---|---|---|
@@ -66,40 +66,62 @@
   7. `0007-arm64-dts-qcom-rp6-add-back-paddle-keys.patch` — 比照 Armada OS，把 M1/M2 做成 gpio-keys
   - `qcs8550-retroidpocket-rp6.dts` 的面板电源仍不加 `regulator-boot-on`，冷启动一样会完整断电重置面板。0007 只加上背面按键的 gpio-keys。
 - **音频**：`RetroidPocket/audioreach-topology`（`retroidpocket/v1.0.5`）编译 `SM8550-RetroidPocket-I2S-tplg.bin` + `RetroidPocket/alsa-ucm-conf`（`retroidpocket/v1.2.16`）的 SM8550 RetroidPocket UCM2 配置；配合 `/etc/modules-load.d/rp6-audio.conf` 加载 `snd-soc-aw88166`。
-- **Omarchy 启动保护**：屏蔽 `/etc/pacman.d/hooks/90-omarchy-boot-splash.hook` 与 `91-omarchy-initcpio-rebuild.hook` 至 `/dev/null`，并以 `overlay/etc/mkinitcpio.conf.d/zz-rp6-hooks.conf` 锁定 `HOOKS` 与 `COMPRESSION="gzip"`，避免覆盖 RP6 GRUB／initramfs。
+- **Omarchy 启动保护**：屏蔽 `/etc/pacman.d/hooks/90-omarchy-boot-splash.hook` 与 `91-omarchy-initcpio-rebuild.hook` 至 `/dev/null`，并以 `overlay/etc/mkinitcpio.conf.d/zz-rp6-hooks.conf` 锁定 `HOOKS` 与 `COMPRESSION="zstd"`，避免覆盖 RP6 GRUB／initramfs。
 
 ## 目录结构
 
 ```text
 omarchy-rp6/
+├── .github/workflows/lint.yml         # 脚本、配置、PKGBUILD 与固件防护 CI 检查
 ├── docs/
 │   ├── AGY-HANDOFF*.md                # 真机验收记录与开发交接（英／繁／简）
 │   ├── omarchy-rp6-porting-plan*.md   # 完整移植规划书（英／繁／简）
 │   ├── rp6-live-probe.txt             # 原厂／Armada OS 只读探测记录
-│   └── images/                        # rp6-omarchy.png 与 rp6-osk-{split,center}-{en,zhuyin,array}.png
+│   └── images/                        # rp6-omarchy.png、rp6-osk-{split,center}-{en,zhuyin,array}.png 与 rp6-osk-candidates-{zhuyin,array}.png
 ├── configs/
 │   ├── grub-rp6.cfg                   # 无损 UEFI GRUB 配置（含 Safe Debug）
 │   ├── hyprland-rp6.lua               # Phase 2 独立 Hyprland 0.57+ Lua 配置
 │   ├── kernel-rp6.fragment            # RP6 / QCS8550 Kconfig 增补片段
 │   ├── mkinitcpio-rp6.conf            # initramfs 必备模块
 │   ├── pacman-rp6-edge.conf           # Omarchy aarch64 edge 软件源配置
-│   ├── omarchy-hypr/                  # Omarchy 4.6.3 掌机覆写（monitors/input/looknfeel.lua）
-│   └── polkit/
-│       └── 50-rp6-networkmanager.rules # 授权 wheel 管理 NetworkManager（不放 overlay 以保留 0750 root:polkitd）
+│   ├── omarchy-hypr/                  # Omarchy 4.6.3 掌机覆写（monitors/input/looknfeel/autostart/bindings.lua）
+│   └── polkit/                        # Polkit 规则（不放 overlay 以保留 0750 root:polkitd）
+│       ├── 50-rp6-networkmanager.rules # 授权 wheel 管理 NetworkManager
+│       └── 50-rp6-suspend.rules        # 授权 wheel 执行 systemd 休眠
 ├── overlay/
 │   ├── etc/greetd/config.toml         # greetd 自动登录模板（由脚本填充实际账号）
+│   ├── etc/inputplumber/              # RP6 设备定义与桌面／手柄配置
 │   ├── etc/mkinitcpio.conf.d/zz-rp6-hooks.conf
 │   ├── etc/modules-load.d/rp6-audio.conf
-│   ├── etc/systemd/system/rp6-bt-bdaddr.service
-│   ├── etc/systemd/system/rp6-usb-gadget.service
+│   ├── etc/nftables.d/rp6-mirror-only.nft # 限制 wayvnc TCP/5900 仅开放 USB-C 与 Tailscale
+│   ├── etc/systemd/sleep.conf.d/10-rp6-s2idle.conf
+│   ├── etc/systemd/system/
+│   │   ├── rp6-bt-bdaddr.service
+│   │   ├── rp6-mirror-firewall.service
+│   │   └── rp6-usb-gadget.service
+│   ├── etc/systemd/user/
+│   │   ├── rp6-backlight.service
+│   │   └── rp6-ime-candidates.service
 │   ├── etc/systemd/zram-generator.conf
-│   ├── etc/udev/rules.d/99-rp6-gamepad.rules
-│   └── usr/local/sbin/
-│       ├── rp6-bt-bdaddr.sh           # 为 WCN7850 hci0 生成固定本地管理 BD_ADDR（含重试）
-│       └── rp6-usb-gadget.sh          # 建立 USB-C ECM debug 接口（172.16.42.1/24）
-├── patches/kernel/                    # 6 份 RP6 真机验证内核补丁
+│   ├── etc/tmpfiles.d/10-rp6-s2idle.conf
+│   ├── etc/udev/rules.d/
+│   │   ├── 60-rp6-io-scheduler.rules
+│   │   ├── 90-rp6-backlight.rules
+│   │   ├── 90-rp6-iio.rules
+│   │   └── 99-rp6-gamepad.rules
+│   ├── usr/lib/systemd/system-sleep/
+│   │   └── rp6-s2idle-cpuidle         # s2idle 休眠／唤醒期间暂停 cpuidle state1
+│   ├── usr/local/bin/                 # 掌机工具（rp6-backlight、rp6-fan-status、rp6-ime-*、rp6-input-mode、rp6-keyboard-theme、rp6-mirror、rp6-osk-*、rp6-screen-off）
+│   ├── usr/local/sbin/
+│   │   ├── rp6-bt-bdaddr.sh           # 为 WCN7850 hci0 生成固定本地管理 BD_ADDR（含重试）
+│   │   └── rp6-usb-gadget.sh          # 建立 USB-C ECM debug 接口（172.16.42.1/24）
+│   └── usr/local/share/
+│       ├── applications/rp6-screen-off.desktop
+│       ├── icons/rp6-screen-off.svg
+│       └── rp6/                       # 主题 hook、Rime 注音配置与 12 份 Squeekboard 布局
+├── patches/kernel/                    # 7 份 RP6 真机验证内核补丁
 ├── pkgbuilds/
-│   ├── linux-omarchy-rp6/PKGBUILD
+│   ├── linux-omarchy-rp6/             # PKGBUILD + kernel-rp6.fragment 与 patches/kernel/* 符号链接
 │   └── rp6-audio-config/PKGBUILD
 └── scripts/
     ├── 00-probe-rp6.sh                # 只读探测运行中的 Armada OS（ssh rp6）
