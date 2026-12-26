@@ -1,0 +1,64 @@
+#!/usr/bin/env bash
+# Mount RP6's FEX x86_64/i686 Turnip + Freedreno graphics overlay over
+# fex-emu-rootfs-arch and expose it via /run/fex-emu/Config.json.
+set -euo pipefail
+
+IMAGE=/usr/share/fex-emu/RootFS/default.erofs
+LOWER=/usr/share/guestos/fex-mesa
+LAYER=/usr/share/guestos/rp6-fex-mesa-layer
+MERGED=/usr/share/guestos/rp6-fex-mesa
+RUN_DIR=/run/fex-emu
+RUN_CFG="$RUN_DIR/Config.json"
+TMP_CFG=""
+
+cleanup_tmp() {
+  if [[ -n "$TMP_CFG" ]]; then
+    rm -f "$TMP_CFG"
+  fi
+}
+trap cleanup_tmp EXIT
+
+action="${1:-start}"
+
+case "$action" in
+  start)
+    if [[ ! -r "$IMAGE" ]]; then
+      echo "rp6-fex-mesa-setup: missing FEX rootfs image: $IMAGE" >&2
+      exit 1
+    fi
+    if [[ ! -r "$LAYER/usr/lib/libvulkan_freedreno.so" ]]; then
+      echo "rp6-fex-mesa-setup: missing x86_64 Turnip driver in $LAYER" >&2
+      exit 1
+    fi
+
+    modprobe erofs 2>/dev/null || true
+    modprobe overlay 2>/dev/null || true
+
+    install -d -m 0755 "$LOWER" "$MERGED" "$RUN_DIR"
+    if ! mountpoint -q "$LOWER"; then
+      mount -t erofs -o ro,loop "$IMAGE" "$LOWER"
+    fi
+    if ! mountpoint -q "$MERGED"; then
+      mount -t overlay overlay -o "ro,lowerdir=$LAYER:$LOWER" "$MERGED"
+    fi
+
+    TMP_CFG="$(mktemp "$RUN_DIR/.Config.json.XXXXXX")"
+    printf '{\n  "Config": {\n    "RootFS": "%s"\n  }\n}\n' "$MERGED" >"$TMP_CFG"
+    chmod 0644 "$TMP_CFG"
+    mv -f "$TMP_CFG" "$RUN_CFG"
+    TMP_CFG=""
+    ;;
+  stop)
+    rm -f "$RUN_CFG"
+    if mountpoint -q "$MERGED"; then
+      umount "$MERGED" || umount -l "$MERGED"
+    fi
+    if mountpoint -q "$LOWER"; then
+      umount "$LOWER" || umount -l "$LOWER"
+    fi
+    ;;
+  *)
+    echo "Usage: $0 [start|stop]" >&2
+    exit 2
+    ;;
+esac

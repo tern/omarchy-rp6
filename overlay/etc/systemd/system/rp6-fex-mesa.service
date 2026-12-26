@@ -1,0 +1,14 @@
+[Unit]
+Description=Mount RP6 FEX x86_64/i686 Turnip and Freedreno graphics layer
+After=local-fs.target
+ConditionPathExists=/usr/share/fex-emu/RootFS/default.erofs
+ConditionPathExists=/usr/share/guestos/rp6-fex-mesa-layer/usr/lib/libvulkan_freedreno.so
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/sbin/rp6-fex-mesa-setup start
+ExecStop=/usr/local/sbin/rp6-fex-mesa-setup stop
+
+[Install]
+WantedBy=multi-user.target
