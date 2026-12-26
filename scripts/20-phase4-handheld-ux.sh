@@ -69,6 +69,18 @@ REQUIRED_FILES=(
   "$WORKDIR/overlay/usr/local/bin/rp6-fan-status"
   "$WORKDIR/overlay/usr/local/sbin/rp6-fand"
   "$WORKDIR/overlay/usr/local/bin/rp6-fan-mode"
+  "$WORKDIR/overlay/usr/local/bin/rp6-gaming-mode"
+  "$WORKDIR/overlay/usr/local/bin/rp6-launcher-toggle"
+  "$WORKDIR/overlay/usr/local/bin/rp6-ui-scale"
+  "$WORKDIR/overlay/usr/local/share/icons/rp6-launcher.svg"
+  "$WORKDIR/overlay/usr/local/share/applications/rp6-launcher.desktop"
+  "$WORKDIR/overlay/usr/local/share/applications/rp6-gaming-mode.desktop"
+  "$WORKDIR/overlay/usr/local/share/rp6/plugins/rp6.launcher/manifest.json"
+  "$WORKDIR/overlay/usr/local/share/rp6/plugins/rp6.launcher/BarWidget.qml"
+  "$WORKDIR/overlay/usr/local/share/rp6/plugins/rp6.launcher/Launcher.qml"
+  "$WORKDIR/overlay/usr/local/share/rp6/plugins/rp6.launcher/i18n/en.json"
+  "$WORKDIR/overlay/usr/local/share/rp6/plugins/rp6.launcher/i18n/zh-TW.json"
+  "$WORKDIR/overlay/usr/local/share/rp6/plugins/rp6.launcher/i18n/zh-CN.json"
   "$WORKDIR/overlay/etc/systemd/system/rp6-fand.service"
   "$WORKDIR/overlay/etc/sysctl.d/99-rp6-zram.conf"
   "$WORKDIR/overlay/etc/systemd/journald.conf.d/50-rp6-size.conf"
@@ -238,12 +250,30 @@ sudo systemctl mask systemd-backlight@backlight:ae94000.dsi.0.service
 sudo systemctl reset-failed 'systemd-backlight@backlight:ae94000.dsi.0.service' 2>/dev/null || true
 sudo systemctl --global enable rp6-backlight.service
 sudo install -Dm755 "$STAGE/rp6-screen-off" /usr/local/bin/rp6-screen-off
+sudo install -Dm755 "$STAGE/rp6-gaming-mode" /usr/local/bin/rp6-gaming-mode
+sudo install -Dm755 "$STAGE/rp6-launcher-toggle" /usr/local/bin/rp6-launcher-toggle
+sudo install -Dm755 "$STAGE/rp6-ui-scale" /usr/local/bin/rp6-ui-scale
 sudo install -Dm644 "$STAGE/rp6-screen-off.svg" /usr/local/share/icons/rp6-screen-off.svg
 sudo install -Dm644 "$STAGE/rp6-screen-off.desktop" /usr/local/share/applications/rp6-screen-off.desktop
+sudo install -Dm644 "$STAGE/rp6-launcher.svg" /usr/local/share/icons/rp6-launcher.svg
+sudo install -Dm644 "$STAGE/rp6-launcher.desktop" /usr/local/share/applications/rp6-launcher.desktop
+sudo install -Dm644 "$STAGE/rp6-gaming-mode.desktop" /usr/local/share/applications/rp6-gaming-mode.desktop
 sudo update-desktop-database /usr/local/share/applications 2>/dev/null || true
 if command -v omarchy-dock >/dev/null 2>&1; then
   OMARCHY_PATH="${OMARCHY_PATH:-/usr/share/omarchy}" omarchy-dock pin rp6-screen-off || true
+  OMARCHY_PATH="${OMARCHY_PATH:-/usr/share/omarchy}" omarchy-dock pin rp6-launcher || true
 fi
+
+# Install RP6 handheld launcher Omarchy plugin as regular files (no symlinks).
+PLUGIN_DST="$HOME/.config/omarchy/plugins/rp6.launcher"
+rm -rf "$PLUGIN_DST"
+install -d -m 0755 "$PLUGIN_DST/i18n"
+install -m644 "$STAGE/plugin_manifest.json" "$PLUGIN_DST/manifest.json"
+install -m644 "$STAGE/plugin_BarWidget.qml" "$PLUGIN_DST/BarWidget.qml"
+install -m644 "$STAGE/plugin_Launcher.qml" "$PLUGIN_DST/Launcher.qml"
+install -m644 "$STAGE/plugin_i18n_en.json" "$PLUGIN_DST/i18n/en.json"
+install -m644 "$STAGE/plugin_i18n_zh-TW.json" "$PLUGIN_DST/i18n/zh-TW.json"
+install -m644 "$STAGE/plugin_i18n_zh-CN.json" "$PLUGIN_DST/i18n/zh-CN.json"
 
 mkdir -p "$HOME/.config/hypr"
 install -m644 "$STAGE/autostart.lua" "$HOME/.config/hypr/autostart.lua"
@@ -291,6 +321,11 @@ if [[ -n "$SOCK_PATH" ]]; then
   export HYPRLAND_INSTANCE_SIGNATURE="$(basename "$(dirname "$SOCK_PATH")")"
   export WAYLAND_DISPLAY="$(ls -t "${XDG_RUNTIME_DIR}"/wayland-* 2>/dev/null | grep -v '\.lock$' | head -n 1 | xargs -r basename || true)"
   hyprctl reload || true
+  OMARCHY_PATH="${OMARCHY_PATH:-/usr/share/omarchy}" omarchy-plugin-validate "$HOME/.config/omarchy/plugins/rp6.launcher"
+  OMARCHY_PATH="${OMARCHY_PATH:-/usr/share/omarchy}" omarchy-shell shell reloadPlugins >/dev/null 2>&1 || true
+  sleep 0.5
+  OMARCHY_PATH="${OMARCHY_PATH:-/usr/share/omarchy}" omarchy-plugin-enable rp6.launcher || true
+  OMARCHY_PATH="${OMARCHY_PATH:-/usr/share/omarchy}" omarchy-bar put rp6.launcher --section left --after omarchy.menu || true
   rp6-osk-toggle show || true
   sleep 1
   echo "OSK status (after show): $(rp6-osk-toggle status)"
@@ -364,6 +399,18 @@ cp "$WORKDIR/overlay/usr/local/bin/rp6-input-mode" "$STAGE_LOCAL/"
 cp "$WORKDIR/overlay/usr/local/bin/rp6-fan-status" "$STAGE_LOCAL/"
 cp "$WORKDIR/overlay/usr/local/sbin/rp6-fand" "$STAGE_LOCAL/"
 cp "$WORKDIR/overlay/usr/local/bin/rp6-fan-mode" "$STAGE_LOCAL/"
+cp "$WORKDIR/overlay/usr/local/bin/rp6-gaming-mode" "$STAGE_LOCAL/"
+cp "$WORKDIR/overlay/usr/local/bin/rp6-launcher-toggle" "$STAGE_LOCAL/"
+cp "$WORKDIR/overlay/usr/local/bin/rp6-ui-scale" "$STAGE_LOCAL/"
+cp "$WORKDIR/overlay/usr/local/share/icons/rp6-launcher.svg" "$STAGE_LOCAL/"
+cp "$WORKDIR/overlay/usr/local/share/applications/rp6-launcher.desktop" "$STAGE_LOCAL/"
+cp "$WORKDIR/overlay/usr/local/share/applications/rp6-gaming-mode.desktop" "$STAGE_LOCAL/"
+cp "$WORKDIR/overlay/usr/local/share/rp6/plugins/rp6.launcher/manifest.json" "$STAGE_LOCAL/plugin_manifest.json"
+cp "$WORKDIR/overlay/usr/local/share/rp6/plugins/rp6.launcher/BarWidget.qml" "$STAGE_LOCAL/plugin_BarWidget.qml"
+cp "$WORKDIR/overlay/usr/local/share/rp6/plugins/rp6.launcher/Launcher.qml" "$STAGE_LOCAL/plugin_Launcher.qml"
+cp "$WORKDIR/overlay/usr/local/share/rp6/plugins/rp6.launcher/i18n/en.json" "$STAGE_LOCAL/plugin_i18n_en.json"
+cp "$WORKDIR/overlay/usr/local/share/rp6/plugins/rp6.launcher/i18n/zh-TW.json" "$STAGE_LOCAL/plugin_i18n_zh-TW.json"
+cp "$WORKDIR/overlay/usr/local/share/rp6/plugins/rp6.launcher/i18n/zh-CN.json" "$STAGE_LOCAL/plugin_i18n_zh-CN.json"
 cp "$WORKDIR/overlay/etc/systemd/system/rp6-fand.service" "$STAGE_LOCAL/"
 cp "$WORKDIR/overlay/etc/sysctl.d/99-rp6-zram.conf" "$STAGE_LOCAL/"
 cp "$WORKDIR/overlay/etc/systemd/journald.conf.d/50-rp6-size.conf" "$STAGE_LOCAL/"

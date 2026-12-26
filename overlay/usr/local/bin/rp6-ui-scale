@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+# Toggle RP6 built-in display (DSI-1) scale between 1.5 (1280x720 desktop)
+# and 2.0 (960x540 big-icon handheld) without disturbing orientation.
+set -euo pipefail
+
+USER_UID="$(id -u)"
+export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/${USER_UID}}"
+if [[ -z "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]]; then
+  SOCK_PATH="$(ls -t "${XDG_RUNTIME_DIR}"/hypr/*/.socket.sock 2>/dev/null | head -n 1 || true)"
+  if [[ -n "$SOCK_PATH" ]]; then
+    export HYPRLAND_INSTANCE_SIGNATURE="$(basename "$(dirname "$SOCK_PATH")")"
+  fi
+fi
+
+current_scale() {
+  hyprctl monitors -j | jq -r '.[] | select(.name == "DSI-1") | .scale'
+}
+
+set_scale() {
+  local target="$1"
+  hyprctl eval "hl.monitor({ output = \"DSI-1\", mode = \"1080x1920@120\", position = \"0x0\", scale = ${target}, transform = 1 })" >/dev/null
+  echo "DSI-1 scale set to ${target}"
+}
+
+cmd="${1:-status}"
+case "$cmd" in
+  status)
+    echo "scale=$(current_scale)"
+    ;;
+  1.5|1.50)
+    set_scale 1.5
+    ;;
+  2|2.0|2.00)
+    set_scale 2.0
+    ;;
+  toggle)
+    cur="$(current_scale)"
+    if awk -v s="$cur" 'BEGIN { exit !(s < 1.75) }'; then
+      set_scale 2.0
+    else
+      set_scale 1.5
+    fi
+    ;;
+  -h|--help)
+    echo "Usage: rp6-ui-scale [status|1.5|2.0|toggle]"
+    ;;
+  *)
+    echo "Usage: rp6-ui-scale [status|1.5|2.0|toggle]" >&2
+    exit 2
+    ;;
+esac

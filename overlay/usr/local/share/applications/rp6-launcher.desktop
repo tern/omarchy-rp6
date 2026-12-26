@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=RP6 Launcher
+GenericName=Handheld App Launcher
+Comment=Open the big-icon handheld launcher and quick controls for RP6
+Exec=/usr/local/bin/rp6-launcher-toggle
+Icon=/usr/local/share/icons/rp6-launcher.svg
+Terminal=false
+Categories=System;Utility;
+StartupNotify=false

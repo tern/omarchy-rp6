@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "id": "rp6.launcher",
+  "name": "RP6 Handheld Launcher",
+  "version": "1.0.0",
+  "author": "tern",
+  "description": "Big-icon handheld launcher and quick controls for Retroid Pocket 6",
+  "kinds": [
+    "overlay",
+    "bar-widget"
+  ],
+  "keepLoaded": true,
+  "entryPoints": {
+    "overlay": "Launcher.qml",
+    "barWidget": "BarWidget.qml"
+  },
+  "barWidget": {
+    "displayName": "RP6 Launcher",
+    "description": "Opens the RP6 big-icon handheld launcher",
+    "category": "Tools",
+    "allowMultiple": false,
+    "defaultSection": "left"
+  }
+}

@@ -1,6 +1,7 @@
 -- Retroid Pocket 6 keybinding overrides for Omarchy.
 o.bind("SUPER + SHIFT + K", "Toggle on-screen keyboard", "rp6-osk-toggle")
 o.bind("SUPER + SHIFT + G", "Toggle gamepad/desktop input mode", "rp6-input-mode toggle")
+o.bind("SUPER + SHIFT + L", "Toggle RP6 handheld launcher", "rp6-launcher-toggle")
 
 -- Cycle workspaces 1-5 on the focused monitor (triggered by back-right paddle M2).
 local function rp6_cycle_workspaces_1_to_5()

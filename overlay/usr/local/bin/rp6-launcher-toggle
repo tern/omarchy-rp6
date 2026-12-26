@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# Toggle the RP6 big-icon handheld launcher overlay (rp6.launcher).
+set -euo pipefail
+
+USER_UID="$(id -u)"
+export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/${USER_UID}}"
+export DBUS_SESSION_BUS_ADDRESS="${DBUS_SESSION_BUS_ADDRESS:-unix:path=${XDG_RUNTIME_DIR}/bus}"
+export OMARCHY_PATH="${OMARCHY_PATH:-/usr/share/omarchy}"
+export PATH="${OMARCHY_PATH}/bin:$PATH"
+
+if [[ -z "${WAYLAND_DISPLAY:-}" ]]; then
+  WAYLAND_DISPLAY="$(ls -t "${XDG_RUNTIME_DIR}"/wayland-* 2>/dev/null | grep -v '\.lock$' | head -n 1 | xargs -r basename || true)"
+  export WAYLAND_DISPLAY
+fi
+
+if [[ -z "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]]; then
+  SOCK_PATH="$(ls -t "${XDG_RUNTIME_DIR}"/hypr/*/.socket.sock 2>/dev/null | head -n 1 || true)"
+  if [[ -n "$SOCK_PATH" ]]; then
+    export HYPRLAND_INSTANCE_SIGNATURE="$(basename "$(dirname "$SOCK_PATH")")"
+  fi
+fi
+
+exec omarchy-shell shell toggle rp6.launcher '{}'

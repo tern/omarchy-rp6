@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=RP6 Gaming Mode
+GenericName=Handheld Gaming Mode
+Comment=Launch Steam Big Picture in gamepad mode with performance fan curve
+Exec=/usr/local/bin/rp6-gaming-mode steam
+Icon=steam
+Terminal=false
+Categories=Game;
+StartupNotify=false
