@@ -32,8 +32,8 @@ The chassis is the gray RP6 front view, with the D-pad on top and colored face b
 | Power / Thermals / Backlight | ✅ Working | `upower` (`qcom-battmgr-bat`), `omarchy-power-profiles-daemon`, `pwmfan`, `brightnessctl` (panel and RGB stick LEDs) |
 | Full Desktop | ✅ Working | `omarchy 4.6.3-1` + `greetd` (`graphical.target` autologin on `tty1`) + `Quickshell` (top bar, App Grid dock, `.webp` wallpaper), `0` failed system/user units, no polkit prompts |
 | microSD Expansion | ✅ Working | `19-phase4-expand-rootfs.sh` verified online expansion of `OMARCHY_ROOT` (ext4) to the full 1 TB microSD capacity (`953.1 GiB` / `895 GiB` available) |
-| Handheld UX / Suspend | 🚧 Phase 4 | `s2idle`, desktop sticks/face buttons/right-stick toggle, themed Squeekboard + Fcitx5 OSK (EN / Zhuyin / Array 30, split & centered), `rp6-screen-off` dock toggle, and opt-in `rp6-mirror` (`wayvnc`) are verified. Desktop mode maps M1 to `Super+Ctrl+T` and M2 to `Super+Alt+W` (cycle workspaces 1–5); Gamepad mode preserves M2 as `RightPaddle1`. Fan curve is still open |
-| External Expansion / Gaming | 🚧 Phase 4 | `steam`, `fex-emu`, and `fex-emu-steam` are installed. Game launch, DP Alt Mode, DP0 audio, and the 3.5mm headset/mic are not verified |
+| Handheld UX / Suspend | ✅ Phase 4B | `s2idle`, desktop sticks/face buttons/right-stick toggle, themed Squeekboard + Fcitx5 OSK (EN / Zhuyin / Array 30, split & centered), `rp6-screen-off`, `rp6-backlight.service`, `rp6-mirror` (`wayvnc`), `rp6-fand` / `rp6-fan-mode` fan curves (`quiet`/`balanced`/`performance`/`auto`), `zram-generator` (`5.6G` `lzo-rle`), and `journald` cap (`64M` / `14day`) are verified. Desktop mode maps M1 to `Super+Ctrl+T` and M2 to `Super+Alt+W` (cycle workspaces 1–5); Gamepad mode preserves M2 as `RightPaddle1` |
+| External Expansion / Gaming | 🚧 Phase 4 | `steam`, `fex-emu`, `fex-emu-steam`, `retroarch`, and `ppsspp` are installed. `rp6-fex-mesa.service` mounts an x86_64/i686 Turnip + Freedreno overlay over `fex-emu-rootfs-arch` so `FEXBash vulkaninfo` exposes `Turnip Adreno (TM) 740` (Mesa `26.3.1`). Built-in mic verified (`peak=19143/32767`). Game launch, DP Alt Mode, DP0 audio, and 3.5mm headset are not verified |
 
 ## On-Screen Keyboard (Squeekboard + Fcitx5)
 
@@ -89,14 +89,19 @@ omarchy-rp6/
 │       ├── 50-rp6-networkmanager.rules # Allow wheel to manage NetworkManager
 │       └── 50-rp6-suspend.rules        # Allow wheel to suspend via systemd
 ├── overlay/
+│   ├── etc/environment.d/60-rp6-fex.conf # Point fex-compat-tool at RP6 Turnip provider
 │   ├── etc/greetd/config.toml         # greetd autologin template (actual user filled in by script)
 │   ├── etc/inputplumber/              # RP6 device config and desktop/gamepad profiles
 │   ├── etc/mkinitcpio.conf.d/zz-rp6-hooks.conf
 │   ├── etc/modules-load.d/rp6-audio.conf
 │   ├── etc/nftables.d/rp6-mirror-only.nft # Restrict wayvnc TCP/5900 to USB-C and Tailscale
+│   ├── etc/sysctl.d/99-rp6-zram.conf  # zram VM tuning (swappiness=180, page-cluster=0)
+│   ├── etc/systemd/journald.conf.d/50-rp6-size.conf # Bound journal to 64M / 14day
 │   ├── etc/systemd/sleep.conf.d/10-rp6-s2idle.conf
 │   ├── etc/systemd/system/
 │   │   ├── rp6-bt-bdaddr.service
+│   │   ├── rp6-fand.service
+│   │   ├── rp6-fex-mesa.service
 │   │   ├── rp6-mirror-firewall.service
 │   │   └── rp6-usb-gadget.service
 │   ├── etc/systemd/user/
@@ -111,9 +116,11 @@ omarchy-rp6/
 │   │   └── 99-rp6-gamepad.rules
 │   ├── usr/lib/systemd/system-sleep/
 │   │   └── rp6-s2idle-cpuidle         # Disable cpuidle state1 across s2idle suspend/resume
-│   ├── usr/local/bin/                 # Handheld helpers (rp6-backlight, rp6-fan-status, rp6-ime-*, rp6-input-mode, rp6-keyboard-theme, rp6-mirror, rp6-osk-*, rp6-screen-off)
+│   ├── usr/local/bin/                 # Handheld helpers (rp6-backlight, rp6-fan-mode, rp6-fan-status, rp6-ime-*, rp6-input-mode, rp6-keyboard-theme, rp6-mirror, rp6-osk-*, rp6-screen-off)
 │   ├── usr/local/sbin/
 │   │   ├── rp6-bt-bdaddr.sh           # Generate persistent locally administered BD_ADDR for WCN7850 hci0 (with retry)
+│   │   ├── rp6-fand                   # PWM fan curve daemon with 3C hysteresis & safe release
+│   │   ├── rp6-fex-mesa-setup         # Mount x86_64/i686 Turnip + Freedreno overlay for FEX
 │   │   └── rp6-usb-gadget.sh          # Set up USB-C ECM debug interface (172.16.42.1/24)
 │   └── usr/local/share/
 │       ├── applications/rp6-screen-off.desktop

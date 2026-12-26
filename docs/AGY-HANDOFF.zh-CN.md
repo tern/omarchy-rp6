@@ -106,8 +106,13 @@
    - **背光亮度持久化（`rp6-backlight.service`）— 已验证（2026-12-26）**：已 mask 开机早期会返回 `EINVAL` 的 `systemd-backlight@backlight:ae94000.dsi.0.service`；新增绑定 `graphical-session.target` 的 `rp6-backlight` user 服务与 `90-rp6-backlight.rules`（赋予 `video` 组写入权限）。保存／恢复循环已验证且 `systemctl --failed` 为 **0**；跨重启亮度恢复待真机确认。
    - **启动日志清理 — 已验证（2026-12-26）**：以 `60-rp6-io-scheduler.rules` 搭配 pacman `NoExtract` 取代 `60-omarchy-io-scheduler.rules`，跳过内部 UFS（`*ufshc*`）共享 tagset 的 `EBUSY` 错误并保留 `mmcblk0` 使用 `kyber`；新增 `90-rp6-iio.rules`（将 `spmi-adc5-gen3` PMIC ADC 标记为 `ID_INPUT=0`），消除 InputPlumber 30 次重试超时警告。
    - **省电启动参数评估（2026-12-26）**：目前维持 `configs/grub-rp6.cfg` 中的 `clk_ignore_unused pd_ignore_unused regulator_ignore_unused`（`gcc-sm8550` / `gpu_cc-sm8550` 仍因 `3d6a000.gmu` 维持 `sync_state()` pending，且 `1c00000.pcie`、`wcn7850-pmu`、`3d00000.gpu` 使用 dummy regulator）。
-   - **尚未完成**：调整风扇曲线（已有 `rp6-fan-status`，曲线还没调）、确认是否启用 `zram-generator`（目前 `Swap: 0B`），以及选配修复英文模式 `Shift` 大写输出。
-3. 外接扩展与游戏 — **软件包已装，游玩与周边尚未验证**（2026-12-25 经 USB 检查）：
-   - 已安装：`steam` 1.0.0.87-4、`fex-emu` 与 `fex-emu-steam` 2611.1.r20261207.f6abfc287b-2。尚未安装 RetroArch 与 PPSSPP（还没跑 `21-phase4-steam-fex.sh --with-emulators`）。没有游戏启动记录。
-   - 尚未执行：`22-phase4-verify-peripherals.sh` 的 USB-C DP Alt Mode、DP0 音频，以及 3.5mm 耳机／麦克风测试。
-   - 开发中：`21-phase4-steam-fex.sh` 先试 `sudo -n`，不行才 `sudo -v`，免密码的会话不会停在交互式密码提示。
+   - **风扇曲线、zram 与 journald — 已验证（2026-12-26）**：
+     - 新增 [rp6-fand](../overlay/usr/local/sbin/rp6-fand)、[rp6-fan-mode](../overlay/usr/local/bin/rp6-fan-mode) 与 [rp6-fand.service](../overlay/etc/systemd/system/rp6-fand.service)，支持 `quiet` / `balanced`（默认）/ `performance` / `auto` 四档、3°C 迟滞（汇总 `cpuss0..3`、`gpuss-0/1/2/7`、`cpu7-top` 最高温）、≥85°C 强制高转速，以及安全释放（正常切回 `auto` 时对齐 DTS 阶梯；异常退出或 ≥70°C 保底 PWM 220）。真机验证：`performance` `pwm1=50` / `1627 RPM`、`auto`（42.6°C）立即降至 `pwm1=0` / `117 RPM` 减速中、`balanced`（42.2°C）`0 RPM` /（45.7°C）`pwm1=75` / `498 RPM`。
+     - 已安装 `zram-generator 1.2.1-1`（由 `omarchy-settings` 的 `90-omarchy.conf` 提供 `5.6G` `lzo-rle`、`priority=100`、`discard=pages`），并应用 [99-rp6-zram.conf](../overlay/etc/sysctl.d/99-rp6-zram.conf)（`vm.swappiness=180`、`vm.page-cluster=0`）。
+     - 已部署 [50-rp6-size.conf](../overlay/etc/systemd/journald.conf.d/50-rp6-size.conf)（`SystemMaxUse=64M`、`RuntimeMaxUse=32M`、`MaxRetentionSec=14day`），日志容量由 `102M` 缩减至 `61.3M`。
+   - **尚未完成**：选配修复 Squeekboard 英文模式在 `fcitx5` 运行时的 `Shift` 大写输出，以及真机确认 `rp6-screen-off` 按键／摇杆唤醒手感与 `rp6-backlight.service` 跨重启亮度恢复。
+3. 外接扩展与游戏 — **FEX Turnip Vulkan 与模拟器已验证；游戏启动与有线周边待实测**（2026-12-26）：
+   - 已安装：`steam 1.0.0.87-4`、`fex-emu` / `fex-emu-steam 2611.1.r20261207.f6abfc287b-2`、`retroarch 1.22.2-6` 与 `ppsspp 1.20.4-4`。
+   - **FEX Turnip Vulkan 已修复（2026-12-26）**：因 Omarchy 的 Aurora `fex-emu` 构建设为 `-DBUILD_THUNKS=OFF`（无 host/guest thunk `.so`），[21-phase4-steam-fex.sh](../scripts/21-phase4-steam-fex.sh) 改通过 [rp6-fex-mesa-setup](../overlay/usr/local/sbin/rp6-fex-mesa-setup)、[rp6-fex-mesa.service](../overlay/etc/systemd/system/rp6-fex-mesa.service) 与 [60-rp6-fex.conf](../overlay/etc/environment.d/60-rp6-fex.conf) 在 `fex-emu-rootfs-arch` 上叠加官方 Arch x86_64/i686 `vulkan-freedreno` + `mesa` + `libdisplay-info` + implicit layers。实测 `FEXBash -c 'vulkaninfo --summary'` 成功识别 `Turnip Adreno (TM) 740`（`turnip Mesa driver`、`Mesa 26.3.1-arch1.3`、API `1.4.363`），且 x86-64 与 i386 双架构 `libvulkan_freedreno.so` 均就绪。
+   - **内置麦克风已验证（2026-12-26）**：`22-phase4-verify-peripherals.sh --host rp6 --mic-test` 收音结果为 `MIC_TEST: frames=117760 peak=19143/32767`。
+   - **仍需现场插线／实测**：FEX 下启动 Steam 游戏、USB-C DP Alt Mode 画面输出、DP0 音频，以及 3.5mm 耳机插拔与播放。

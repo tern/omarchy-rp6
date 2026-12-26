@@ -32,8 +32,8 @@
 | 电源／温控／背光 | ✅ 正常 | `upower`（`qcom-battmgr-bat`）、`omarchy-power-profiles-daemon`、`pwmfan`、`brightnessctl`（屏幕与 RGB 摇杆灯） |
 | 完整桌面 | ✅ 正常 | `omarchy 4.6.3-1` + `greetd`（`graphical.target` 自动登录 `tty1`）+ `Quickshell`（顶部状态栏、App Grid dock、`.webp` 壁纸），system/user failed units 均为 `0`，无 polkit 弹窗 |
 | microSD 扩容 | ✅ 正常 | `19-phase4-expand-rootfs.sh` 已验证在线扩展 `OMARCHY_ROOT`（ext4）至 1 TB microSD 完整容量（`953.1 GiB` / `895 GiB` 可用） |
-| 掌机 UX / 休眠 | 🚧 Phase 4 | 已验证 `s2idle`、桌面摇杆／面键／右摇杆切换、主题化 Squeekboard + Fcitx5 屏幕键盘（英文／注音／行列30，双手分栏与居中）、`rp6-screen-off` Dock 关屏与按需启用的 `rp6-mirror`（`wayvnc`）。Desktop 模式 M1 送 `Super+Ctrl+T`、M2 送 `Super+Alt+W`（循环切换工作区 1–5）；Gamepad 模式保留 M2 为 `RightPaddle1`。风扇曲线仍待做 |
-| 外接扩展 / 游戏 | 🚧 Phase 4 | 已安装 `steam`、`fex-emu`、`fex-emu-steam`。游戏启动、DP Alt Mode、DP0 音频与 3.5mm 耳机／麦克风尚未验证 |
+| 掌机 UX / 休眠 | ✅ Phase 4B | 已验证 `s2idle`、桌面摇杆／面键／右摇杆切换、主题化 Squeekboard + Fcitx5 屏幕键盘（英文／注音／行列30，双手分栏与居中）、`rp6-screen-off`、`rp6-backlight.service`、`rp6-mirror`（`wayvnc`）、`rp6-fand` / `rp6-fan-mode` 风扇曲线（`quiet`/`balanced`/`performance`/`auto`）、`zram-generator`（`5.6G` `lzo-rle`）与 `journald` 上限（`64M` / `14day`）。Desktop 模式 M1 送 `Super+Ctrl+T`、M2 送 `Super+Alt+W`（循环切换工作区 1–5）；Gamepad 模式保留 M2 为 `RightPaddle1` |
+| 外接扩展 / 游戏 | 🚧 Phase 4 | 已安装 `steam`、`fex-emu`、`fex-emu-steam`、`retroarch`、`ppsspp`。已通过 `rp6-fex-mesa.service` 在 `fex-emu-rootfs-arch` 上叠加 x86_64/i686 Turnip + Freedreno，`FEXBash vulkaninfo` 已可识别 `Turnip Adreno (TM) 740`（Mesa `26.3.1`）。内置麦克风收音已实测通过（`peak=19143/32767`）。游戏启动、DP Alt Mode、DP0 音频与 3.5mm 耳机尚未验证 |
 
 ## 屏幕键盘（Squeekboard + Fcitx5）
 
@@ -89,14 +89,19 @@ omarchy-rp6/
 │       ├── 50-rp6-networkmanager.rules # 授权 wheel 管理 NetworkManager
 │       └── 50-rp6-suspend.rules        # 授权 wheel 执行 systemd 休眠
 ├── overlay/
+│   ├── etc/environment.d/60-rp6-fex.conf # 指向 RP6 FEX Turnip Graphics Provider
 │   ├── etc/greetd/config.toml         # greetd 自动登录模板（由脚本填充实际账号）
 │   ├── etc/inputplumber/              # RP6 设备定义与桌面／手柄配置
 │   ├── etc/mkinitcpio.conf.d/zz-rp6-hooks.conf
 │   ├── etc/modules-load.d/rp6-audio.conf
 │   ├── etc/nftables.d/rp6-mirror-only.nft # 限制 wayvnc TCP/5900 仅开放 USB-C 与 Tailscale
+│   ├── etc/sysctl.d/99-rp6-zram.conf  # zram VM 调优（swappiness=180、page-cluster=0）
+│   ├── etc/systemd/journald.conf.d/50-rp6-size.conf # 限制日志 64M / 14day 保护 microSD
 │   ├── etc/systemd/sleep.conf.d/10-rp6-s2idle.conf
 │   ├── etc/systemd/system/
 │   │   ├── rp6-bt-bdaddr.service
+│   │   ├── rp6-fand.service
+│   │   ├── rp6-fex-mesa.service
 │   │   ├── rp6-mirror-firewall.service
 │   │   └── rp6-usb-gadget.service
 │   ├── etc/systemd/user/
@@ -111,9 +116,11 @@ omarchy-rp6/
 │   │   └── 99-rp6-gamepad.rules
 │   ├── usr/lib/systemd/system-sleep/
 │   │   └── rp6-s2idle-cpuidle         # s2idle 休眠／唤醒期间暂停 cpuidle state1
-│   ├── usr/local/bin/                 # 掌机工具（rp6-backlight、rp6-fan-status、rp6-ime-*、rp6-input-mode、rp6-keyboard-theme、rp6-mirror、rp6-osk-*、rp6-screen-off）
+│   ├── usr/local/bin/                 # 掌机工具（rp6-backlight、rp6-fan-mode、rp6-fan-status、rp6-ime-*、rp6-input-mode、rp6-keyboard-theme、rp6-mirror、rp6-osk-*、rp6-screen-off）
 │   ├── usr/local/sbin/
 │   │   ├── rp6-bt-bdaddr.sh           # 为 WCN7850 hci0 生成固定本地管理 BD_ADDR（含重试）
+│   │   ├── rp6-fand                   # PWM 风扇曲线守护进程（3°C 迟滞与安全释放）
+│   │   ├── rp6-fex-mesa-setup         # 挂载 FEX x86_64/i686 Turnip + Freedreno overlay
 │   │   └── rp6-usb-gadget.sh          # 建立 USB-C ECM debug 接口（172.16.42.1/24）
 │   └── usr/local/share/
 │       ├── applications/rp6-screen-off.desktop

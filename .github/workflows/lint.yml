@@ -53,8 +53,9 @@ jobs:
             overlay/usr/local/share/rp6/hooks/*
             pkgbuilds/*/PKGBUILD
           )
-          for f in overlay/usr/local/bin/*; do
+          for f in overlay/usr/local/bin/* overlay/usr/local/sbin/*; do
             [[ -f "$f" ]] || continue
+            [[ "$f" == *.sh ]] && continue
             if head -n 1 "$f" | grep -q 'bash'; then
               files+=("$f")
             fi
@@ -68,7 +69,7 @@ jobs:
         run: |
           set -euo pipefail
           py_files=()
-          for f in overlay/usr/local/bin/*; do
+          for f in overlay/usr/local/bin/* overlay/usr/local/sbin/*; do
             [[ -f "$f" ]] || continue
             if head -n 1 "$f" | grep -q 'python'; then
               py_files+=("$f")
