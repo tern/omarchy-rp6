@@ -45,6 +45,10 @@ The chassis is the gray RP6 front view, with the D-pad on top and colored face b
   <img src="docs/images/rp6-launcher.png" width="760" alt="RP6 big-icon handheld launcher overlay">
 </p>
 
+| Scale `1.5×` (`1280×720` — More Content) | Scale `2.0×` (`960×540` — Larger Handheld Text) |
+|---|---|
+| <img src="docs/images/rp6-agent-scale-15x.png" width="440" alt="RP6 running Agent window at 1.5x scale"> | <img src="docs/images/rp6-agent-scale-2x.png" width="440" alt="RP6 running Agent window at 2.0x scale"> |
+
 ## On-Screen Keyboard (Squeekboard + Fcitx5)
 
 - **Three input methods & touch candidate bar**: Tap the action-row `IME` key or bottom globe key (`rp6-ime-toggle` + `fcitx5`) to cycle **English (US)** → **Daqian Zhuyin (`fcitx5-rime` `bopomofo_tw`, live auto-candidates & 1-tap selection)** → **Array 30 (`fcitx5-array`)**, with both standard and `terminal/` layouts. A docked `gtk-layer-shell` Kimpanel bar (`rp6-ime-candidates`) renders large touch-friendly candidates and `◀`/`▶` paging directly above the keyboard without stealing focus.
@@ -68,6 +72,12 @@ Full research report: [docs/rp6-zh-voice-io-report.html](docs/rp6-zh-voice-io-re
 - **Voice input / STT (`rp6-voice-input` + `voxtype-bin 1.4.0`)**: Hold the top-right **`Start`** button in desktop mode (mapped via InputPlumber `KeyF14` → XKB `XF86Launch5`) or press `SUPER + SHIFT + V` to toggle. Uses CPU-only `SenseVoiceSmall-Q8_0.gguf` (`neon-i8mm`, no Vulkan; `architecture = "sensevoice"`), stops active TTS playback and hides Squeekboard on start, strips `<|...|>` metadata tags, runs a single `opencc -c s2twp.json` pass via `rp6-voice-postprocess`, and pastes through the clipboard with auto-restore. Gamepad mode keeps `Start` unchanged for games.
 - **Read-aloud / TTS (`rp6-tts`)**: Press `SUPER + SHIFT + R` (or launch **Read Aloud (RP6 TTS)** from the App Grid) to read the primary selection or clipboard; press again to stop immediately. Uses `edge-tts >= 7.4.3` Taiwan Mandarin voices (`zh-TW-HsiaoChenNeural`, fallback `zh-TW-YunJheNeural`) via `mpv` when online, and automatically falls back to offline `sherpa-onnx v2.0.4` + `matcha-icefall-zh-baker` + `vocos-22khz-univ.onnx` via `pw-play`.
 - **Optional fan noise suppression**: `overlay/etc/pipewire/pipewire.conf.d/90-rp6-rnnoise.conf` exposes a 48 kHz **`RNNoise Denoiser Microphone`** (`rp6_rnnoise_source`) without altering the default microphone source.
+
+<p align="center">
+  <img src="docs/images/rp6-voice-dictation.png" width="760" alt="RP6 active voice dictation recording OSD over Agent window">
+</p>
+
+Live capture while holding the top-right **`Start`** button in desktop mode (`2.0×` scale): the Voxtype Quickshell recording OSD (`gguf · SenseVoiceSmall-Q8_0.gguf`) and notification overlay appear directly over the Agent window.
 
 ## Architecture & Kernel Patches
 
@@ -96,7 +106,7 @@ omarchy-rp6/
 │   ├── omarchy-rp6-porting-plan*.md   # Full porting plan (en / zh-TW / zh-CN)
 │   ├── rp6-live-probe.txt             # Read-only probe dump from stock / Armada OS
 │   ├── rp6-zh-voice-io-report.html    # Chinese voice I/O (STT/TTS) research report
-│   └── images/                        # rp6-omarchy.png, rp6-osk-{split,center}-{en,zhuyin,array}.png, rp6-osk-candidates-{zhuyin,array}.png
+│   └── images/                        # rp6-omarchy.png, rp6-launcher.png, rp6-agent-scale-{15x,2x}.png, rp6-voice-dictation.png, rp6-osk-{split,center}-{en,zhuyin,array}.png, rp6-osk-candidates-{zhuyin,array}.png
 ├── configs/
 │   ├── grub-rp6.cfg                   # Non-destructive UEFI GRUB config (with Safe Debug)
 │   ├── hyprland-rp6.lua               # Phase 2 standalone Hyprland 0.57+ Lua config

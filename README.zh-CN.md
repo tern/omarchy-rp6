@@ -45,6 +45,10 @@
   <img src="docs/images/rp6-launcher.png" width="760" alt="RP6 大图标掌机启动器">
 </p>
 
+| `1.5×` 缩放（`1280×720` — 信息量较多） | `2.0×` 缩放（`960×540` — 掌机文字较大） |
+|---|---|
+| <img src="docs/images/rp6-agent-scale-15x.png" width="440" alt="RP6 1.5x 缩放下开启 Agent 窗口真机截图"> | <img src="docs/images/rp6-agent-scale-2x.png" width="440" alt="RP6 2.0x 缩放下开启 Agent 窗口真机截图"> |
+
 ## 屏幕键盘（Squeekboard + Fcitx5）
 
 - **三种输入法循环与触控选字栏**：点击操作栏 `IME` 键或底部地球键（`rp6-ime-toggle` + `fcitx5`），可在 **英文（US）** → **大千注音（`fcitx5-rime` `bopomofo_tw`，即时自动选字与一键上字）** → **行列30（`fcitx5-array`）** 之间循环，并同时提供标准与 `terminal/` 布局。`rp6-ime-candidates`（`gtk-layer-shell` Kimpanel）会在键盘正上方停靠大按钮触控选字栏与 `◀`/`▶` 翻页键，点击不会抢走焦点。
@@ -68,6 +72,12 @@
 - **语音听写／STT（`rp6-voice-input` + `voxtype-bin 1.4.0`）**：在桌面模式按住右上方 **`Start`** 键（InputPlumber 输出 `KeyF14` → XKB `XF86Launch5`），或按 `SUPER + SHIFT + V` 切换。采用纯 CPU `SenseVoiceSmall-Q8_0.gguf`（`neon-i8mm`，不开 Vulkan；显式设置 `architecture = "sensevoice"`），开始录音时自动停止播放中的 TTS 并收起 Squeekboard；识别后经 `rp6-voice-postprocess` 剥除 `<|...|>` 标签并执行单次 `opencc -c s2twp.json`，最后走剪贴板通用粘贴并自动还原。Gamepad 模式保留原游戏 `Start` 键。
 - **语音朗读／TTS（`rp6-tts`）**：划选或复制文字后按 `SUPER + SHIFT + R`（或从 App Grid 启动「朗读选取文字」），再按一次即可立即停止。在线优先使用 `edge-tts >= 7.4.3` 台湾腔（`zh-TW-HsiaoChenNeural`、备选 `zh-TW-YunJheNeural` → `mpv`），失败或断网时自动降级至离线 `sherpa-onnx v2.0.4` + `matcha-icefall-zh-baker` + `vocos-22khz-univ.onnx`（→ `pw-play`）。
 - **可选风扇降噪**：`overlay/etc/pipewire/pipewire.conf.d/90-rp6-rnnoise.conf` 新增 48 kHz **`RNNoise Denoiser Microphone`**（`rp6_rnnoise_source`），不改动原本默认麦克风源。
+
+<p align="center">
+  <img src="docs/images/rp6-voice-dictation.png" width="760" alt="RP6 在 Agent 窗口上进行语音输入录音的真机截图">
+</p>
+
+在桌面模式（`2.0×` 缩放）按住右上方 **`Start`** 键进行语音听写时的真机画面，Agent 窗口上方会同步显示 `Recording Started` 通知与底部的 Voxtype Quickshell 录音 OSD（`gguf · SenseVoiceSmall-Q8_0.gguf`）。
 
 ## 架构与内核补丁
 
@@ -96,7 +106,7 @@ omarchy-rp6/
 │   ├── omarchy-rp6-porting-plan*.md   # 完整移植规划书（英／繁／简）
 │   ├── rp6-live-probe.txt             # 原厂／Armada OS 只读探测记录
 │   ├── rp6-zh-voice-io-report.html    # 中文语音读写（STT／TTS）技术调研报告
-│   └── images/                        # rp6-omarchy.png、rp6-osk-{split,center}-{en,zhuyin,array}.png 与 rp6-osk-candidates-{zhuyin,array}.png
+│   └── images/                        # rp6-omarchy.png、rp6-launcher.png、rp6-agent-scale-{15x,2x}.png、rp6-voice-dictation.png、rp6-osk-{split,center}-{en,zhuyin,array}.png 与 rp6-osk-candidates-{zhuyin,array}.png
 ├── configs/
 │   ├── grub-rp6.cfg                   # 无损 UEFI GRUB 配置（含 Safe Debug）
 │   ├── hyprland-rp6.lua               # Phase 2 独立 Hyprland 0.57+ Lua 配置
