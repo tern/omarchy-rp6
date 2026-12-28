@@ -1,0 +1,39 @@
+# Voxtype configuration template for Retroid Pocket 6 (SM8550, ARM64 CPU)
+# Deployed by scripts/24-phase4-voice-io.sh into ~/.config/voxtype/config.toml
+
+state_file = "auto"
+engine = "__ENGINE__"
+
+[hotkey]
+# Managed by Hyprland (top-right Start button via InputPlumber KeyF14)
+enabled = false
+
+[audio]
+device = "default"
+sample_rate = 16000
+max_duration_secs = 60
+pause_media = true
+
+[vad]
+enabled = true
+
+__ENGINE_SECTION__
+
+[output]
+mode = "paste"
+paste_keys = "auto"
+paste_keys_terminal = "ctrl+shift+v"
+fallback_to_clipboard = true
+restore_clipboard = true
+restore_clipboard_delay_ms = 250
+
+[output.post_process]
+command = "/usr/local/bin/rp6-voice-postprocess"
+timeout_ms = 10000
+trim = true
+fallback_on_empty = true
+
+[output.notification]
+on_recording_start = true
+on_recording_stop = false
+on_transcription = false

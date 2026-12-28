@@ -1,0 +1,303 @@
+#!/usr/bin/env bash
+# Dual-track Traditional Chinese TTS for RP6:
+#   - Online track: edge-tts (>= 7.4.3) zh-TW Neural voices via mpv
+#   - Offline fallback: sherpa-onnx C++ binary + matcha-icefall-zh-baker via pw-play
+set -euo pipefail
+
+RUNTIME_DIR="${XDG_RUNTIME_DIR:-/tmp}/rp6-tts"
+PLAYER_PID_FILE="$RUNTIME_DIR/player.pid"
+SYNTH_PID_FILE="$RUNTIME_DIR/synth.pid"
+LOCK_FILE="$RUNTIME_DIR/tts.lock"
+
+EDGE_TTS_BIN="/opt/rp6-voice/venv/bin/edge-tts"
+SHERPA_BIN="/opt/rp6-voice/sherpa-onnx/bin/sherpa-onnx-offline-tts"
+SHERPA_LIB="/opt/rp6-voice/sherpa-onnx/lib"
+MATCHA_DIR="/opt/rp6-voice/models/matcha-icefall-zh-baker"
+
+TTS_MODE="${RP6_TTS_MODE:-auto}"
+PRIMARY_VOICE="${RP6_TTS_VOICE:-zh-TW-HsiaoChenNeural}"
+FALLBACK_VOICE="zh-TW-YunJheNeural"
+
+mkdir -p "$RUNTIME_DIR"
+
+pid_alive() {
+  local pid_file="$1"
+  local pid=""
+  [[ -f "$pid_file" ]] || return 1
+  read -r pid <"$pid_file" || return 1
+  [[ "$pid" =~ ^[0-9]+$ ]] && kill -0 "$pid" 2>/dev/null
+}
+
+kill_pid_file() {
+  local pid_file="$1"
+  local pid=""
+  if [[ -f "$pid_file" ]]; then
+    read -r pid <"$pid_file" || true
+    if [[ "$pid" =~ ^[0-9]+$ ]] && kill -0 "$pid" 2>/dev/null; then
+      kill -TERM "-$pid" 2>/dev/null || kill -TERM "$pid" 2>/dev/null || true
+      sleep 0.1
+      kill -KILL "-$pid" 2>/dev/null || kill -KILL "$pid" 2>/dev/null || true
+    fi
+    rm -f "$pid_file"
+  fi
+}
+
+cmd_stop() {
+  kill_pid_file "$SYNTH_PID_FILE"
+  kill_pid_file "$PLAYER_PID_FILE"
+}
+
+cmd_status() {
+  if pid_alive "$SYNTH_PID_FILE" || pid_alive "$PLAYER_PID_FILE"; then
+    echo "playing"
+  else
+    echo "idle"
+  fi
+}
+
+sanitize_text() {
+  local input="$1"
+  # Normalize whitespace, strip control chars, and replace URLs so they are not spelled out.
+  printf '%s' "$input" \
+    | tr '\r\n\t' '   ' \
+    | sed -E 's|https?://[^[:space:]]+|網址|g; s/[[:cntrl:]]//g; s/[[:space:]]+/ /g; s/^ //; s/ $//'
+}
+
+read_selection_text() {
+  local text=""
+  if command -v wl-paste >/dev/null 2>&1; then
+    text="$(wl-paste -p --no-newline 2>/dev/null || true)"
+    if [[ -z "$(sanitize_text "$text")" ]]; then
+      text="$(wl-paste --no-newline 2>/dev/null || true)"
+    fi
+  fi
+  printf '%s' "$text"
+}
+
+synth_online() {
+  local text="$1"
+  local out_file="$2"
+  local voice="$3"
+  local voices=("$voice")
+
+  if [[ "$voice" != "$FALLBACK_VOICE" ]]; then
+    voices+=("$FALLBACK_VOICE")
+  fi
+
+  [[ -x "$EDGE_TTS_BIN" ]] || return 1
+
+  local v
+  for v in "${voices[@]}"; do
+    rm -f "$out_file"
+    timeout 20 "$EDGE_TTS_BIN" --voice "$v" --text "$text" --write-media "$out_file" >/dev/null 2>&1 &
+    local pid=$!
+    echo "$pid" >"$SYNTH_PID_FILE"
+    if wait "$pid" && [[ -s "$out_file" ]]; then
+      rm -f "$SYNTH_PID_FILE"
+      return 0
+    fi
+    rm -f "$SYNTH_PID_FILE" "$out_file"
+  done
+  return 1
+}
+
+synth_offline() {
+  local text="$1"
+  local out_file="$2"
+  local acoustic="$MATCHA_DIR/model-steps-3.onnx"
+  local vocoder="$MATCHA_DIR/vocos-22khz-univ.onnx"
+  local lexicon="$MATCHA_DIR/lexicon.txt"
+  local tokens="$MATCHA_DIR/tokens.txt"
+  local dict_dir="$MATCHA_DIR/dict"
+  local fst_args=()
+
+  [[ -x "$SHERPA_BIN" ]] || return 1
+  [[ -f "$acoustic" && -f "$vocoder" && -f "$lexicon" && -f "$tokens" && -d "$dict_dir" ]] || return 1
+
+  if [[ -f "$MATCHA_DIR/phone.fst" ]]; then
+    fst_args+=("--tts-rule-fsts=$MATCHA_DIR/phone.fst,$MATCHA_DIR/date.fst,$MATCHA_DIR/number.fst")
+  fi
+
+  rm -f "$out_file"
+  LD_LIBRARY_PATH="${SHERPA_LIB}${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" \
+    "$SHERPA_BIN" \
+    --matcha-acoustic-model="$acoustic" \
+    --matcha-vocoder="$vocoder" \
+    --matcha-lexicon="$lexicon" \
+    --matcha-tokens="$tokens" \
+    --matcha-dict-dir="$dict_dir" \
+    "${fst_args[@]}" \
+    --num-threads=4 \
+    --output-filename="$out_file" \
+    "$text" >/dev/null 2>&1 &
+  local pid=$!
+  echo "$pid" >"$SYNTH_PID_FILE"
+  if wait "$pid" && [[ -s "$out_file" ]]; then
+    rm -f "$SYNTH_PID_FILE"
+    return 0
+  fi
+  rm -f "$SYNTH_PID_FILE" "$out_file"
+  return 1
+}
+
+play_audio() {
+  local audio_file="$1"
+  local kind="$2"
+  if [[ "$kind" == "mp3" ]]; then
+    if command -v mpv >/dev/null 2>&1; then
+      setsid mpv --no-video --really-quiet "$audio_file" >/dev/null 2>&1 &
+    elif command -v ffplay >/dev/null 2>&1; then
+      setsid ffplay -nodisp -autoexit -loglevel quiet "$audio_file" >/dev/null 2>&1 &
+    else
+      return 1
+    fi
+  else
+    if command -v pw-play >/dev/null 2>&1; then
+      setsid pw-play "$audio_file" >/dev/null 2>&1 &
+    elif command -v mpv >/dev/null 2>&1; then
+      setsid mpv --no-video --really-quiet "$audio_file" >/dev/null 2>&1 &
+    else
+      return 1
+    fi
+  fi
+  local pid=$!
+  echo "$pid" >"$PLAYER_PID_FILE"
+  wait "$pid" || true
+  rm -f "$PLAYER_PID_FILE"
+}
+
+cmd_speak() {
+  local mode="$TTS_MODE"
+  local voice="$PRIMARY_VOICE"
+  local out_path=""
+  local args=()
+
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --online)
+        mode="online"
+        shift
+        ;;
+      --offline)
+        mode="offline"
+        shift
+        ;;
+      --auto)
+        mode="auto"
+        shift
+        ;;
+      --voice)
+        voice="${2:-}"
+        shift 2
+        ;;
+      --out)
+        out_path="${2:-}"
+        shift 2
+        ;;
+      --)
+        shift
+        args+=("$@")
+        break
+        ;;
+      *)
+        args+=("$1")
+        shift
+        ;;
+    esac
+  done
+
+  local raw_text=""
+  if ((${#args[@]} > 0)); then
+    raw_text="${args[*]}"
+  else
+    raw_text="$(cat)"
+  fi
+
+  local text
+  text="$(sanitize_text "$raw_text")"
+  if [[ -z "$text" ]]; then
+    echo "rp6-tts: no text to speak" >&2
+    exit 1
+  fi
+
+  exec 9>"$LOCK_FILE"
+  flock -x 9
+  cmd_stop
+
+  local tmp_mp3=""
+  local tmp_wav=""
+  local target_file=""
+  local kind=""
+  trap 'rm -f "${tmp_mp3:-}" "${tmp_wav:-}" "$SYNTH_PID_FILE" "$PLAYER_PID_FILE"' EXIT
+
+  if [[ "$mode" == "online" || "$mode" == "auto" ]]; then
+    if [[ -n "$out_path" ]]; then
+      target_file="$out_path"
+    else
+      tmp_mp3="$(mktemp "$RUNTIME_DIR/tts.XXXXXX.mp3")"
+      target_file="$tmp_mp3"
+    fi
+    if synth_online "$text" "$target_file" "$voice"; then
+      kind="mp3"
+    elif [[ "$mode" == "online" ]]; then
+      echo "rp6-tts: online synthesis failed" >&2
+      exit 1
+    fi
+  fi
+
+  if [[ -z "$kind" && ( "$mode" == "offline" || "$mode" == "auto" ) ]]; then
+    if [[ -n "$out_path" ]]; then
+      target_file="$out_path"
+    else
+      tmp_wav="$(mktemp "$RUNTIME_DIR/tts.XXXXXX.wav")"
+      target_file="$tmp_wav"
+    fi
+    if synth_offline "$text" "$target_file"; then
+      kind="wav"
+    else
+      echo "rp6-tts: offline synthesis failed" >&2
+      exit 1
+    fi
+  fi
+
+  if [[ -n "$out_path" ]]; then
+    # Keep --out artifact and skip playback.
+    tmp_mp3=""
+    tmp_wav=""
+    return 0
+  fi
+
+  play_audio "$target_file" "$kind"
+}
+
+subcmd="${1:-toggle}"
+case "$subcmd" in
+  toggle)
+    if [[ "$(cmd_status)" == "playing" ]]; then
+      cmd_stop
+      exit 0
+    fi
+    selected="$(read_selection_text)"
+    if [[ -z "$(sanitize_text "$selected")" ]]; then
+      if command -v notify-send >/dev/null 2>&1; then
+        notify-send -a "rp6-tts" "沒有可朗讀的文字" "請先反白選取或複製一段文字"
+      fi
+      exit 0
+    fi
+    cmd_speak "$selected"
+    ;;
+  speak)
+    shift
+    cmd_speak "$@"
+    ;;
+  stop)
+    cmd_stop
+    ;;
+  status)
+    cmd_status
+    ;;
+  *)
+    echo "Usage: rp6-tts <toggle|speak [--online|--offline] [--voice NAME] [--out FILE] [TEXT...]|stop|status>" >&2
+    exit 1
+    ;;
+esac

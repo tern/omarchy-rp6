@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# Post-process Voxtype transcripts for Taiwan Traditional Chinese:
+#   1. Strip SenseVoice metadata tags (e.g. <|zh|><|NEUTRAL|><|Speech|>)
+#   2. Trim leading/trailing whitespace
+#   3. Run OpenCC s2twp.json once (character & Taiwan idiom conversion)
+set -euo pipefail
+
+raw="$(cat)"
+cleaned="$(printf '%s' "$raw" | sed -E 's/<\|[^|]+\|>//g; s/^[[:space:]]+//; s/[[:space:]]+$//')"
+
+if [[ -z "$cleaned" ]]; then
+  exit 0
+fi
+
+if command -v opencc >/dev/null 2>&1; then
+  printf '%s' "$cleaned" | opencc -c s2twp.json
+else
+  printf '%s' "$cleaned"
+fi

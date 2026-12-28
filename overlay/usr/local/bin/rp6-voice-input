@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+# RP6 push-to-talk voice dictation wrapper around omarchy-dictation / Voxtype.
+# - Stops active rp6-tts playback on start to prevent speaker feedback into mic
+# - Hides Squeekboard on start to avoid focus/panel_has_keyboard conflicts
+set -euo pipefail
+
+cmd="${1:-toggle}"
+
+prepare_start() {
+  if command -v rp6-tts >/dev/null 2>&1; then
+    if [[ "$(rp6-tts status 2>/dev/null || echo idle)" == "playing" ]]; then
+      rp6-tts stop >/dev/null 2>&1 || true
+    fi
+  fi
+  if command -v rp6-osk-toggle >/dev/null 2>&1; then
+    rp6-osk-toggle hide >/dev/null 2>&1 || true
+  fi
+}
+
+is_recording() {
+  if command -v voxtype >/dev/null 2>&1; then
+    local st
+    st="$(voxtype status 2>/dev/null || echo stopped)"
+    [[ "$st" != "stopped" && "$st" != "idle" && -n "$st" ]]
+    return
+  fi
+  return 1
+}
+
+case "$cmd" in
+  start)
+    prepare_start
+    exec omarchy-dictation start
+    ;;
+  stop)
+    exec omarchy-dictation stop
+    ;;
+  toggle)
+    if is_recording; then
+      exec omarchy-dictation stop
+    else
+      prepare_start
+      exec omarchy-dictation start
+    fi
+    ;;
+  status)
+    if command -v voxtype >/dev/null 2>&1; then
+      exec voxtype status
+    else
+      echo "unavailable"
+      exit 1
+    fi
+    ;;
+  *)
+    echo "Usage: rp6-voice-input <start|stop|toggle|status>" >&2
+    exit 1
+    ;;
+esac

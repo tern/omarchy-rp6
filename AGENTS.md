@@ -25,6 +25,11 @@
 
 Bash 腳本使用兩個空格縮排，啟用 `set -euo pipefail`，路徑變數展開時加上雙引號。流程腳本沿用兩位數前綴與小寫連字號命名，例如 `02-build-kernel.sh`。
 
+## 實機與 Hyprland 慣例
+
+- RP6 桌面模式 `Start` 鍵經 InputPlumber（`overlay/etc/inputplumber/profiles/rp6-desktop.yaml`）送出 `KeyF14`，在 XKB `us` 下對應 `XF86Launch5`，故 `configs/omarchy-hypr/bindings.lua` 須以 `o.bind_hold("XF86Launch5", ...)` 綁定 Push-to-Talk。
+- `aarch64` `voxtype-bin 1.4.0` 不附 Vulkan，應維持純 CPU；使用 `[gguf]`（如 `SenseVoiceSmall-Q8_0.gguf`）時必須顯式設定 `architecture = "sensevoice"`，中文後處理僅執行一次 `opencc -c s2twp.json`。
+
 ## 驗證方式
 
 目前未設定自動測試框架或覆蓋率門檻。先逐檔檢查 Bash 語法，再重新建置受影響的產物。

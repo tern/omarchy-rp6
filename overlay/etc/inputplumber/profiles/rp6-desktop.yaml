@@ -159,23 +159,23 @@ mapping:
       - keyboard: KeyLeftCtrl
       - keyboard: KeyT
 
-  # Back-right paddle (M2, BTN_C) -> Super + Alt + W (cycle workspaces 1-5)
-  - name: Right Back Cycle Workspaces 1-5
+  # Back-right paddle (M2, BTN_C) -> Super + W (close window)
+  - name: Right Back Close Window
     source_event:
       gamepad:
         button: RightPaddle1
     target_events:
       - keyboard: KeyLeftMeta
-      - keyboard: KeyLeftAlt
       - keyboard: KeyW
 
   # Utility & editing keys
-  - name: Start Enter
+  # Start (top-right button) -> F14 (RP6 push-to-talk voice dictation)
+  - name: Start Voice Dictation
     source_event:
       gamepad:
         button: Start
     target_events:
-      - keyboard: KeyEnter
+      - keyboard: KeyF14
 
   - name: Select RP6 Launcher
     source_event:
@@ -193,13 +193,12 @@ mapping:
     target_events:
       - keyboard: KeyBackspace
 
-  - name: X Button Close
+  - name: X Button Backspace
     source_event:
       gamepad:
         button: West
     target_events:
-      - keyboard: KeyLeftMeta
-      - keyboard: KeyW
+      - keyboard: KeyBackspace
 
   # Omarchy & RP6 hotkeys
   - name: Guide Omarchy Menu

@@ -46,3 +46,16 @@ o.bind("F9", "OSK: toggle IME", "rp6-ime-toggle", { device = osk_only })
 o.bind("F10", "OSK: clipboard", "omarchy-menu-clipboard", { device = osk_only })
 o.bind("F11", "OSK: emoji", "omarchy-menu-emoji", { device = osk_only })
 o.bind("F12", "OSK: hide", "rp6-osk-toggle hide", { device = osk_only })
+
+-- RP6 voice input (top-right Start button via InputPlumber KeyF14) and TTS read-aloud.
+-- In Linux XKB's default us keymap, evdev KEY_F14 (184 / <FK14> 192) maps to XF86Launch5.
+o.bind_hold(
+  "XF86Launch5",
+  "Start voice dictation (RP6 Start)",
+  "rp6-voice-input start",
+  "Stop voice dictation (RP6 Start)",
+  "rp6-voice-input stop",
+  { ignore_mods = true }
+)
+o.bind("SUPER + SHIFT + V", "Toggle voice dictation", "rp6-voice-input toggle")
+o.bind("SUPER + SHIFT + R", "Read selected text aloud (TTS)", "rp6-tts toggle")

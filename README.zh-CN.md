@@ -32,7 +32,7 @@
 | 电源／温控／背光 | ✅ 正常 | `upower`（`qcom-battmgr-bat`）、`omarchy-power-profiles-daemon`、`pwmfan`、`brightnessctl`（屏幕与 RGB 摇杆灯） |
 | 完整桌面 | ✅ 正常 | `omarchy 4.6.3-1` + `greetd`（`graphical.target` 自动登录 `tty1`）+ `Quickshell`（顶部状态栏、App Grid dock、`.webp` 壁纸），system/user failed units 均为 `0`，无 polkit 弹窗 |
 | microSD 扩容 | ✅ 正常 | `19-phase4-expand-rootfs.sh` 已验证在线扩展 `OMARCHY_ROOT`（ext4）至 1 TB microSD 完整容量（`953.1 GiB` / `895 GiB` 可用） |
-| 掌机 UX / 休眠 | ✅ Phase 4B | 已验证 `s2idle`、桌面摇杆／面键／右摇杆切换、主题化 Squeekboard + Fcitx5 屏幕键盘（英文／注音／行列30，双手分栏与居中）、`rp6.launcher` 大图标掌机启动器（`SUPER+SHIFT+L`、顶部栏＋Dock）、`rp6-gaming-mode`（`steam`/`retroarch`/`ppsspp`）、`rp6-ui-scale`（`1.5×`/`2.0×`）、`rp6-screen-off`、`rp6-backlight.service`、`rp6-mirror`（`wayvnc`）、`rp6-fand` / `rp6-fan-mode` 风扇曲线、`zram-generator`（`5.6G` `lzo-rle`）与 `journald` 上限（`64M` / `14day`）。Desktop 模式 M1 送 `Super+Ctrl+T`、M2 送 `Super+Alt+W`（循环切换工作区 1–5）；Gamepad 模式保留 M2 为 `RightPaddle1` |
+| 掌机 UX / 休眠 | ✅ Phase 4B | 已验证 `s2idle`、桌面摇杆／面键／右摇杆切换、主题化 Squeekboard + Fcitx5 屏幕键盘（英文／注音／行列30，双手分栏与居中）、中文语音读写（`voxtype-bin 1.4.0` + `SenseVoiceSmall-Q8_0.gguf` + `opencc s2twp`、双轨 `rp6-tts`、PipeWire `rnnoise`）、`rp6.launcher` 大图标掌机启动器（`SUPER+SHIFT+L`、顶部栏＋Dock）、`rp6-gaming-mode`（`steam`/`retroarch`/`ppsspp`）、`rp6-ui-scale`（`1.5×`/`2.0×`）、`rp6-screen-off`、`rp6-backlight.service`、`rp6-mirror`（`wayvnc`）、`rp6-fand` / `rp6-fan-mode` 风扇曲线、`zram-generator`（`5.6G` `lzo-rle`）与 `journald` 上限（`64M` / `14day`）。Desktop 模式 `M1` 送 `Super+Ctrl+T`、`M2` 送 `Super+W`（关闭窗口）、`X` 送 `Backspace`、`Start` 为 Push-to-Talk 语音听写（`KeyF14` → `XF86Launch5`）；Gamepad 模式保持原游戏手柄定义 |
 | 外接扩展 / 游戏 | 🚧 Phase 4 | 已安装 `steam`、`fex-emu`、`fex-emu-steam`、`retroarch`、`ppsspp`。已通过 `rp6-fex-mesa.service` 在 `fex-emu-rootfs-arch` 上叠加 x86_64/i686 Turnip + Freedreno，`FEXBash vulkaninfo` 已可识别 `Turnip Adreno (TM) 740`（Mesa `26.3.1`）。内置麦克风收音已实测通过（`peak=19143/32767`）。游戏启动、DP Alt Mode、DP0 音频与 3.5mm 耳机尚未验证 |
 
 ## 掌机大图标启动器与游戏模式
@@ -61,6 +61,14 @@
 |---|---|
 | <img src="docs/images/rp6-osk-candidates-zhuyin.png" width="440" alt="注音触控选字栏显示你好与相关候选词"> | <img src="docs/images/rp6-osk-candidates-array.png" width="440" alt="行列30触控选字栏显示温与渭"> |
 
+## 中文语音听写与朗读
+
+完整调研报告：[docs/rp6-zh-voice-io-report.html](docs/rp6-zh-voice-io-report.html)
+
+- **语音听写／STT（`rp6-voice-input` + `voxtype-bin 1.4.0`）**：在桌面模式按住右上方 **`Start`** 键（InputPlumber 输出 `KeyF14` → XKB `XF86Launch5`），或按 `SUPER + SHIFT + V` 切换。采用纯 CPU `SenseVoiceSmall-Q8_0.gguf`（`neon-i8mm`，不开 Vulkan；显式设置 `architecture = "sensevoice"`），开始录音时自动停止播放中的 TTS 并收起 Squeekboard；识别后经 `rp6-voice-postprocess` 剥除 `<|...|>` 标签并执行单次 `opencc -c s2twp.json`，最后走剪贴板通用粘贴并自动还原。Gamepad 模式保留原游戏 `Start` 键。
+- **语音朗读／TTS（`rp6-tts`）**：划选或复制文字后按 `SUPER + SHIFT + R`（或从 App Grid 启动「朗读选取文字」），再按一次即可立即停止。在线优先使用 `edge-tts >= 7.4.3` 台湾腔（`zh-TW-HsiaoChenNeural`、备选 `zh-TW-YunJheNeural` → `mpv`），失败或断网时自动降级至离线 `sherpa-onnx v2.0.4` + `matcha-icefall-zh-baker` + `vocos-22khz-univ.onnx`（→ `pw-play`）。
+- **可选风扇降噪**：`overlay/etc/pipewire/pipewire.conf.d/90-rp6-rnnoise.conf` 新增 48 kHz **`RNNoise Denoiser Microphone`**（`rp6_rnnoise_source`），不改动原本默认麦克风源。
+
 ## 架构与内核补丁
 
 - **Userspace 基础**：干净 `pacstrap` + Omarchy 官方 aarch64（`edge`）软件源
@@ -87,6 +95,7 @@ omarchy-rp6/
 │   ├── AGY-HANDOFF*.md                # 真机验收记录与开发交接（英／繁／简）
 │   ├── omarchy-rp6-porting-plan*.md   # 完整移植规划书（英／繁／简）
 │   ├── rp6-live-probe.txt             # 原厂／Armada OS 只读探测记录
+│   ├── rp6-zh-voice-io-report.html    # 中文语音读写（STT／TTS）技术调研报告
 │   └── images/                        # rp6-omarchy.png、rp6-osk-{split,center}-{en,zhuyin,array}.png 与 rp6-osk-candidates-{zhuyin,array}.png
 ├── configs/
 │   ├── grub-rp6.cfg                   # 无损 UEFI GRUB 配置（含 Safe Debug）
@@ -105,6 +114,7 @@ omarchy-rp6/
 │   ├── etc/mkinitcpio.conf.d/zz-rp6-hooks.conf
 │   ├── etc/modules-load.d/rp6-audio.conf
 │   ├── etc/nftables.d/rp6-mirror-only.nft # 限制 wayvnc TCP/5900 仅开放 USB-C 与 Tailscale
+│   ├── etc/pipewire/pipewire.conf.d/90-rp6-rnnoise.conf # 可选 48 kHz RNNoise 虚拟麦克风源
 │   ├── etc/sysctl.d/99-rp6-zram.conf  # zram VM 调优（swappiness=180、page-cluster=0）
 │   ├── etc/systemd/journald.conf.d/50-rp6-size.conf # 限制日志 64M / 14day 保护 microSD
 │   ├── etc/systemd/sleep.conf.d/10-rp6-s2idle.conf
@@ -126,16 +136,16 @@ omarchy-rp6/
 │   │   └── 99-rp6-gamepad.rules
 │   ├── usr/lib/systemd/system-sleep/
 │   │   └── rp6-s2idle-cpuidle         # s2idle 休眠／唤醒期间暂停 cpuidle state1
-│   ├── usr/local/bin/                 # 掌机工具（rp6-backlight、rp6-fan-mode、rp6-fan-status、rp6-ime-*、rp6-input-mode、rp6-keyboard-theme、rp6-mirror、rp6-osk-*、rp6-screen-off）
+│   ├── usr/local/bin/                 # 掌机工具（rp6-backlight、rp6-fan-mode、rp6-fan-status、rp6-ime-*、rp6-input-mode、rp6-keyboard-theme、rp6-mirror、rp6-osk-*、rp6-screen-off、rp6-tts、rp6-voice-*）
 │   ├── usr/local/sbin/
 │   │   ├── rp6-bt-bdaddr.sh           # 为 WCN7850 hci0 生成固定本地管理 BD_ADDR（含重试）
 │   │   ├── rp6-fand                   # PWM 风扇曲线守护进程（3°C 迟滞与安全释放）
 │   │   ├── rp6-fex-mesa-setup         # 挂载 FEX x86_64/i686 Turnip + Freedreno overlay
 │   │   └── rp6-usb-gadget.sh          # 建立 USB-C ECM debug 接口（172.16.42.1/24）
 │   └── usr/local/share/
-│       ├── applications/rp6-screen-off.desktop
+│       ├── applications/              # rp6-screen-off.desktop、rp6-tts.desktop
 │       ├── icons/rp6-screen-off.svg
-│       └── rp6/                       # 主题 hook、Rime 注音配置与 12 份 Squeekboard 布局
+│       └── rp6/                       # 主题 hook、Rime 注音配置、Voxtype 模板与 12 份 Squeekboard 布局
 ├── patches/kernel/                    # 7 份 RP6 真机验证内核补丁
 ├── pkgbuilds/
 │   ├── linux-omarchy-rp6/             # PKGBUILD + kernel-rp6.fragment 与 patches/kernel/* 符号链接
@@ -162,7 +172,8 @@ omarchy-rp6/
     ├── 20-phase4-handheld-ux.sh       # OSK、InputPlumber 桌面模式、s2idle 辅助与风扇状态
     ├── 21-phase4-steam-fex.sh         # 原生 4 KiB Steam + FEX-Emu（可选 RetroArch / PPSSPP）
     ├── 22-phase4-verify-peripherals.sh # DP Alt Mode、耳机／麦克风与 s2idle 检查
-    └── 23-mirror-rp6.sh                # 通过 USB-C 或 Tailscale 按需启用 wayvnc 镜像
+    ├── 23-mirror-rp6.sh                # 通过 USB-C 或 Tailscale 按需启用 wayvnc 镜像
+    └── 24-phase4-voice-io.sh           # 中文语音读写（voxtype SenseVoice、rp6-tts、RNNoise）
 ```
 
 ## 前置依赖（x86_64 Arch / Omarchy 开发机）
@@ -228,6 +239,7 @@ sudo pacman -S --needed bc arch-install-scripts qemu-user-static cmake alsa-util
 # ./scripts/20-phase4-handheld-ux.sh
 # ./scripts/21-phase4-steam-fex.sh
 # ./scripts/22-phase4-verify-peripherals.sh --host <wifi-ip>
+# ./scripts/24-phase4-voice-io.sh --host rp6
 ```
 
 ## 重要安全提示与致谢

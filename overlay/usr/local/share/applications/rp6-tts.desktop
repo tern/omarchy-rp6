@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Read Aloud (RP6 TTS)
+Name[zh_TW]=朗讀選取文字
+Comment=Read selected or clipboard Traditional Chinese text aloud (toggle play/stop)
+Comment[zh_TW]=朗讀反白選取或剪貼簿的繁體中文文字（再次點擊停止）
+Exec=/usr/local/bin/rp6-tts toggle
+Icon=audio-volume-high
+Terminal=false
+Categories=Utility;Accessibility;
+StartupNotify=false

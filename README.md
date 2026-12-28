@@ -32,7 +32,7 @@ The chassis is the gray RP6 front view, with the D-pad on top and colored face b
 | Power / Thermals / Backlight | ✅ Working | `upower` (`qcom-battmgr-bat`), `omarchy-power-profiles-daemon`, `pwmfan`, `brightnessctl` (panel and RGB stick LEDs) |
 | Full Desktop | ✅ Working | `omarchy 4.6.3-1` + `greetd` (`graphical.target` autologin on `tty1`) + `Quickshell` (top bar, App Grid dock, `.webp` wallpaper), `0` failed system/user units, no polkit prompts |
 | microSD Expansion | ✅ Working | `19-phase4-expand-rootfs.sh` verified online expansion of `OMARCHY_ROOT` (ext4) to the full 1 TB microSD capacity (`953.1 GiB` / `895 GiB` available) |
-| Handheld UX / Suspend | ✅ Phase 4B | `s2idle`, desktop sticks/face buttons/right-stick toggle, themed Squeekboard + Fcitx5 OSK (EN / Zhuyin / Array 30, split & centered), `rp6.launcher` big-icon touch/gamepad hub (`SUPER+SHIFT+L`, bar + dock), `rp6-gaming-mode` (`steam`/`retroarch`/`ppsspp`), `rp6-ui-scale` (`1.5×`/`2.0×`), `rp6-screen-off`, `rp6-backlight.service`, `rp6-mirror` (`wayvnc`), `rp6-fand` / `rp6-fan-mode` fan curves, `zram-generator` (`5.6G` `lzo-rle`), and `journald` cap (`64M` / `14day`) are verified. Desktop mode maps M1 to `Super+Ctrl+T` and M2 to `Super+Alt+W` (cycle workspaces 1–5); Gamepad mode preserves M2 as `RightPaddle1` |
+| Handheld UX / Suspend | ✅ Phase 4B | `s2idle`, desktop sticks/face buttons/right-stick toggle, themed Squeekboard + Fcitx5 OSK (EN / Zhuyin / Array 30, split & centered), Chinese voice I/O (`voxtype-bin 1.4.0` + `SenseVoiceSmall-Q8_0.gguf` + `opencc s2twp`, dual-track `rp6-tts`, PipeWire `rnnoise`), `rp6.launcher` big-icon touch/gamepad hub (`SUPER+SHIFT+L`, bar + dock), `rp6-gaming-mode` (`steam`/`retroarch`/`ppsspp`), `rp6-ui-scale` (`1.5×`/`2.0×`), `rp6-screen-off`, `rp6-backlight.service`, `rp6-mirror` (`wayvnc`), `rp6-fand` / `rp6-fan-mode` fan curves, `zram-generator` (`5.6G` `lzo-rle`), and `journald` cap (`64M` / `14day`) are verified. Desktop mode maps `M1` to `Super+Ctrl+T`, `M2` to `Super+W` (close window), `X` to `Backspace`, and `Start` to push-to-talk voice dictation (`KeyF14` → `XF86Launch5`); Gamepad mode preserves stock game controls |
 | External Expansion / Gaming | 🚧 Phase 4 | `steam`, `fex-emu`, `fex-emu-steam`, `retroarch`, and `ppsspp` are installed. `rp6-fex-mesa.service` mounts an x86_64/i686 Turnip + Freedreno overlay over `fex-emu-rootfs-arch` so `FEXBash vulkaninfo` exposes `Turnip Adreno (TM) 740` (Mesa `26.3.1`). Built-in mic verified (`peak=19143/32767`). Game launch, DP Alt Mode, DP0 audio, and 3.5mm headset are not verified |
 
 ## Handheld Big-Icon Launcher & Gaming Mode
@@ -61,6 +61,14 @@ The chassis is the gray RP6 front view, with the D-pad on top and colored face b
 |---|---|
 | <img src="docs/images/rp6-osk-candidates-zhuyin.png" width="440" alt="Zhuyin touch candidate bar showing 你好"> | <img src="docs/images/rp6-osk-candidates-array.png" width="440" alt="Array 30 touch candidate bar showing 溫 and 渭"> |
 
+## Chinese Voice Input & Read-Aloud
+
+Full research report: [docs/rp6-zh-voice-io-report.html](docs/rp6-zh-voice-io-report.html)
+
+- **Voice input / STT (`rp6-voice-input` + `voxtype-bin 1.4.0`)**: Hold the top-right **`Start`** button in desktop mode (mapped via InputPlumber `KeyF14` → XKB `XF86Launch5`) or press `SUPER + SHIFT + V` to toggle. Uses CPU-only `SenseVoiceSmall-Q8_0.gguf` (`neon-i8mm`, no Vulkan; `architecture = "sensevoice"`), stops active TTS playback and hides Squeekboard on start, strips `<|...|>` metadata tags, runs a single `opencc -c s2twp.json` pass via `rp6-voice-postprocess`, and pastes through the clipboard with auto-restore. Gamepad mode keeps `Start` unchanged for games.
+- **Read-aloud / TTS (`rp6-tts`)**: Press `SUPER + SHIFT + R` (or launch **Read Aloud (RP6 TTS)** from the App Grid) to read the primary selection or clipboard; press again to stop immediately. Uses `edge-tts >= 7.4.3` Taiwan Mandarin voices (`zh-TW-HsiaoChenNeural`, fallback `zh-TW-YunJheNeural`) via `mpv` when online, and automatically falls back to offline `sherpa-onnx v2.0.4` + `matcha-icefall-zh-baker` + `vocos-22khz-univ.onnx` via `pw-play`.
+- **Optional fan noise suppression**: `overlay/etc/pipewire/pipewire.conf.d/90-rp6-rnnoise.conf` exposes a 48 kHz **`RNNoise Denoiser Microphone`** (`rp6_rnnoise_source`) without altering the default microphone source.
+
 ## Architecture & Kernel Patches
 
 - **Userspace base**: clean `pacstrap` + official Omarchy aarch64 (`edge`) repositories
@@ -87,6 +95,7 @@ omarchy-rp6/
 │   ├── AGY-HANDOFF*.md                # Hardware verification log and development handoff (en / zh-TW / zh-CN)
 │   ├── omarchy-rp6-porting-plan*.md   # Full porting plan (en / zh-TW / zh-CN)
 │   ├── rp6-live-probe.txt             # Read-only probe dump from stock / Armada OS
+│   ├── rp6-zh-voice-io-report.html    # Chinese voice I/O (STT/TTS) research report
 │   └── images/                        # rp6-omarchy.png, rp6-osk-{split,center}-{en,zhuyin,array}.png, rp6-osk-candidates-{zhuyin,array}.png
 ├── configs/
 │   ├── grub-rp6.cfg                   # Non-destructive UEFI GRUB config (with Safe Debug)
@@ -105,6 +114,7 @@ omarchy-rp6/
 │   ├── etc/mkinitcpio.conf.d/zz-rp6-hooks.conf
 │   ├── etc/modules-load.d/rp6-audio.conf
 │   ├── etc/nftables.d/rp6-mirror-only.nft # Restrict wayvnc TCP/5900 to USB-C and Tailscale
+│   ├── etc/pipewire/pipewire.conf.d/90-rp6-rnnoise.conf # Optional 48 kHz RNNoise virtual mic source
 │   ├── etc/sysctl.d/99-rp6-zram.conf  # zram VM tuning (swappiness=180, page-cluster=0)
 │   ├── etc/systemd/journald.conf.d/50-rp6-size.conf # Bound journal to 64M / 14day
 │   ├── etc/systemd/sleep.conf.d/10-rp6-s2idle.conf
@@ -126,16 +136,16 @@ omarchy-rp6/
 │   │   └── 99-rp6-gamepad.rules
 │   ├── usr/lib/systemd/system-sleep/
 │   │   └── rp6-s2idle-cpuidle         # Disable cpuidle state1 across s2idle suspend/resume
-│   ├── usr/local/bin/                 # Handheld helpers (rp6-backlight, rp6-fan-mode, rp6-fan-status, rp6-ime-*, rp6-input-mode, rp6-keyboard-theme, rp6-mirror, rp6-osk-*, rp6-screen-off)
+│   ├── usr/local/bin/                 # Handheld helpers (rp6-backlight, rp6-fan-mode, rp6-fan-status, rp6-ime-*, rp6-input-mode, rp6-keyboard-theme, rp6-mirror, rp6-osk-*, rp6-screen-off, rp6-tts, rp6-voice-*)
 │   ├── usr/local/sbin/
 │   │   ├── rp6-bt-bdaddr.sh           # Generate persistent locally administered BD_ADDR for WCN7850 hci0 (with retry)
 │   │   ├── rp6-fand                   # PWM fan curve daemon with 3C hysteresis & safe release
 │   │   ├── rp6-fex-mesa-setup         # Mount x86_64/i686 Turnip + Freedreno overlay for FEX
 │   │   └── rp6-usb-gadget.sh          # Set up USB-C ECM debug interface (172.16.42.1/24)
 │   └── usr/local/share/
-│       ├── applications/rp6-screen-off.desktop
+│       ├── applications/              # rp6-screen-off.desktop, rp6-tts.desktop
 │       ├── icons/rp6-screen-off.svg
-│       └── rp6/                       # Theme hook, Rime Zhuyin config, and 12 Squeekboard layouts
+│       └── rp6/                       # Theme hook, Rime Zhuyin config, Voxtype template, and 12 Squeekboard layouts
 ├── patches/kernel/                    # 7 hardware-verified kernel patches for RP6
 ├── pkgbuilds/
 │   ├── linux-omarchy-rp6/             # PKGBUILD + symlinks to kernel-rp6.fragment & patches/kernel/*
@@ -162,7 +172,8 @@ omarchy-rp6/
     ├── 20-phase4-handheld-ux.sh       # OSK, InputPlumber desktop mode, s2idle helper, fan status
     ├── 21-phase4-steam-fex.sh         # Native 4 KiB Steam + FEX-Emu (optional RetroArch / PPSSPP)
     ├── 22-phase4-verify-peripherals.sh # DP Alt Mode, headset/mic, and s2idle checks
-    └── 23-mirror-rp6.sh                # Opt-in wayvnc mirroring over USB-C or Tailscale
+    ├── 23-mirror-rp6.sh                # Opt-in wayvnc mirroring over USB-C or Tailscale
+    └── 24-phase4-voice-io.sh           # Chinese voice I/O (voxtype SenseVoice, rp6-tts, RNNoise)
 ```
 
 ## Prerequisites (x86_64 Arch / Omarchy Host)
@@ -228,6 +239,7 @@ Connect the host to the RP6 over USB-C (`172.16.42.1`) and run in order:
 # ./scripts/20-phase4-handheld-ux.sh
 # ./scripts/21-phase4-steam-fex.sh
 # ./scripts/22-phase4-verify-peripherals.sh --host <wifi-ip>
+# ./scripts/24-phase4-voice-io.sh --host rp6
 ```
 
 ## Important Safety Notes & Acknowledgments

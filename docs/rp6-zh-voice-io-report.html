@@ -1,0 +1,1825 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>RP6 中文語音讀寫（TTS / STT）技術調研報告｜omarchy-rp6</title>
+  <style>
+    :root {
+      --bg: #0a0f16;
+      --bg-elevated: #111824;
+      --bg-card: #141d2b;
+      --bg-code: #0d131d;
+      --border: #233146;
+      --border-soft: #1b2638;
+      --text: #e6edf6;
+      --text-muted: #98a9bf;
+      --text-dim: #6f8199;
+      --accent: #2dd4bf;
+      --accent-soft: rgba(45, 212, 191, 0.12);
+      --accent-2: #60a5fa;
+      --accent-2-soft: rgba(96, 165, 250, 0.12);
+      --warn: #fbbf24;
+      --warn-soft: rgba(251, 191, 36, 0.12);
+      --danger: #f87171;
+      --danger-soft: rgba(248, 113, 113, 0.12);
+      --ok: #34d399;
+      --ok-soft: rgba(52, 211, 153, 0.12);
+      --purple: #a78bfa;
+      --purple-soft: rgba(167, 139, 250, 0.12);
+      --shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+      --sidebar-w: 256px;
+      --radius: 12px;
+      --radius-sm: 8px;
+      --font-sans: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, -apple-system, sans-serif;
+      --font-mono: "JetBrains Mono", "Cascadia Code", "Fira Code", ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    html[data-theme="light"] {
+      --bg: #f4f7fb;
+      --bg-elevated: #ffffff;
+      --bg-card: #ffffff;
+      --bg-code: #f0f4f9;
+      --border: #d5dfec;
+      --border-soft: #e6edf5;
+      --text: #132033;
+      --text-muted: #4b5d76;
+      --text-dim: #6c7f99;
+      --accent: #0f766e;
+      --accent-soft: rgba(15, 118, 110, 0.1);
+      --accent-2: #1d4ed8;
+      --accent-2-soft: rgba(29, 78, 216, 0.1);
+      --warn: #b45309;
+      --warn-soft: rgba(180, 83, 9, 0.1);
+      --danger: #b91c1c;
+      --danger-soft: rgba(185, 28, 28, 0.09);
+      --ok: #047857;
+      --ok-soft: rgba(4, 120, 87, 0.1);
+      --purple: #6d28d9;
+      --purple-soft: rgba(109, 40, 217, 0.1);
+      --shadow: 0 8px 24px rgba(15, 23, 42, 0.07);
+    }
+
+    * { box-sizing: border-box; }
+
+    html {
+      scroll-behavior: smooth;
+      font-size: 15px;
+    }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-sans);
+      line-height: 1.7;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    a {
+      color: var(--accent-2);
+      text-decoration: none;
+      border-bottom: 1px dotted transparent;
+      transition: border-color 0.15s, color 0.15s;
+    }
+    a:hover {
+      border-bottom-color: currentColor;
+    }
+
+    code {
+      font-family: var(--font-mono);
+      font-size: 0.88em;
+      background: var(--bg-code);
+      border: 1px solid var(--border-soft);
+      padding: 0.1em 0.38em;
+      border-radius: 5px;
+      color: var(--accent);
+    }
+
+    .progress-bar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      height: 3px;
+      width: 0%;
+      background: linear-gradient(90deg, var(--accent), var(--accent-2));
+      z-index: 1000;
+      transition: width 0.08s linear;
+    }
+
+    /* Layout */
+    .shell {
+      display: flex;
+      min-height: 100vh;
+    }
+
+    .sidebar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: var(--sidebar-w);
+      height: 100vh;
+      background: var(--bg-elevated);
+      border-right: 1px solid var(--border);
+      padding: 20px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      overflow-y: auto;
+      z-index: 100;
+    }
+
+    .brand {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border-soft);
+    }
+    .brand-tag {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--accent);
+      font-weight: 700;
+    }
+    .brand-title {
+      font-size: 1rem;
+      font-weight: 700;
+      color: var(--text);
+      line-height: 1.35;
+    }
+    .brand-meta {
+      font-size: 0.76rem;
+      color: var(--text-dim);
+      font-family: var(--font-mono);
+    }
+
+    .toc {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      flex: 1;
+    }
+    .toc a {
+      display: block;
+      padding: 7px 10px;
+      border-radius: var(--radius-sm);
+      color: var(--text-muted);
+      font-size: 0.85rem;
+      border-bottom: none;
+      line-height: 1.35;
+      transition: background 0.15s, color 0.15s;
+    }
+    .toc a:hover {
+      background: var(--bg-card);
+      color: var(--text);
+    }
+    .toc a.active {
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-weight: 600;
+    }
+    .toc-num {
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      opacity: 0.7;
+      margin-right: 6px;
+    }
+
+    .sidebar-actions {
+      display: flex;
+      gap: 8px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border-soft);
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 7px 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 0.82rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s, color 0.15s;
+    }
+    .btn:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+    .btn-sm {
+      padding: 4px 10px;
+      font-size: 0.76rem;
+    }
+    .btn-primary {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .main {
+      margin-left: var(--sidebar-w);
+      flex: 1;
+      max-width: 1120px;
+      padding: 32px 38px 72px;
+      width: 100%;
+    }
+
+    /* Mobile topbar */
+    .mobile-bar {
+      display: none;
+      position: sticky;
+      top: 0;
+      z-index: 90;
+      background: var(--bg-elevated);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 14px;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .mobile-bar-title {
+      font-weight: 700;
+      font-size: 0.9rem;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Hero */
+    .hero {
+      background: linear-gradient(135deg, var(--bg-card), var(--bg-elevated));
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 30px 32px;
+      box-shadow: var(--shadow);
+      margin-bottom: 28px;
+      position: relative;
+      overflow: hidden;
+    }
+    .hero::before {
+      content: "";
+      position: absolute;
+      inset: 0 0 auto 0;
+      height: 3px;
+      background: linear-gradient(90deg, var(--accent), var(--accent-2), var(--purple));
+    }
+    .hero-eyebrow {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .hero h1 {
+      margin: 0 0 10px;
+      font-size: 1.95rem;
+      line-height: 1.25;
+      letter-spacing: -0.01em;
+    }
+    .hero-lead {
+      margin: 0 0 18px;
+      color: var(--text-muted);
+      font-size: 1.02rem;
+      max-width: 78ch;
+    }
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+      margin-top: 18px;
+    }
+    .kpi {
+      background: var(--bg-code);
+      border: 1px solid var(--border-soft);
+      border-radius: var(--radius-sm);
+      padding: 12px 14px;
+    }
+    .kpi-label {
+      font-size: 0.74rem;
+      color: var(--text-dim);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .kpi-value {
+      font-family: var(--font-mono);
+      font-size: 1rem;
+      font-weight: 700;
+      color: var(--text);
+      margin-top: 3px;
+    }
+    .kpi-note {
+      font-size: 0.76rem;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    /* Badges */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 9px;
+      border-radius: 999px;
+      font-size: 0.73rem;
+      font-weight: 600;
+      font-family: var(--font-mono);
+      white-space: nowrap;
+      border: 1px solid transparent;
+    }
+    .badge-ok { background: var(--ok-soft); color: var(--ok); border-color: rgba(52, 211, 153, 0.25); }
+    .badge-accent { background: var(--accent-soft); color: var(--accent); border-color: rgba(45, 212, 191, 0.25); }
+    .badge-blue { background: var(--accent-2-soft); color: var(--accent-2); border-color: rgba(96, 165, 250, 0.25); }
+    .badge-warn { background: var(--warn-soft); color: var(--warn); border-color: rgba(251, 191, 36, 0.28); }
+    .badge-danger { background: var(--danger-soft); color: var(--danger); border-color: rgba(248, 113, 113, 0.28); }
+    .badge-purple { background: var(--purple-soft); color: var(--purple); border-color: rgba(167, 139, 250, 0.28); }
+    .badge-neutral { background: var(--bg-code); color: var(--text-muted); border-color: var(--border); }
+
+    /* Sections */
+    section {
+      margin-bottom: 42px;
+      scroll-margin-top: 24px;
+    }
+    h2 {
+      font-size: 1.38rem;
+      margin: 0 0 14px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+    }
+    h2 .sec-num {
+      font-family: var(--font-mono);
+      font-size: 0.9rem;
+      color: var(--accent);
+    }
+    h3 {
+      font-size: 1.06rem;
+      margin: 22px 0 10px;
+      color: var(--text);
+    }
+    p { margin: 0 0 12px; }
+    ul, ol { margin: 0 0 14px; padding-left: 1.4em; }
+    li { margin-bottom: 5px; }
+
+    /* Cards & Grids */
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px 20px;
+      margin-bottom: 14px;
+    }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+    }
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    /* Callouts */
+    .callout {
+      border-left: 4px solid var(--accent);
+      background: var(--accent-soft);
+      border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+      padding: 13px 16px;
+      margin: 14px 0;
+      font-size: 0.93rem;
+    }
+    .callout-warn {
+      border-left-color: var(--warn);
+      background: var(--warn-soft);
+    }
+    .callout-danger {
+      border-left-color: var(--danger);
+      background: var(--danger-soft);
+    }
+    .callout-blue {
+      border-left-color: var(--accent-2);
+      background: var(--accent-2-soft);
+    }
+    .callout strong {
+      color: var(--text);
+    }
+
+    /* Tabs */
+    .tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .tab-btn {
+      padding: 9px 15px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--bg-elevated);
+      color: var(--text-muted);
+      font-family: inherit;
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .tab-btn:hover {
+      border-color: var(--accent);
+      color: var(--text);
+    }
+    .tab-btn.active {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+    .tab-panel {
+      display: none;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px 22px;
+      box-shadow: var(--shadow);
+    }
+    .tab-panel.active {
+      display: block;
+    }
+
+    /* Filter chips */
+    .filter-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .filter-label {
+      font-size: 0.8rem;
+      color: var(--text-dim);
+      margin-right: 4px;
+      font-weight: 600;
+    }
+    .chip {
+      padding: 4px 11px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--bg-elevated);
+      color: var(--text-muted);
+      font-family: inherit;
+      font-size: 0.79rem;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .chip:hover { border-color: var(--accent); color: var(--text); }
+    .chip.active {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    /* Tables */
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--bg-card);
+      margin: 12px 0 18px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.87rem;
+      min-width: 720px;
+    }
+    thead th {
+      text-align: left;
+      padding: 10px 12px;
+      background: var(--bg-code);
+      border-bottom: 1px solid var(--border);
+      color: var(--text-muted);
+      font-weight: 600;
+      font-size: 0.79rem;
+      white-space: nowrap;
+    }
+    tbody td {
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border-soft);
+      vertical-align: top;
+    }
+    tbody tr:last-child td { border-bottom: none; }
+    tbody tr:hover { background: rgba(148, 163, 184, 0.04); }
+    tr.hidden-row { display: none; }
+
+    /* Code Blocks */
+    .code-wrap {
+      position: relative;
+      margin: 12px 0 16px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: var(--bg-code);
+      overflow: hidden;
+    }
+    .code-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 12px;
+      background: rgba(148, 163, 184, 0.06);
+      border-bottom: 1px solid var(--border-soft);
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      color: var(--text-dim);
+    }
+    pre {
+      margin: 0;
+      padding: 13px 15px;
+      overflow-x: auto;
+      font-family: var(--font-mono);
+      font-size: 0.82rem;
+      line-height: 1.55;
+      color: var(--text);
+    }
+    pre code {
+      background: transparent;
+      border: none;
+      padding: 0;
+      color: inherit;
+      font-size: inherit;
+    }
+    .copy-btn {
+      padding: 2px 9px;
+      border-radius: 5px;
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      cursor: pointer;
+    }
+    .copy-btn:hover { border-color: var(--accent); color: var(--accent); }
+    .copy-btn.copied { border-color: var(--ok); color: var(--ok); }
+
+    /* SVG Figures */
+    .figure {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px;
+      margin: 16px 0;
+      overflow-x: auto;
+    }
+    .figure svg {
+      display: block;
+      width: 100%;
+      height: auto;
+      max-width: 960px;
+      margin: 0 auto;
+    }
+    .fig-cap {
+      margin-top: 10px;
+      font-size: 0.82rem;
+      color: var(--text-muted);
+      text-align: center;
+    }
+
+    /* Pitfall cards */
+    .pitfall-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+    details.pitfall {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      overflow: hidden;
+    }
+    details.pitfall.hidden-row { display: none; }
+    details.pitfall summary {
+      list-style: none;
+      padding: 12px 14px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-weight: 600;
+      font-size: 0.9rem;
+    }
+    details.pitfall summary::-webkit-details-marker { display: none; }
+    details.pitfall summary:hover { background: rgba(148, 163, 184, 0.05); }
+    .pitfall-body {
+      padding: 0 14px 13px;
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      border-top: 1px solid var(--border-soft);
+      padding-top: 10px;
+    }
+
+    /* Timeline / Roadmap */
+    .roadmap {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+    }
+    .phase {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px 18px;
+    }
+    .phase-tag {
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      font-weight: 700;
+      color: var(--accent);
+      text-transform: uppercase;
+      margin-bottom: 4px;
+    }
+    .phase h4 {
+      margin: 0 0 8px;
+      font-size: 1rem;
+    }
+    .phase ul {
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      margin-bottom: 0;
+    }
+
+    /* Sources list */
+    .source-list {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px 18px;
+      font-size: 0.84rem;
+      padding-left: 1.2em;
+    }
+
+    .footer {
+      margin-top: 48px;
+      padding-top: 18px;
+      border-top: 1px solid var(--border);
+      color: var(--text-dim);
+      font-size: 0.82rem;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    /* Responsive */
+    @media (max-width: 1120px) {
+      .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .grid-3, .roadmap { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 960px) {
+      .sidebar {
+        transform: translateX(-100%);
+        transition: transform 0.2s ease;
+        box-shadow: var(--shadow);
+      }
+      .sidebar.open { transform: translateX(0); }
+      .mobile-bar { display: flex; }
+      .main {
+        margin-left: 0;
+        padding: 20px 16px 56px;
+      }
+      .grid-2, .pitfall-grid, .source-list { grid-template-columns: 1fr; }
+      .hero { padding: 20px; }
+      .hero h1 { font-size: 1.5rem; }
+    }
+    @media print {
+      .sidebar, .mobile-bar, .progress-bar, .copy-btn, .filter-bar, .tabs { display: none !important; }
+      .main { margin-left: 0; max-width: none; padding: 0; }
+      .tab-panel { display: block !important; margin-bottom: 12px; break-inside: avoid; }
+      body { background: #fff; color: #111; }
+      .card, .hero, .table-wrap, .figure, details.pitfall { box-shadow: none; break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+  <div class="progress-bar" id="progressBar"></div>
+
+  <div class="mobile-bar">
+    <button class="btn btn-sm" id="menuBtn" aria-label="開啟目錄">☰ 目錄</button>
+    <div class="mobile-bar-title">RP6 中文語音讀寫報告</div>
+    <button class="btn btn-sm" id="themeBtnMobile" aria-label="切換主題">◐</button>
+  </div>
+
+  <div class="shell">
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <span class="brand-tag">omarchy-rp6 · research</span>
+        <div class="brand-title">RP6 中文語音讀寫方案調研</div>
+        <div class="brand-meta">2026-12-27 · ARM64 / SM8550</div>
+      </div>
+
+      <nav class="toc" id="toc">
+        <a href="#summary"><span class="toc-num">01</span>執行摘要與推薦方案</a>
+        <a href="#baseline"><span class="toc-num">02</span>RP6 硬體與系統約束</a>
+        <a href="#stt"><span class="toc-num">03</span>語音「寫」STT 評比</a>
+        <a href="#injection"><span class="toc-num">04</span>Wayland + Fcitx5 注入</a>
+        <a href="#tts"><span class="toc-num">05</span>語音「讀」TTS 評比</a>
+        <a href="#architecture"><span class="toc-num">06</span>架構圖與掌機按鍵 UX</a>
+        <a href="#pitfalls"><span class="toc-num">07</span>社群踩坑與地雷清單</a>
+        <a href="#roadmap"><span class="toc-num">08</span>分階段落地藍圖</a>
+        <a href="#collab"><span class="toc-num">09</span>三方調研摘要與來源</a>
+      </nav>
+
+      <div class="sidebar-actions">
+        <button class="btn btn-sm" id="themeBtn" style="flex:1;">◐ 切換淺色</button>
+        <button class="btn btn-sm" onclick="window.print()">列印</button>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="hero">
+        <div class="hero-eyebrow">
+          <span class="badge badge-accent">台灣繁體中文 &amp; 中英夾雜</span>
+          <span class="badge badge-blue">Omarchy 4.6.3 / Hyprland 0.57.2</span>
+          <span class="badge badge-ok">Codex + Grok + Web 三方查核</span>
+        </div>
+        <h1>讓 Retroid Pocket 6 順暢「說中文、聽中文」的最合適方案</h1>
+        <p class="hero-lead">
+          基於 <strong>QCS8550 / SM8550（ARM64 8 核 + Adreno 740）</strong> 與原生 <strong>Arch Linux ARM64 + PipeWire + Fcitx5 + Squeekboard</strong> 的實機基線，彙整技術架構分析（Codex）、社群真實踩坑經驗（Grok）與即時一手查核，提出最適合 RP6 掌機情境的中文語音「寫（STT）」與「讀（TTS）」落地方案。
+        </p>
+
+        <div class="kpi-grid">
+          <div class="kpi">
+            <div class="kpi-label">語音「寫」首選（離線）</div>
+            <div class="kpi-value">SenseVoice-Small</div>
+            <div class="kpi-note">ONNX int8 · CPU · OpenCC 單次轉換</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">語音「讀」首選（雙軌）</div>
+            <div class="kpi-value">Edge 7.4.3 / Matcha</div>
+            <div class="kpi-note">線上台灣腔優先 · 離線 73MB 備援</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">上屏注入策略</div>
+            <div class="kpi-value">Clipboard + Universal</div>
+            <div class="kpi-note">避開 wtype/ydotool 與 Fcitx5 衝突</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">硬體推論路線</div>
+            <div class="kpi-value">CPU NEON / i8mm</div>
+            <div class="kpi-note">CDSP 未通 · Vulkan 僅作實驗對照</div>
+          </div>
+        </div>
+      </header>
+
+      <!-- 01 Summary -->
+      <section id="summary">
+        <h2><span class="sec-num">01</span>執行摘要與最終推薦方案（TL;DR）</h2>
+        <div class="callout">
+          <strong>一句話結論：</strong>RP6 最穩健的路線是<strong>「本機 CPU ONNX 中文聽寫（SenseVoice-Small int8 + OpenCC 單次轉台灣繁中）＋ 剪貼簿通用貼上 ＋ 雙軌朗讀（線上 Edge-TTS 7.4.3 <code>zh-TW-*Neural</code> 優先、斷網降級離線 Matcha / Piper）」</strong>，並將現有重複綁定的背面鍵 <strong><code>M1</code></strong> 獨立為桌面模式專用 Push-to-Talk（按住說話）扳機鍵。
+        </div>
+
+        <p>請點擊切換三種落地情境，比較各自的元件組合、優缺點與適用對象：</p>
+
+        <div class="tabs" role="tablist">
+          <button class="tab-btn active" data-tab="mode-a" role="tab" aria-selected="true">模式 A｜純離線黃金方案（預設推薦）</button>
+          <button class="tab-btn" data-tab="mode-b" role="tab" aria-selected="false">模式 B｜線上＋離線混合方案（台灣腔最佳）</button>
+          <button class="tab-btn" data-tab="mode-c" role="tab" aria-selected="false">模式 C｜Omarchy 原生極簡方案（最小改動）</button>
+        </div>
+
+        <div class="tab-panel active" id="mode-a">
+          <div class="hero-eyebrow">
+            <span class="badge badge-ok">免網路</span>
+            <span class="badge badge-accent">低延遲</span>
+            <span class="badge badge-blue">隱私最高</span>
+          </div>
+          <p>適合外出遊玩、通勤、飛航模式或不想依賴外部服務的日常掌機體驗。同一套 <code>sherpa-onnx</code> 執行環境即可包辦 VAD、離線 STT 與離線 TTS。</p>
+          <div class="grid-2">
+            <div class="card" style="margin-bottom:0;">
+              <h3 style="margin-top:0;">語音「寫」管線</h3>
+              <ul>
+                <li><strong>前處理：</strong>PipeWire 48 kHz <code>RNNoise</code>（對抗風扇穩態噪音）→ 單次降採樣至 16 kHz mono → <code>Silero VAD v6.3</code></li>
+                <li><strong>引擎：</strong><code>SenseVoice-Small int8</code>（~230–250 MB，CPU NEON）</li>
+                <li><strong>後處理：</strong>剝除 <code>&lt;|zh|&gt;&lt;|NEUTRAL|&gt;&lt;|Speech|&gt;</code> 標籤 → 英文專名替換表 → <code>opencc -c s2twp.json</code>（或技術文件用 <code>s2tw</code>，<strong>只轉一次</strong>）</li>
+                <li><strong>注入：</strong>備份剪貼簿 → <code>wl-copy</code> → Hyprland <code>o.universal_paste</code>（先暫時切開 Fcitx5 預編輯／收起 Squeekboard）→ 延遲條件還原</li>
+              </ul>
+            </div>
+            <div class="card" style="margin-bottom:0;">
+              <h3 style="margin-top:0;">語音「讀」管線</h3>
+              <ul>
+                <li><strong>取文：</strong><code>wl-paste -p</code>（選取文字）優先，空值時改讀剪貼簿；依標點切句</li>
+                <li><strong>主引擎：</strong><code>Matcha icefall-zh-baker</code>（~73 MB，RP6 推估 RTF 0.12–0.35，純中文流暢度與速度最均衡）</li>
+                <li><strong>極速備案：</strong><code>Piper zh_CN-huayan</code>（CPU 之王，機械感較重但啟動極快）</li>
+                <li><strong>播放：</strong><code>pw-play</code> / <code>mpv</code> IPC（支援一鍵停止，且按下 PTT 時自動暫停朗讀防回授）</li>
+              </ul>
+            </div>
+          </div>
+          <p style="margin-top:12px; color:var(--text-muted); font-size:0.88rem;">
+            <strong>主要取捨：</strong>離線 TTS 目前沒有「又快、又自然、又是台灣國語」的現成模型；SenseVoice 的長英文術語偶爾不如 Whisper turbo 或雲端精準，需靠個人替換表補強。
+          </p>
+        </div>
+
+        <div class="tab-panel" id="mode-b">
+          <div class="hero-eyebrow">
+            <span class="badge badge-accent">最自然台灣腔</span>
+            <span class="badge badge-blue">中英混說高準度</span>
+            <span class="badge badge-warn">需網路（斷網自動降級）</span>
+          </div>
+          <p>適合在家連上 Wi-Fi 7 閱讀長篇文章、寫筆記或頻繁中英術語混講的情境。<strong>維持離線 STT 作為預設快路徑，只在需要高精度時一鍵「雲端重辨識」；朗讀則預設走線上台灣腔並保留離線降級。</strong></p>
+          <div class="grid-2">
+            <div class="card" style="margin-bottom:0;">
+              <h3 style="margin-top:0;">語音「寫」混合策略</h3>
+              <ul>
+                <li><strong>預設（日常短句）：</strong>本機 <code>SenseVoice-Small int8</code>（秒出字、零流量費用）</li>
+                <li><strong>強化（長句／複雜中英）：</strong>手動按鈕送 <strong>Groq Whisper <code>large-v3-turbo</code></strong>（US$0.04/小時、低延遲）或 <strong>Deepgram Nova-3</strong>（<code>zh-TW</code>／<code>zh-Hant</code>）、<strong>阿里雲 Paraformer</strong>（支援熱詞）</li>
+                <li><strong>官方/高準度替代：</strong>若使用 OpenAI API，新整合應鎖定 <code>gpt-transcribe</code>（註：<code>gpt-4o-transcribe</code> 已列 <strong>2027-02-26</strong> 退場）</li>
+                <li><strong>安全保護：</strong>區分「空白／取消／網路失敗」，避免重複貼字</li>
+              </ul>
+            </div>
+            <div class="card" style="margin-bottom:0;">
+              <h3 style="margin-top:0;">語音「讀」雙軌抽象層（<code>rp6-tts</code>）</h3>
+              <ul>
+                <li><strong>第一軌（線上台灣腔）：</strong><code>edge-tts &gt;= 7.4.3</code>（2026-12-26 發布），首選 <code>zh-TW-HsiaoChenNeural</code>（曉臻）、<code>zh-TW-YunJheNeural</code>（雲哲）、<code>zh-TW-HsiaoYuNeural</code>（曉雨）</li>
+                <li><strong>必備防呆：</strong>NTP 時鐘校正（誤差須 &lt; 5 分鐘防 403）、按標點分段合成、1006 <code>NoAudioReceived</code> 自動重試或切換聲線</li>
+                <li><strong>第二軌（正式 API 選配）：</strong>Azure Speech（官方提供三個 zh-TW 與 <code>DragonLatestNeural</code>）或 Google Cloud TTS（<code>cmn-TW</code>）</li>
+                <li><strong>斷網降級：</strong>偵測逾時或錯誤時，自動無縫切換至本機 <code>Matcha</code> / <code>Piper</code></li>
+              </ul>
+            </div>
+          </div>
+        </div>
+
+        <div class="tab-panel" id="mode-c">
+          <div class="hero-eyebrow">
+            <span class="badge badge-purple">改動最小</span>
+            <span class="badge badge-neutral">沿用 Omarchy 內建框架</span>
+          </div>
+          <p>適合想先在 1 小時內於 RP6 驗證中文聽寫手感、直接沿用 <code>omarchy-dictation</code> 與 <code>voxtype 1.4.0</code> 生態系的使用者。</p>
+          <div class="card" style="margin-bottom:12px;">
+            <ul>
+              <li><strong>聽寫：</strong>安裝 Omarchy <code>voxtype-bin</code>（aarch64 僅含 CPU 與 ONNX，<strong>不要</strong>執行 <code>voxtype setup gpu --enable</code>）→ 啟用 ONNX → 選 <code>sensevoice-small</code> → 設定 <code>[output] mode = "paste"</code>、<code>driver_order = ["hyprland", "wtype", ...]</code>、<code>restore_clipboard = true</code>，並掛載 <code>[output.post_process]</code> 呼叫 <code>opencc -c s2twp.json</code>（加上剝標籤腳本）。</li>
+              <li><strong>朗讀：</strong>另搭獨立輕量腳本 <code>rp6-tts</code>（<code>edge-tts 7.4.3</code> + <code>mpv</code> + 離線 <code>piper</code>/<code>matcha</code> 備援），因為 Voxtype 本身只負責 STT。</li>
+              <li><strong>注意：</strong>務必把 Omarchy 預設的 <code>Right Alt</code> / <code>F9</code> 改綁至 RP6 的獨立 <code>M1</code> 鍵，且須將 <code>HYPRLAND_INSTANCE_SIGNATURE</code> 正確傳入 user service。</li>
+            </ul>
+          </div>
+          <p style="margin-bottom:0; color:var(--text-muted); font-size:0.86rem;">
+            <strong>為什麼不是唯一首選？</strong>Omarchy 4.5+ 預設聽寫已改為閉源且預設連雲端的 Superwhisper，且 <code>voxtype</code> 無法在單一設定內同時統一管理離線 TTS、PTT 暫停朗讀、Squeekboard 自動收合與遊戲模式互斥，因此長期仍建議用薄層 <code>rp6-voice-input</code> / <code>rp6-tts</code> 包裝。
+          </p>
+        </div>
+      </section>
+
+      <!-- 02 Baseline -->
+      <section id="baseline">
+        <h2><span class="sec-num">02</span>RP6 既有硬體與系統約束分析</h2>
+        <p>任何桌面 Linux 的語音教學都不能直接照抄到 RP6。以下盤點直接對齊本專案 <code>docs/AGY-HANDOFF.zh-TW.md</code>、<code>configs/omarchy-hypr/</code> 與 <code>overlay/etc/inputplumber/</code> 的實機現況：</p>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>子系統</th>
+                <th>RP6 實機現況</th>
+                <th>對中文語音讀寫的關鍵影響</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>SoC / CPU</strong></td>
+                <td>Qualcomm QCS8550 / SM8550（1× X3 + 4× A715/A710 + 3× A510），4 KiB page</td>
+                <td>支援 ARM64 NEON、DotProd、i8mm。<strong>CPU 跑小型 int8 ONNX 模型已是實測即時</strong>（同 SoC Odin 2 Portal 跑 Parakeet int8 達 15–18× 即時）。</td>
+              </tr>
+              <tr>
+                <td><strong>GPU（Adreno 740）</strong></td>
+                <td>Mesa 26.3.2 Turnip Vulkan 1.4.363 + Freedreno OpenGL 4.6</td>
+                <td>目前 <code>aarch64 voxtype-bin</code> <strong>不附 Vulkan 後端</strong>（<a href="https://github.com/omacom/omarchy/issues/8530" target="_blank" rel="noopener">omarchy#8530</a>）；且目前查無 Adreno 740 + Turnip 26.3.2 跑 <code>whisper.cpp</code> 的公開對照數據，啟用需冒崩潰與算錯風險。</td>
+              </tr>
+              <tr>
+                <td><strong>NPU（Hexagon CDSP v73）</strong></td>
+                <td>Firmware 已有 <code>cdsp.mbn</code>（取自 <code>ayn/</code>），核心為 mainline Linux 7.3</td>
+                <td><span class="badge badge-danger">現階段不可依賴</span> 同 SoC 的 Odin 2 在 mainline 7.2.3 實測 FastRPC unsigned user PD 失敗（<code>AEE_EQURTBADASID 0x8000054f</code>，<a href="https://github.com/qualcomm/fastrpc/issues/400" target="_blank" rel="noopener">fastrpc#400</a>），韌體與 shell 必須同批 DSP build。</td>
+              </tr>
+              <tr>
+                <td><strong>記憶體與儲存</strong></td>
+                <td>LPDDR5X + 5.6G zram（<code>lzo-rle</code>）；953 GiB microSD（895 GiB 可用）</td>
+                <td>磁碟空間極充裕，可並存多套 STT/TTS 模型做 A/B 測試；但遊戲並行時 RAM 需克制，常駐語音引擎建議控制在 <strong>&lt; 1 GiB</strong>。</td>
+              </tr>
+              <tr>
+                <td><strong>音訊與麥克風</strong></td>
+                <td>AudioReach + <code>aw88166</code> 雙喇叭、PipeWire / WirePlumber / RTKit；內建麥克風已驗證（<code>peak=19143/32767</code>）</td>
+                <td>音訊鏈已完全打通。唯一物理挑戰是<strong>主動風扇（<code>rp6-fand</code>）穩態噪音</strong>、肩鍵／按鍵脈衝聲，以及內建喇叭朗讀時可能串入麥克風。</td>
+              </tr>
+              <tr>
+                <td><strong>桌面與輸入法</strong></td>
+                <td>Omarchy 4.6.3 + Hyprland 0.57.2 (Lua) + Quickshell；<code>fcitx5</code> 獨佔 <code>seat0 zwp_input_method_v2</code>；Squeekboard + <code>rp6-ime-candidates</code></td>
+                <td>另一支 daemon 不能再搶 <code>zwp_input_method_v2</code>；逐字鍵盤注入會被注音／行列 30 吃進組字區；Squeekboard 展開時可能觸發 <code>panel_has_keyboard</code> 阻擋注入。</td>
+              </tr>
+              <tr>
+                <td><strong>內建聽寫與貼上</strong></td>
+                <td><code>omarchy-dictation</code>（<code>voxtype</code>/<code>hex</code>/<code>superwhisper</code>）；<code>omarchy-clipboard-paste-text --universal</code></td>
+                <td><code>--universal</code> 內建 <code>wl-copy</code> → <code>sleep 0.15</code> → <code>hyprctl dispatch o.universal_paste</code>，<strong>但不會備份／還原剪貼簿，且會吞掉 dispatch 失敗</strong>。</td>
+              </tr>
+              <tr>
+                <td><strong>實體按鍵冗餘</strong></td>
+                <td><code>rp6-desktop.yaml</code> 中 <code>L3</code> 與 <code>M1</code> <strong>皆映射到 <code>Super+Ctrl+T</code></strong></td>
+                <td>現成的絕佳機會！將背面左撥片 <code>M1</code> 獨立重映射為桌面專用 PTT 鍵，保留 <code>L3</code> 原功能，且於 <code>rp6-gaming-mode</code> 下自動停用。</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- 03 STT -->
+      <section id="stt">
+        <h2><span class="sec-num">03</span>語音「寫」（中文 STT / 聽寫）深度評比</h2>
+        <p>可使用下方篩選鈕，快速聚焦「僅看離線」或「僅看線上」引擎：</p>
+
+        <div class="filter-bar" data-target="sttTable">
+          <span class="filter-label">部署篩選：</span>
+          <button class="chip active" data-filter="all">全部</button>
+          <button class="chip" data-filter="offline">僅離線</button>
+          <button class="chip" data-filter="online">僅線上 API</button>
+          <button class="chip" data-filter="recommended">推薦優先</button>
+        </div>
+
+        <div class="table-wrap">
+          <table id="sttTable">
+            <thead>
+              <tr>
+                <th>引擎 / 模型</th>
+                <th>模式</th>
+                <th>模型體積 / RAM 推估</th>
+                <th>SM8550 預期 RTF<br>(5 秒短句延遲)</th>
+                <th>台灣繁中 &amp; 中英夾雜</th>
+                <th>近半年活躍度 / 授權</th>
+                <th>RP6 評估與取捨</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr data-tags="offline recommended">
+                <td><strong>SenseVoice-Small int8</strong><br><span style="font-size:0.78rem;color:var(--text-dim);">via sherpa-onnx / Voxtype ONNX</span></td>
+                <td><span class="badge badge-ok">離線</span></td>
+                <td>~230–250 MB<br>RAM 0.4–0.9 GiB</td>
+                <td>CPU: 0.08–0.35<br><strong>0.5–2.1 秒</strong>（推估）</td>
+                <td>中文短句快且準；支援 ITN 標點。<strong>短處：</strong>長英文專名易錯、須剝 <code>&lt;|zh|&gt;</code> 標籤</td>
+                <td>sherpa 12/26 push (Apache-2.0)；SenseVoice 12/26 push (MIT/FunASR 權重)</td>
+                <td><span class="badge badge-accent">預設首選</span> 速度、記憶體、穩定度最符合掌機日常聽寫。</td>
+              </tr>
+              <tr data-tags="offline recommended">
+                <td><strong>Voxtype 1.4.0</strong><br><span style="font-size:0.78rem;color:var(--text-dim);">Omarchy 內建守護行程</span></td>
+                <td><span class="badge badge-ok">離線/混用</span></td>
+                <td>依所選模型<br>(<code>voxasr</code> / ONNX)</td>
+                <td>依模型而定；CPU 含 NEON / DotProd / i8mm</td>
+                <td>可掛 SenseVoice / Paraformer / Whisper；內建 <code>post_process</code> 接 OpenCC</td>
+                <td>v1.4.0 (12/24)、1.4.1-rc1 (12/25)，MIT</td>
+                <td><span class="badge badge-accent">推薦框架</span> 若走極簡整合非常適合；但 aarch64 套件無 Vulkan。</td>
+              </tr>
+              <tr data-tags="offline">
+                <td><strong>Paraformer-zh int8</strong><br><span style="font-size:0.78rem;color:var(--text-dim);">via sherpa-onnx</span></td>
+                <td><span class="badge badge-ok">離線</span></td>
+                <td>~200–250 MB<br>RAM 0.5–1.1 GiB</td>
+                <td>CPU: 0.10–0.45<br>0.6–2.6 秒（推估）</td>
+                <td>乾淨普通話 CER 勝 SenseVoice（支援熱詞）；但<strong>無內建標點</strong>，英文弱</td>
+                <td>sherpa 12/26 push；FunASR 生態</td>
+                <td><span class="badge badge-neutral">純中文對照</span> 須另掛 <code>ct-transformer</code> 標點，不如 SenseVoice 省事。</td>
+              </tr>
+              <tr data-tags="offline">
+                <td><strong>Streaming Zipformer zh-en</strong><br><span style="font-size:0.78rem;color:var(--text-dim);">via sherpa-onnx / icefall</span></td>
+                <td><span class="badge badge-ok">離線</span></td>
+                <td>數十–100 MB<br>RAM 0.2–0.6 GiB</td>
+                <td>CPU: 0.05–0.30<br>放鍵後 0.2–0.8 秒（推估）</td>
+                <td>專為邊說邊出字設計；準確度略遜非串流大模型</td>
+                <td>sherpa / icefall Apache-2.0</td>
+                <td><span class="badge badge-blue">進階選配</span> 未來想在 Quickshell 做即時字幕預覽時首選。</td>
+              </tr>
+              <tr data-tags="offline">
+                <td><strong>Whisper <code>small</code> 多語</strong><br><span style="font-size:0.78rem;color:var(--text-dim);">whisper.cpp</span></td>
+                <td><span class="badge badge-ok">離線</span></td>
+                <td>FP16 466 MiB / <code>q5_1</code> 181 MiB<br>RAM 0.6–1.2 GiB</td>
+                <td>CPU: 0.25–0.9<br>1.5–5 秒（推估）</td>
+                <td>標點自然，但噪音下中文 CER 劣化明顯，易有靜音幻覺、簡繁亂跳</td>
+                <td>whisper.cpp 12/11 push (MIT)</td>
+                <td><span class="badge badge-neutral">不建議主力</span> 噪音與中文準度不如 SenseVoice / Paraformer。</td>
+              </tr>
+              <tr data-tags="offline">
+                <td><strong>Whisper <code>large-v3-turbo</code></strong><br><span style="font-size:0.78rem;color:var(--text-dim);"><code>q5_0</code> / <code>q8_0</code> · CPU / Vulkan</span></td>
+                <td><span class="badge badge-ok">離線</span></td>
+                <td>547 / 834 MiB<br>RAM 1.1–2.3 GiB</td>
+                <td>CPU: 0.5–1.6 (3–9 秒)<br>Vulkan: 0.2–0.9*（假設）</td>
+                <td>標點、英文專名與混語理解強；但中文專名易錯、簡繁亂跳、需 VAD 防幻覺</td>
+                <td>whisper.cpp 12/11 push (MIT)</td>
+                <td><span class="badge badge-warn">實驗對照</span> CPU 偏慢且佔 RAM；Vulkan 須先實機驗證 Turnip 穩定性。</td>
+              </tr>
+              <tr data-tags="offline">
+                <td><strong>Qwen3-ASR 0.6B / 1.7B</strong><br><span style="font-size:0.78rem;color:var(--text-dim);">QwenLM / ggml / sherpa-onnx</span></td>
+                <td><span class="badge badge-ok">離線</span></td>
+                <td>0.6B Q8 壓 &lt;2 GB<br>1.7B Q5 ~1.4 GB</td>
+                <td>無 SM8550 實測；社群回報 CPU 延遲偏高</td>
+                <td><strong>2026 中文與中英夾雜口碑最強</strong>、方言涵蓋廣</td>
+                <td>Apache-2.0（repo 06/26 push）；sherpa 已加入支援</td>
+                <td><span class="badge badge-warn">第二引擎候補</span> 0.6B 可等實機量測延遲後再決定是否替換。</td>
+              </tr>
+              <tr data-tags="offline">
+                <td><strong>FireRedASR / 2 (AED / CTC)</strong><br><span style="font-size:0.78rem;color:var(--text-dim);">FireRedTeam / sherpa-onnx</span></td>
+                <td><span class="badge badge-ok">離線</span></td>
+                <td>v1 AED int8 ~1.74 GB<br>v2 CTC 較輕</td>
+                <td>AED 在 CPU 偏慢；v2 CTC 明顯較快</td>
+                <td>論文普通話與方言榜單領先；掌機實測極少</td>
+                <td>Apache-2.0（原 repo 02/25、2S 06/02 push）</td>
+                <td><span class="badge badge-neutral">留桌面主機</span> AED 過重，CTC 可後續觀察。</td>
+              </tr>
+              <tr data-tags="online recommended">
+                <td><strong>Groq Whisper API</strong><br><span style="font-size:0.78rem;color:var(--text-dim);"><code>whisper-large-v3-turbo</code></span></td>
+                <td><span class="badge badge-blue">線上</span></td>
+                <td>本機零負擔</td>
+                <td>官方約 216× realtime（另加網路 RTT）</td>
+                <td>極快且便宜（US$0.04/hr），保有 Whisper 混語與需接 OpenCC 特性</td>
+                <td>雲端商用服務</td>
+                <td><span class="badge badge-accent">雲端備援首選</span> 最適合作為「一鍵雲端重辨識」高 CP 值備案。</td>
+              </tr>
+              <tr data-tags="online">
+                <td><strong>Deepgram Nova-3 / 阿里雲 Paraformer</strong></td>
+                <td><span class="badge badge-blue">線上</span></td>
+                <td>本機零負擔</td>
+                <td>串流低延遲</td>
+                <td>Deepgram 單獨提供 <code>zh-TW</code>；阿里雲支援熱詞與中英切換（需測台灣腔）</td>
+                <td>雲端商用服務</td>
+                <td><span class="badge badge-blue">串流備案</span> 注意 Deepgram <code>multi</code> 清單未列 <code>zh-TW</code>。</td>
+              </tr>
+              <tr data-tags="online">
+                <td><strong>OpenAI <code>gpt-transcribe</code> / Gemini</strong></td>
+                <td><span class="badge badge-blue">線上</span></td>
+                <td>本機零負擔</td>
+                <td>中等（視音訊與排隊）</td>
+                <td>Gemini 可直接指令輸出台灣繁中與保留英文；慎防過度改寫</td>
+                <td>雲端 API（<code>gpt-4o-transcribe</code> 將於 <strong>2027-02-26</strong> 退場）</td>
+                <td><span class="badge badge-neutral">整理潤飾用</span> 逐字聽寫仍建議以專用 ASR 為先。</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Latency Chart SVG -->
+        <div class="figure">
+          <svg viewBox="0 0 880 300" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="ARM64 語音引擎 RTF 實測與 RP6 規劃推估對照圖">
+            <rect x="0" y="0" width="880" height="300" rx="10" fill="transparent"/>
+            <text x="20" y="26" fill="currentColor" font-size="14" font-weight="700" font-family="Noto Sans TC, system-ui, sans-serif">ARM64 語音推論 RTF 對照（數值越小越快；1.0x = 即時門檻，低於此線才適合互動）</text>
+            <text x="20" y="46" fill="#98a9bf" font-size="11.5" font-family="Noto Sans TC, system-ui, sans-serif">青綠＝公開實測數據　｜　天藍＝RP6 規劃推估區間（未實測）　｜　虛線＝RTF 1.0 即時邊界</text>
+
+            <!-- Grid lines: chart x=260 to x=820, max RTF=4.0 => 140px per 1.0 RTF -->
+            <g stroke="#2a3a52" stroke-width="1" stroke-dasharray="3,4">
+              <line x1="260" y1="66" x2="260" y2="255"/>
+              <line x1="330" y1="66" x2="330" y2="255"/>
+              <line x1="400" y1="66" x2="400" y2="255" stroke="#fbbf24" stroke-width="1.6" stroke-dasharray="5,4"/>
+              <line x1="540" y1="66" x2="540" y2="255"/>
+              <line x1="680" y1="66" x2="680" y2="255"/>
+              <line x1="820" y1="66" x2="820" y2="255"/>
+            </g>
+            <g fill="#98a9bf" font-size="11" font-family="JetBrains Mono, monospace" text-anchor="middle">
+              <text x="260" y="274">0.0</text>
+              <text x="330" y="274">0.5</text>
+              <text x="400" y="274" fill="#fbbf24" font-weight="700">1.0 (即時)</text>
+              <text x="540" y="274">2.0</text>
+              <text x="680" y="274">3.0</text>
+              <text x="820" y="274">4.0</text>
+            </g>
+
+            <!-- Bars -->
+            <!-- Row 1: Odin 2 Portal SM8550 Parakeet int8 (measured 0.06) -->
+            <text x="248" y="87" fill="currentColor" font-size="11.5" text-anchor="end">SM8550 Odin 2 · Parakeet int8（無中文·實測）</text>
+            <rect x="260" y="74" width="9" height="17" rx="3" fill="#2dd4bf"/>
+            <text x="276" y="87" fill="#2dd4bf" font-size="11" font-family="JetBrains Mono, monospace">~0.06 (15–18× 即時)</text>
+
+            <!-- Row 2: RK3588 SenseVoice int8 4t (measured 0.049) -->
+            <text x="248" y="113" fill="currentColor" font-size="11.5" text-anchor="end">RK3588 A76 4T · SenseVoice int8（實測）</text>
+            <rect x="260" y="100" width="7" height="17" rx="3" fill="#2dd4bf"/>
+            <text x="274" y="113" fill="#2dd4bf" font-size="11" font-family="JetBrains Mono, monospace">0.049（單核 A76: 0.100）</text>
+
+            <!-- Row 3: RP6 SenseVoice int8 est (0.08 - 0.35) -->
+            <text x="248" y="139" fill="currentColor" font-size="11.5" text-anchor="end">RP6 · SenseVoice-Small int8（推估）</text>
+            <rect x="271" y="126" width="38" height="17" rx="3" fill="#60a5fa" opacity="0.88"/>
+            <text x="316" y="139" fill="#60a5fa" font-size="11" font-family="JetBrains Mono, monospace">0.08–0.35</text>
+
+            <!-- Row 4: RP6 Whisper turbo q5_0 CPU est (0.5 - 1.6) -->
+            <text x="248" y="165" fill="currentColor" font-size="11.5" text-anchor="end">RP6 · Whisper turbo q5_0 CPU（推估）</text>
+            <rect x="330" y="152" width="154" height="17" rx="3" fill="#60a5fa" opacity="0.72"/>
+            <text x="491" y="165" fill="#60a5fa" font-size="11" font-family="JetBrains Mono, monospace">0.50–1.60</text>
+
+            <!-- Divider -->
+            <line x1="20" y1="181" x2="860" y2="181" stroke="#233146" stroke-width="1"/>
+
+            <!-- Row 5: Pi 4 Matcha zh-baker (measured 0.391) -->
+            <text x="248" y="201" fill="currentColor" font-size="11.5" text-anchor="end">Pi 4 4T · Matcha zh-baker TTS（實測）</text>
+            <rect x="260" y="188" width="55" height="17" rx="3" fill="#2dd4bf"/>
+            <text x="322" y="201" fill="#2dd4bf" font-size="11" font-family="JetBrains Mono, monospace">0.391（RP6 推估 0.12–0.35）</text>
+
+            <!-- Row 6: Pi 4 Melo zh_en (measured 2.518) -->
+            <text x="248" y="227" fill="currentColor" font-size="11.5" text-anchor="end">Pi 4 4T · VITS Melo zh_en TTS（實測）</text>
+            <rect x="260" y="214" width="352" height="17" rx="3" fill="#f87171" opacity="0.78"/>
+            <text x="619" y="227" fill="#f87171" font-size="11" font-family="JetBrains Mono, monospace">2.518（RP6 推估 0.50–1.50）</text>
+
+            <!-- Row 7: Pi 4 / RK3576 Kokoro (measured 3.191 / 3.6-4.0) -->
+            <text x="248" y="253" fill="currentColor" font-size="11.5" text-anchor="end">Pi 4 / RK3576 · Kokoro-82M TTS（實測）</text>
+            <rect x="260" y="240" width="447" height="17" rx="3" fill="#f87171" opacity="0.78"/>
+            <text x="714" y="253" fill="#f87171" font-size="11" font-family="JetBrains Mono, monospace">3.191 / 3.6–4.0（慢於即時）</text>
+          </svg>
+          <div class="fig-cap">資料來源：sherpa-onnx RK3588 / Pi 4 官方 benchmark、@gh_TechLuddite SM8550 Odin 2 Portal 實測、移遠社區 RK3576 實測與 Codex RP6 規劃推估。</div>
+        </div>
+
+        <h3>台灣繁中後處理與降噪細節</h3>
+        <div class="grid-3">
+          <div class="card">
+            <h3 style="margin-top:0;">1. PipeWire 降噪（48 kHz）</h3>
+            <p style="font-size:0.88rem;color:var(--text-muted);">Arch Linux ARM 官方庫已有 <code>noise-suppression-for-voice</code>（RNNoise LADSPA）。<strong>務必保持在 48 kHz</strong>，再做單次重採樣至 16 kHz mono 餵給 VAD／STT。穩態風扇噪音是 RNNoise 的強項（約 +10 ms、低 CPU）；<code>DeepFilterNet</code> 對按鍵等脈衝噪音更強（約 +20–40 ms），但 aarch64 須自查套件源或自編，等 RNNoise 實測不夠再升級。</p>
+          </div>
+          <div class="card">
+            <h3 style="margin-top:0;">2. Silero VAD v6.3 斷句</h3>
+            <p style="font-size:0.88rem;color:var(--text-muted);">2026-11-23 釋出的 v6.3 改善了短停頓偵測。建議參數起點：16 kHz 下 <code>512 samples / 32 ms</code>、單執行緒；PTT 預留 <strong>150–250 ms pre-roll</strong>；啟始門檻 <code>0.5</code>、結束門檻 <code>0.35</code>、尾靜音 <code>350–600 ms</code>（放開 PTT 時立即 flush）。測試「嗨」「好」「Git」確認不被截頭去尾。</p>
+          </div>
+          <div class="card">
+            <h3 style="margin-top:0;">3. 標籤剝除 + OpenCC 單次轉換</h3>
+            <p style="font-size:0.88rem;color:var(--text-muted);">SenseVoice 輸出會帶 <code>&lt;|zh|&gt;&lt;|NEUTRAL|&gt;&lt;|Speech|&gt;</code>，必須先剝除。接著保護 URL／路徑／指令，再<strong>只執行一次</strong> <code>opencc -c s2twp.json</code>（或技術文件偏好不換詞彙時改用 <code>s2tw.json</code>）。確認系統 <code>opencc</code> 為修過 <a href="https://github.com/BYVoid/OpenCC/issues/950" target="_blank" rel="noopener">#950</a> 的新版（本機 Arch 已達 <code>1.4.2-1</code>）。</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- 04 Injection -->
+      <section id="injection">
+        <h2><span class="sec-num">04</span>Wayland + Hyprland + Fcitx5 中文文字注入分析</h2>
+        <p>社群在 2025–2026 年的血淚共識非常一致：<strong>在 Wayland 上輸入中文，絕對不要逐字模擬敲鍵，請一律走「UTF-8 剪貼簿貼上」</strong>。以下比較四種常見機制的真實表現：</p>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>注入機制</th>
+                <th>中文 / 中英混合</th>
+                <th>終端機與 GUI 相容</th>
+                <th>Fcitx5 / Squeekboard 衝突</th>
+                <th>結論</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong><code>wl-copy</code> + Hyprland <code>o.universal_paste</code></strong></td>
+                <td><span class="badge badge-ok">完整 UTF-8</span></td>
+                <td>自動依焦點視窗送終端 <code>Ctrl+Shift+V</code> 或 GUI <code>Ctrl+V</code>（<code>Shift+Insert</code> 可作次選）</td>
+                <td>多數視窗不進輸入法組字區；貼上前仍建議收起 Squeekboard</td>
+                <td><span class="badge badge-accent">第一版首選</span></td>
+              </tr>
+              <tr>
+                <td><strong><code>wtype</code> 逐字打字</strong></td>
+                <td><span class="badge badge-warn">易掉字</span></td>
+                <td>超過 40 字會隨機吃字；首字在 Discord 等應用常被吃</td>
+                <td>與 Fcitx5 grab 衝突；注音／行列會將英文吃進預編輯區；送 <code>Shift+Insert</code> 給 XWayland 恐變 <code>Shift+Escape</code></td>
+                <td><span class="badge badge-danger">不作中文主力</span></td>
+              </tr>
+              <tr>
+                <td><strong><code>ydotool</code> / <code>dotool</code></strong></td>
+                <td><span class="badge badge-danger">僅限鍵碼 / ASCII</span></td>
+                <td>中文會直接消失或亂碼；終端 <code>Ctrl+Shift+V</code> 亦不穩</td>
+                <td>須開 <code>uinput</code> 權限且易被輸入法攔截</td>
+                <td><span class="badge badge-danger">排除中文打字</span></td>
+              </tr>
+              <tr>
+                <td><strong>Fcitx5 原生 Addon（CommitText）</strong></td>
+                <td><span class="badge badge-ok">最佳原生體驗</span></td>
+                <td>完全不碰剪貼簿，終端與 GUI 通吃</td>
+                <td>須自行維護 C++ addon 與 ABI；<strong>注意</strong>外部程式不能另搶 <code>seat0 zwp_input_method_v2</code></td>
+                <td><span class="badge badge-purple">長期進階路線</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="callout callout-blue">
+          <strong>剪貼簿備份與安全還原的 3 個魔鬼細節：</strong>
+          <ol style="margin:6px 0 0;">
+            <li><strong>不要寫死 <code>--type text/plain</code>：</strong>XWayland 的 <code>STRING</code> 可能是 Latin-1，會把中文變成 <code>?</code>；請使用 <code>text/plain;charset=utf-8</code> 或省略 <code>--type</code>。</li>
+            <li><strong>條件還原避免覆蓋新內容：</strong><code>omarchy-clipboard-paste-text --universal</code> 本身不會還原剪貼簿。自建包裝腳本應先記錄原純文字、寫入聽寫內容、貼上後等待約 200–350 ms，<strong>確認目前剪貼簿仍是剛寫入的那段暫存值</strong>才寫回舊內容（圖片等非文字 MIME 建議留給剪貼簿管理器處理）。</li>
+            <li><strong>留意 <code>cliphist</code> 肥大卡頓：</strong>高頻 copy-paste-restore 會撐大 cliphist 資料庫並拖慢 <code>wl-paste</code>，建議限制保留筆數或暫停 watch。</li>
+          </ol>
+        </div>
+
+        <div class="code-wrap">
+          <div class="code-head">
+            <span>參考片段｜安全剪貼簿貼上 + OpenCC 單次轉換（Bash 虛擬流程）</span>
+            <button class="copy-btn" data-copy>複製</button>
+          </div>
+<pre><code># 1. 剝除 SenseVoice 標籤並以 OpenCC 單次轉換為台灣繁體慣用詞
+clean_text=$(printf '%s' "$raw_text" \
+  | sed -E 's/&lt;\|[^|]+\|&gt;//g; s/^[[:space:]]+//; s/[[:space:]]+$//' \
+  | opencc -c s2twp.json)
+
+[[ -n "$clean_text" ]] || exit 0
+
+# 2. 避免 Squeekboard 搶焦點（實作時先查詢並收合），暫存純文字剪貼簿
+prev_clip=$(wl-paste --no-newline 2&gt;/dev/null || true)
+
+# 3. 寫入 UTF-8 並交由 Omarchy 通用貼上（終端 Ctrl+Shift+V、一般視窗 Ctrl+V）
+printf '%s' "$clean_text" | wl-copy
+sleep 0.12
+hyprctl dispatch 'o.universal_paste' &gt;/dev/null
+
+# 4. 等待目標視窗讀完剪貼簿，且確認期間未被使用者覆蓋後才還原
+sleep 0.35
+if [[ $(wl-paste --no-newline 2&gt;/dev/null || true) == "$clean_text" && -n "$prev_clip" ]]; then
+  printf '%s' "$prev_clip" | wl-copy
+fi</code></pre>
+        </div>
+      </section>
+
+      <!-- 05 TTS -->
+      <section id="tts">
+        <h2><span class="sec-num">05</span>語音「讀」（中文 TTS / 朗讀）深度評比</h2>
+        <p>目前開源 TTS 圈存在一個非常現實的三角難題：<strong>「台灣腔自然度」、「掌機 CPU 即時性」與「完全離線」三者尚未有單一完美解。</strong>因此 RP6 最聰明的設計是透過薄層 <code>rp6-tts</code> 封裝<strong>「線上台灣腔優先 ＋ 離線快路徑無縫降級」</strong>。</p>
+
+        <div class="filter-bar" data-target="ttsTable">
+          <span class="filter-label">部署篩選：</span>
+          <button class="chip active" data-filter="all">全部</button>
+          <button class="chip" data-filter="offline">僅離線</button>
+          <button class="chip" data-filter="online">僅線上 API</button>
+          <button class="chip" data-filter="recommended">推薦優先</button>
+        </div>
+
+        <div class="table-wrap">
+          <table id="ttsTable">
+            <thead>
+              <tr>
+                <th>引擎 / 音色</th>
+                <th>模式</th>
+                <th>體積 / 依賴</th>
+                <th>台灣腔與中英混讀</th>
+                <th>掌機 CPU 速度</th>
+                <th>近半年狀態 / 授權</th>
+                <th>RP6 評估與取捨</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr data-tags="online recommended">
+                <td><strong>Edge-TTS</strong><br><span style="font-size:0.78rem;color:var(--text-dim);"><code>zh-TW-HsiaoChenNeural</code><br><code>YunJheNeural</code> / <code>HsiaoYuNeural</code></span></td>
+                <td><span class="badge badge-blue">線上</span></td>
+                <td>極輕量（Python / aiohttp）</td>
+                <td><strong>目前唯一零成本最像台灣人的三組神經聲線</strong>；英文縮寫偶爾逐字母拼讀</td>
+                <td>幾乎零 CPU 負擔（短句 1.3–2.0 秒）</td>
+                <td><strong>v7.4.3 (2026-12-26)</strong><br>LGPL-3.0 / MIT（非正式 API，無 SLA）</td>
+                <td><span class="badge badge-accent">線上首選</span> 2026-10 舊版 403 已透過升級修復；須保持 NTP 同步與重試機制。</td>
+              </tr>
+              <tr data-tags="offline recommended">
+                <td><strong>Matcha-TTS</strong><br><span style="font-size:0.78rem;color:var(--text-dim);"><code>icefall-zh-baker</code> (sherpa-onnx)</span></td>
+                <td><span class="badge badge-ok">離線</span></td>
+                <td>~73 MB（ONNX）</td>
+                <td>大陸普通話（非台灣腔）；中文流暢度優於 Piper，英文詞宜切段處理</td>
+                <td>Pi 4 實測 <strong>RTF 0.391</strong><br>RP6 推估 <strong>0.12–0.35</strong></td>
+                <td>sherpa 12/26 push（程式 Apache-2.0，資料條款另核）</td>
+                <td><span class="badge badge-accent">離線主備案</span> 體積小、速度快、自然度明顯勝舊式 Piper。</td>
+              </tr>
+              <tr data-tags="offline recommended">
+                <td><strong>Piper (<code>piper1-gpl</code>)</strong><br><span style="font-size:0.78rem;color:var(--text-dim);"><code>zh_CN-huayan</code></span></td>
+                <td><span class="badge badge-ok">離線</span></td>
+                <td>極輕量（ONNX + espeak）</td>
+                <td>大陸普通話，機械感較明顯，適合系統提示或「先讀出來」</td>
+                <td><strong>CPU 之王</strong>（遠快於即時）</td>
+                <td>OHF-Voice 12/26 push（GPL-3.0；舊 rhasspy 版已封存）</td>
+                <td><span class="badge badge-blue">極速保底</span> 可搭配 Pied / Speech Dispatcher 作為最低耗電朗讀。</td>
+              </tr>
+              <tr data-tags="offline">
+                <td><strong>Kokoro-82M</strong><br><span style="font-size:0.78rem;color:var(--text-dim);"><code>v1.0</code> / <code>v1.1-zh</code></span></td>
+                <td><span class="badge badge-ok">離線</span></td>
+                <td>~311 MB（sherpa ONNX）</td>
+                <td><span class="badge badge-warn">評價兩極</span> 英文極佳但非台灣腔；台灣實測中英混讀 <strong>0/20 句全對</strong>，官方自評中文僅 D 級</td>
+                <td>Pi 4 RTF 3.191 / RK3576 3.6–4.0；RP6 推估 0.6–1.8（須實測）</td>
+                <td>Apache-2.0（<code>hexgrad/kokoro</code> 最後 push 2025-08）</td>
+                <td><span class="badge badge-warn">謹慎實驗</span> 僅建議在 RP6 實機與 Melo 盲測短句，暫不作預設。</td>
+              </tr>
+              <tr data-tags="offline">
+                <td><strong>MeloTTS</strong><br><span style="font-size:0.78rem;color:var(--text-dim);"><code>vits-melo-tts-zh_en</code></span></td>
+                <td><span class="badge badge-ok">離線</span></td>
+                <td>~163 MB（sherpa ONNX）</td>
+                <td>支援中文句內英文，非台灣腔</td>
+                <td>Pi 4 RTF 2.518；RP6 推估 0.5–1.5</td>
+                <td>MIT（本體開發趨緩，靠 sherpa 打包維護）</td>
+                <td><span class="badge badge-neutral">盲測對照</span> 若離線常需唸中英夾雜句子，可與 Matcha / Kokoro 比較。</td>
+              </tr>
+              <tr data-tags="offline">
+                <td><strong>BreezyVoice</strong><br><span style="font-size:0.78rem;color:var(--text-dim);">聯發科（注音破音控制）</span></td>
+                <td><span class="badge badge-ok">離線</span></td>
+                <td>CosyVoice 衍生（數百 MB–GB，另需 PyTorch / ONNX）</td>
+                <td><strong>唯一專攻台灣國語＋注音破音</strong>（註：<strong>BreezyVoice 26 是台語</strong>，勿混淆）</td>
+                <td>3070 筆電實測載入 70s、5s 音需 11s（首音有靜音）</td>
+                <td>Apache-2.0（2025-06-21 push）</td>
+                <td><span class="badge badge-warn">暫不適掌機</span> 互動延遲過高，建議留作桌面 GPU 實驗組。</td>
+              </tr>
+              <tr data-tags="offline">
+                <td><strong>CosyVoice 3 / F5-TTS / GPT-SoVITS</strong></td>
+                <td><span class="badge badge-ok">離線</span></td>
+                <td>0.5B–1.7B+（PyTorch 棧）</td>
+                <td>自然度與聲音複製最強，無內建台灣注音控制</td>
+                <td>預設需桌面 GPU</td>
+                <td>CosyVoice Apache-2.0；F5 權重 <strong>CC-BY-NC</strong></td>
+                <td><span class="badge badge-danger">排除本機</span> 掌機散熱、記憶體與 Turnip 生態皆不合適。</td>
+              </tr>
+              <tr data-tags="online">
+                <td><strong>Azure Speech / Google Cloud TTS</strong></td>
+                <td><span class="badge badge-blue">線上</span></td>
+                <td>官方 API / SSML</td>
+                <td>Azure 有 3 個 zh-TW 與 <code>DragonLatestNeural</code>；Google 有 <code>cmn-TW</code></td>
+                <td>極低本機負擔</td>
+                <td>正式商用 SLA 服務</td>
+                <td><span class="badge badge-blue">穩定付費備案</span> 需要高可靠度或 SSML 字典控制時取代 Edge-TTS。</td>
+              </tr>
+              <tr data-tags="online">
+                <td><strong>OpenAI TTS / ElevenLabs</strong></td>
+                <td><span class="badge badge-blue">線上</span></td>
+                <td>雲端 API</td>
+                <td>ElevenLabs 台灣腔視 voice 而定；OpenAI 可用指令調語氣</td>
+                <td>極低本機負擔</td>
+                <td>註：OpenAI <code>tts-1</code>/<code>gpt-4o-mini-tts</code> 將於 <strong>2027-01-06</strong> 退場</td>
+                <td><span class="badge badge-neutral">選配</span> 新整合須對準 Realtime 介面，日常朗讀優先 Edge/Azure。</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p style="font-size:0.9rem;color:var(--text-muted);">
+          <strong>瀏覽器與輔助工具補充：</strong>網頁長文閱讀可直接在 Firefox 裝 <a href="https://github.com/ken107/read-aloud" target="_blank" rel="noopener">Read Aloud</a>；全桌面任意選取文字朗讀則透過快捷鍵觸發 <code>wl-paste -p</code> → 標點切句 → <code>rp6-tts</code> → <code>mpv</code> IPC（可隨時按一下停止／暫停，並避免下一句背景突兀播放）。
+        </p>
+      </section>
+
+      <!-- 06 Architecture & UX -->
+      <section id="architecture">
+        <h2><span class="sec-num">06</span>系統架構圖與 RP6 掌機按鍵 UX</h2>
+        <p>這份架構特別將<strong>「PTT 錄音與 TTS 朗讀互斥（防喇叭聲音回授進麥克風）」</strong>、<strong>「Squeekboard 自動收合」</strong>與<strong>「<code>rp6-gaming-mode</code> 停用綁定防遊戲誤觸」</strong>直接設計進資料流。</p>
+
+        <!-- Architecture SVG -->
+        <div class="figure">
+          <svg viewBox="0 0 940 365" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="RP6 中文語音讀寫端到端架構圖">
+            <defs>
+              <marker id="arrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#60a5fa"/>
+              </marker>
+              <marker id="arrow-teal" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#2dd4bf"/>
+              </marker>
+              <marker id="arrow-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#fbbf24"/>
+              </marker>
+            </defs>
+
+            <!-- Top Lane: STT -->
+            <rect x="14" y="16" width="912" height="142" rx="12" fill="rgba(45,212,191,0.04)" stroke="#2dd4bf" stroke-opacity="0.35" stroke-width="1.2"/>
+            <text x="30" y="40" fill="#2dd4bf" font-size="12.5" font-weight="700" font-family="Noto Sans TC, system-ui, sans-serif">語音「寫」STT 管線（rp6-voice-input · 由 M1 獨立鍵 / Squeekboard / launcher 觸發）</text>
+
+            <g font-family="Noto Sans TC, system-ui, sans-serif" text-anchor="middle">
+              <rect x="30" y="58" width="108" height="68" rx="8" fill="#141d2b" stroke="#2dd4bf"/>
+              <text x="84" y="83" fill="#e6edf6" font-size="12" font-weight="700">內建麥克風</text>
+              <text x="84" y="101" fill="#98a9bf" font-size="10">AudioReach 48kHz</text>
+              <text x="84" y="116" fill="#2dd4bf" font-size="9.5" font-family="JetBrains Mono, monospace">peak=19143</text>
+
+              <rect x="160" y="58" width="118" height="68" rx="8" fill="#141d2b" stroke="#3b5170"/>
+              <text x="219" y="83" fill="#e6edf6" font-size="12" font-weight="700">PipeWire 降噪</text>
+              <text x="219" y="101" fill="#98a9bf" font-size="10">RNNoise LADSPA</text>
+              <text x="219" y="116" fill="#98a9bf" font-size="9.5">抗風扇穩態噪音</text>
+
+              <rect x="300" y="58" width="116" height="68" rx="8" fill="#141d2b" stroke="#3b5170"/>
+              <text x="358" y="83" fill="#e6edf6" font-size="12" font-weight="700">降採樣 + VAD</text>
+              <text x="358" y="101" fill="#98a9bf" font-size="10">16kHz mono</text>
+              <text x="358" y="116" fill="#98a9bf" font-size="9.5">Silero v6.3 切句</text>
+
+              <rect x="438" y="54" width="150" height="76" rx="8" fill="#141d2b" stroke="#2dd4bf" stroke-width="1.6"/>
+              <text x="513" y="77" fill="#2dd4bf" font-size="12" font-weight="700">STT 推論核心</text>
+              <text x="513" y="95" fill="#e6edf6" font-size="10">預設: SenseVoice int8</text>
+              <text x="513" y="111" fill="#98a9bf" font-size="9.5">選配雲端: Groq Whisper</text>
+              <text x="513" y="124" fill="#6f8199" font-size="9">ARM64 CPU NEON/i8mm</text>
+
+              <rect x="610" y="58" width="136" height="68" rx="8" fill="#141d2b" stroke="#3b5170"/>
+              <text x="678" y="81" fill="#e6edf6" font-size="12" font-weight="700">繁中後處理</text>
+              <text x="678" y="98" fill="#98a9bf" font-size="10">剝標籤 + 專名表</text>
+              <text x="678" y="114" fill="#fbbf24" font-size="9.5" font-family="JetBrains Mono, monospace">opencc s2twp ×1</text>
+
+              <rect x="768" y="54" width="142" height="76" rx="8" fill="#141d2b" stroke="#60a5fa" stroke-width="1.5"/>
+              <text x="839" y="77" fill="#60a5fa" font-size="12" font-weight="700">安全剪貼簿上屏</text>
+              <text x="839" y="95" fill="#e6edf6" font-size="10">備份 → wl-copy</text>
+              <text x="839" y="110" fill="#98a9bf" font-size="9.5">o.universal_paste</text>
+              <text x="839" y="123" fill="#6f8199" font-size="9">延遲條件還原剪貼簿</text>
+            </g>
+
+            <g stroke="#2dd4bf" stroke-width="1.6" fill="none" marker-end="url(#arrow-teal)">
+              <line x1="138" y1="92" x2="158" y2="92"/>
+              <line x1="278" y1="92" x2="298" y2="92"/>
+              <line x1="416" y1="92" x2="436" y2="92"/>
+              <line x1="588" y1="92" x2="608" y2="92"/>
+              <line x1="746" y1="92" x2="766" y2="92"/>
+            </g>
+
+            <!-- Mutual Exclusion / Control Pill -->
+            <rect x="280" y="168" width="380" height="28" rx="14" fill="rgba(251,191,36,0.12)" stroke="#fbbf24" stroke-dasharray="4,3"/>
+            <text x="470" y="186" fill="#fbbf24" font-size="10.8" font-weight="600" text-anchor="middle" font-family="Noto Sans TC, system-ui, sans-serif">PTT 按下時自動暫停 TTS 朗讀（防回授）｜遊戲模式下停用綁定（防誤觸）</text>
+            <line x1="470" y1="168" x2="470" y2="158" stroke="#fbbf24" stroke-width="1.2" marker-end="url(#arrow-amber)"/>
+            <line x1="470" y1="196" x2="470" y2="206" stroke="#fbbf24" stroke-width="1.2" marker-end="url(#arrow-amber)"/>
+
+            <!-- Bottom Lane: TTS -->
+            <rect x="14" y="206" width="912" height="142" rx="12" fill="rgba(96,165,250,0.04)" stroke="#60a5fa" stroke-opacity="0.35" stroke-width="1.2"/>
+            <text x="30" y="230" fill="#60a5fa" font-size="12.5" font-weight="700" font-family="Noto Sans TC, system-ui, sans-serif">語音「讀」TTS 管線（rp6-tts · 雙軌抽象層，線上台灣腔優先 ＋ 離線自動降級）</text>
+
+            <g font-family="Noto Sans TC, system-ui, sans-serif" text-anchor="middle">
+              <rect x="30" y="248" width="136" height="68" rx="8" fill="#141d2b" stroke="#60a5fa"/>
+              <text x="98" y="273" fill="#e6edf6" font-size="12" font-weight="700">選取 / 剪貼簿文字</text>
+              <text x="98" y="291" fill="#98a9bf" font-size="10">wl-paste -p 優先</text>
+              <text x="98" y="306" fill="#6f8199" font-size="9.5">空值改讀 CLIPBOARD</text>
+
+              <rect x="192" y="248" width="138" height="68" rx="8" fill="#141d2b" stroke="#3b5170"/>
+              <text x="261" y="273" fill="#e6edf6" font-size="12" font-weight="700">切句與口語展開</text>
+              <text x="261" y="291" fill="#98a9bf" font-size="10">按標點分段合成</text>
+              <text x="261" y="306" fill="#98a9bf" font-size="9.5">網址略讀 / 縮寫處理</text>
+
+              <rect x="358" y="244" width="212" height="76" rx="8" fill="#141d2b" stroke="#60a5fa" stroke-width="1.6"/>
+              <text x="464" y="267" fill="#60a5fa" font-size="12" font-weight="700">rp6-tts 雙軌路由</text>
+              <text x="464" y="285" fill="#e6edf6" font-size="10">線上: Edge 7.4.3 zh-TW-*Neural</text>
+              <text x="464" y="301" fill="#34d399" font-size="9.8">失敗/離線 → Matcha / Piper</text>
+              <text x="464" y="314" fill="#6f8199" font-size="9">NTP 同步 · 1006 重試與切聲線</text>
+
+              <rect x="598" y="248" width="144" height="68" rx="8" fill="#141d2b" stroke="#3b5170"/>
+              <text x="670" y="273" fill="#e6edf6" font-size="12" font-weight="700">播放與中斷控制</text>
+              <text x="670" y="291" fill="#98a9bf" font-size="10">mpv JSON IPC / pw-play</text>
+              <text x="670" y="306" fill="#98a9bf" font-size="9.5">取消時同步殺合成程序</text>
+
+              <rect x="768" y="248" width="142" height="68" rx="8" fill="#141d2b" stroke="#34d399"/>
+              <text x="839" y="273" fill="#e6edf6" font-size="12" font-weight="700">PipeWire 輸出</text>
+              <text x="839" y="291" fill="#98a9bf" font-size="10">AW88166 雙喇叭</text>
+              <text x="839" y="306" fill="#34d399" font-size="9.5">或 BT 5.4 耳機</text>
+            </g>
+
+            <g stroke="#60a5fa" stroke-width="1.6" fill="none" marker-end="url(#arrow)">
+              <line x1="166" y1="282" x2="190" y2="282"/>
+              <line x1="330" y1="282" x2="356" y2="282"/>
+              <line x1="570" y1="282" x2="596" y2="282"/>
+              <line x1="742" y1="282" x2="766" y2="282"/>
+            </g>
+          </svg>
+          <div class="fig-cap">圖 1｜RP6 中文語音讀寫端到端資料流與回授保護架構（完全對齊 Omarchy 4.6.3 / PipeWire / Hyprland 0.57.2）</div>
+        </div>
+
+        <!-- Handheld Key Mapping SVG -->
+        <div class="figure">
+          <svg viewBox="0 0 920 275" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="RP6 掌機按鍵與語音 UI 觸發對應示意圖">
+            <!-- Handheld chassis -->
+            <rect x="235" y="42" width="450" height="190" rx="52" fill="#141d2b" stroke="#3b5170" stroke-width="2.2"/>
+            <!-- Back paddles indicator -->
+            <rect x="295" y="28" width="94" height="20" rx="6" fill="rgba(45,212,191,0.18)" stroke="#2dd4bf" stroke-width="1.6"/>
+            <text x="342" y="42" fill="#2dd4bf" font-size="11" font-weight="700" text-anchor="middle" font-family="JetBrains Mono, monospace">M1 (背面左)</text>
+            <rect x="531" y="28" width="94" height="20" rx="6" fill="rgba(148,163,184,0.1)" stroke="#6f8199" stroke-width="1.4"/>
+            <text x="578" y="42" fill="#98a9bf" font-size="11" font-weight="700" text-anchor="middle" font-family="JetBrains Mono, monospace">M2 (背面右)</text>
+
+            <!-- Screen -->
+            <rect x="340" y="64" width="240" height="146" rx="8" fill="#0a0f16" stroke="#233146" stroke-width="1.5"/>
+            <!-- Top bar -->
+            <rect x="346" y="70" width="228" height="20" rx="3" fill="#111824"/>
+            <circle cx="536" cy="80" r="4.5" fill="#2dd4bf"/>
+            <circle cx="552" cy="80" r="4.5" fill="#60a5fa"/>
+            <text x="355" y="84" fill="#98a9bf" font-size="9" font-family="JetBrains Mono, monospace">Quickshell · 狀態燈</text>
+            <!-- Center launcher hint -->
+            <rect x="380" y="102" width="160" height="50" rx="6" fill="#141d2b" stroke="#233146"/>
+            <text x="460" y="123" fill="#e6edf6" font-size="10.5" font-weight="700" text-anchor="middle">rp6.launcher (Controls)</text>
+            <text x="460" y="140" fill="#60a5fa" font-size="9.5" text-anchor="middle">切換離線/雲端 · 朗讀/停止 · 音色</text>
+            <!-- OSK bar -->
+            <rect x="348" y="164" width="224" height="38" rx="4" fill="#182235" stroke="#3b5170"/>
+            <text x="460" y="180" fill="#98a9bf" font-size="9" text-anchor="middle">Squeekboard 動作列（F8–F12 可擴充）</text>
+            <text x="460" y="194" fill="#2dd4bf" font-size="9.5" font-weight="700" text-anchor="middle">🎙 聽寫　｜　🔊 朗讀選取文字</text>
+
+            <!-- Left controls -->
+            <circle cx="290" cy="108" r="19" fill="#1b2638" stroke="#475d7c"/>
+            <text x="290" y="112" fill="#98a9bf" font-size="9.5" text-anchor="middle">D-Pad</text>
+            <circle cx="295" cy="164" r="17" fill="#1b2638" stroke="#60a5fa"/>
+            <text x="295" y="168" fill="#e6edf6" font-size="10" font-weight="700" text-anchor="middle">L3</text>
+
+            <!-- Right controls -->
+            <circle cx="630" cy="108" r="19" fill="#1b2638" stroke="#475d7c"/>
+            <text x="630" y="112" fill="#98a9bf" font-size="9.5" text-anchor="middle">ABXY</text>
+            <circle cx="625" cy="164" r="17" fill="#1b2638" stroke="#fbbf24"/>
+            <text x="625" y="168" fill="#e6edf6" font-size="10" font-weight="700" text-anchor="middle">R3</text>
+
+            <!-- Annotations left -->
+            <line x1="295" y1="36" x2="215" y2="36" stroke="#2dd4bf" stroke-width="1.4"/>
+            <rect x="16" y="14" width="199" height="62" rx="8" fill="#111824" stroke="#2dd4bf"/>
+            <text x="28" y="34" fill="#2dd4bf" font-size="11.5" font-weight="700">建議改造：M1 獨立為 PTT 鍵</text>
+            <text x="28" y="51" fill="#e6edf6" font-size="10">按住說話、放開辨識貼上</text>
+            <text x="28" y="66" fill="#98a9bf" font-size="9.5">原與 L3 重複映射 Super+Ctrl+T</text>
+
+            <line x1="278" y1="164" x2="215" y2="164" stroke="#60a5fa" stroke-width="1.4"/>
+            <rect x="16" y="136" width="199" height="54" rx="8" fill="#111824" stroke="#60a5fa"/>
+            <text x="28" y="157" fill="#60a5fa" font-size="11.5" font-weight="700">L3 保留原有功能</text>
+            <text x="28" y="175" fill="#98a9bf" font-size="10">維持桌面模式 Super+Ctrl+T</text>
+
+            <!-- Annotations right -->
+            <line x1="625" y1="36" x2="705" y2="36" stroke="#6f8199" stroke-width="1.4"/>
+            <rect x="705" y="14" width="199" height="54" rx="8" fill="#111824" stroke="#3b5170"/>
+            <text x="717" y="34" fill="#e6edf6" font-size="11.5" font-weight="700">M2 維持現狀</text>
+            <text x="717" y="52" fill="#98a9bf" font-size="10">桌面循環工作區 1–5 / 遊戲保留</text>
+
+            <line x1="642" y1="164" x2="705" y2="164" stroke="#fbbf24" stroke-width="1.4"/>
+            <rect x="705" y="136" width="199" height="62" rx="8" fill="#111824" stroke="#fbbf24"/>
+            <text x="717" y="157" fill="#fbbf24" font-size="11.5" font-weight="700">R3 桌面 / 手把模式切換</text>
+            <text x="717" y="174" fill="#e6edf6" font-size="10">切入手把 / Gaming Mode 時</text>
+            <text x="717" y="189" fill="#98a9bf" font-size="9.5">自動卸除語音綁定防誤觸</text>
+
+            <!-- Bottom caption bar -->
+            <text x="460" y="254" fill="#98a9bf" font-size="10.5" text-anchor="middle">若希望單鍵兼顧短按／長按：可設「短按切換朗讀選取文字，長按說話聽寫」；或將朗讀放在 Squeekboard 與 rp6.launcher 觸控鈕</text>
+          </svg>
+          <div class="fig-cap">圖 2｜RP6 掌機按鍵配置與 UI 觸發整合建議（對齊 <code>rp6-desktop.yaml</code>、<code>bindings.lua</code> 與 <code>rp6.launcher</code>）</div>
+        </div>
+      </section>
+
+      <!-- 07 Pitfalls -->
+      <section id="pitfalls">
+        <h2><span class="sec-num">07</span>網路社群真實踩坑與地雷清單</h2>
+        <p>彙整 Codex 與 Grok 跨 GitHub Issues、Reddit、X、LINUX DO、V2EX 的血淚紀錄。點擊標題可展開或收合，也可依主題篩選：</p>
+
+        <div class="filter-bar" data-target="pitfallGrid">
+          <span class="filter-label">地雷分類：</span>
+          <button class="chip active" data-filter="all">全部 (8)</button>
+          <button class="chip" data-filter="stt">STT / 模型</button>
+          <button class="chip" data-filter="inject">注入 / 輸入法</button>
+          <button class="chip" data-filter="tts">TTS / 台灣腔</button>
+          <button class="chip" data-filter="hw">硬體 / 掌機</button>
+        </div>
+
+        <div class="pitfall-grid" id="pitfallGrid">
+          <details class="pitfall" open data-tags="hw stt">
+            <summary><span>1. 在 aarch64 執行 <code>voxtype setup gpu --enable</code></span><span class="badge badge-danger">硬體</span></summary>
+            <div class="pitfall-body">
+              Omarchy 打包的 aarch64 <code>voxtype-bin</code> <strong>不附 <code>voxtype-vulkan</code></strong>（<a href="https://github.com/omacom/omarchy/issues/8530" target="_blank" rel="noopener">omarchy#8530</a>）。x86 上「看到 Vulkan ICD 就開 GPU」曾讓老 Intel Haswell 無限 SIGABRT 產生 12.7 萬個 core dump（<a href="https://github.com/omacom/omarchy/issues/11370" target="_blank" rel="noopener">omarchy#11370</a>）。RP6 保持 CPU ONNX 即可。
+            </div>
+          </details>
+
+          <details class="pitfall" open data-tags="stt">
+            <summary><span>2. SenseVoice 未剝除標籤 &amp; 誤當英文專家</span><span class="badge badge-warn">STT</span></summary>
+            <div class="pitfall-body">
+              SenseVoice 原生輸出常含 <code>&lt;|zh|&gt;&lt;|NEUTRAL|&gt;&lt;|Speech|&gt;</code> 事件標籤，不剝掉會直接貼進終端機或聊天室。此外社群實測一致反映它中文短句快又準，但<strong>長英文與產品名表現不如 Whisper turbo 或 Qwen3-ASR</strong>，建議搭配個人英文專名替換表（如 Hyprland、PR、Git）。
+            </div>
+          </details>
+
+          <details class="pitfall" open data-tags="inject">
+            <summary><span>3. <code>wtype</code> / <code>ydotool</code> 遇上 Fcitx5 注音/行列與 XWayland</span><span class="badge badge-danger">注入</span></summary>
+            <div class="pitfall-body">
+              <code>ydotool type</code> 走 evdev 鍵碼，非 ASCII 中文直接消失或亂碼。<code>wtype</code> 逐字打中文超過 40 字會隨機掉字，英文字母還會被注音／行列吃進組字區；更慘的是用 <code>wtype</code> 送 <code>Shift+Insert</code> 給 Electron/XWayland 會被誤讀為 <code>Shift+Escape</code>。<strong>一律改用 <code>wl-copy</code> + Hyprland dispatcher（<code>o.universal_paste</code>）</strong>。
+            </div>
+          </details>
+
+          <details class="pitfall" open data-tags="stt">
+            <summary><span>4. OpenCC <code>s2twp</code> 疊字 Bug &amp; 重複轉換</span><span class="badge badge-warn">STT</span></summary>
+            <div class="pitfall-body">
+              <a href="https://github.com/BYVoid/OpenCC/issues/950" target="_blank" rel="noopener">OpenCC#950</a> 曾讓 <code>s2twp</code> 把「演算法」轉成「演演算法」（2026-01-14 主線已修復）。務必確認套件新於該日期（本機 Arch 為 <code>1.4.2-1</code>），且<strong>絕對只轉換一次</strong>，不可在 <code>s2twp</code> 與 <code>tw2s</code> 間來回轉換。
+            </div>
+          </details>
+
+          <details class="pitfall" data-tags="tts">
+            <summary><span>5. Edge-TTS 釘舊版 403 與陣發性 1006 斷線</span><span class="badge badge-warn">TTS</span></summary>
+            <div class="pitfall-body">
+              2026-10-13 起 <code>edge-tts 7.2.7</code> 全面 HTTP 403；升至 <code>7.3.1+</code> 後恢復，截至 2026-12-26 最新為 <strong><code>7.4.3</code></strong>（同時修正長中文在字中切斷的停頓 bug）。此外 <code>Sec-MS-GEC</code> 依賴 5 分鐘時間窗，<strong>NTP 時鐘務必校正</strong>，並做好 1006 <code>NoAudioReceived</code> 重試與離線 fallback。
+            </div>
+          </details>
+
+          <details class="pitfall" data-tags="tts">
+            <summary><span>6. 誤把 BreezyVoice 26 當國語 &amp; Kokoro 混讀期待過高</span><span class="badge badge-blue">TTS</span></summary>
+            <div class="pitfall-body">
+              聯發科 <strong>BreezyVoice 26 是台語（閩南語）</strong>模型，不是台灣國語；國語版是原 BreezyVoice，在 RTX 3070 筆電上仍需載入 70 秒、5 秒音要 11 秒。至於 <strong>Kokoro-82M</strong>，台灣部落客實測中英夾雜 20 句為 0 句全對，且在較弱 ARM 開發板上慢於即時（RTF 3.6–4.0）。
+            </div>
+          </details>
+
+          <details class="pitfall" data-tags="hw stt">
+            <summary><span>7. Whisper 靜音幻覺與 Adreno Turnip 未驗證風險</span><span class="badge badge-danger">硬體</span></summary>
+            <div class="pitfall-body">
+              Whisper 不開 VAD 會對風扇或按鍵聲輸出「謝謝收看／請不吝點讚訂閱轉發」。此外在 Vulkan 端，雖然 Adreno 840 跑 Turnip 有 4.3× 加速案例，但 Adreno 642L/830 有崩潰、NVK 有算錯輸出、QCS6490 有退化先例。若未來實驗 Adreno 740 Vulkan，<strong>務必用已知音檔逐字對照 CPU 輸出</strong>。
+            </div>
+          </details>
+
+          <details class="pitfall" data-tags="hw inject">
+            <summary><span>8. Squeekboard 搶焦點 &amp; 掌機風扇/按鍵噪音串入</span><span class="badge badge-blue">掌機</span></summary>
+            <div class="pitfall-body">
+              同 SoC 的 Odin 2 上，Superwhisper 曾因虛擬鍵盤開著（<code>panel_has_keyboard</code>）而拒絕打字進 shell；因此 PTT 貼上前最好先確認／收合 Squeekboard。另外內建麥克風會收進肩鍵敲擊與風扇聲，需以 48 kHz RNNoise 配合理想 VAD 門檻過濾。
+            </div>
+          </details>
+        </div>
+      </section>
+
+      <!-- 08 Roadmap -->
+      <section id="roadmap">
+        <h2><span class="sec-num">08</span>分階段落地實作藍圖（對應 <code>omarchy-rp6</code> 慣例）</h2>
+        <p>所有檔案路徑皆對齊本專案既有的 <code>overlay/</code>、<code>configs/omarchy-hypr/</code> 與 <code>scripts/</code> 命名規範（嚴格不碰內部儲存與開機分區）：</p>
+
+        <div class="roadmap">
+          <div class="phase">
+            <div class="phase-tag">Phase 1 · MVP（半天～1 天）</div>
+            <h4>先把讀寫管線跑通</h4>
+            <ul>
+              <li>安裝 <code>opencc</code>、<code>noise-suppression-for-voice</code>、<code>mpv</code>、<code>python-edge-tts</code>（升至 7.4.3+）與 <code>sherpa-onnx</code>（SenseVoice int8 + Silero + Matcha zh-baker）。</li>
+              <li>新增 <code>overlay/usr/local/bin/rp6-voice-input</code>（支援 <code>toggle/start/stop</code>、剝標籤、OpenCC <code>s2twp</code>、安全剪貼簿備份還原）。</li>
+              <li>新增 <code>overlay/usr/local/bin/rp6-tts</code>（<code>edge-tts zh-TW-*Neural</code> 優先 + <code>matcha</code> 離線降級 + <code>mpv</code> IPC 停止控制）。</li>
+              <li>於 <code>scripts/24-phase4-voice-io.sh</code> 統一部署與驗證。</li>
+            </ul>
+          </div>
+
+          <div class="phase">
+            <div class="phase-tag">Phase 2 · 掌機 UX 深度整合</div>
+            <h4>讓操作像原生掌機功能</h4>
+            <ul>
+              <li>在 <code>overlay/etc/inputplumber/profiles/rp6-desktop.yaml</code> 將 <code>M1</code> 拆出獨立映射（保留 <code>L3</code> 為 <code>Super+Ctrl+T</code>），並於 <code>rp6-gaming-mode</code> 互斥停用。</li>
+              <li>擴充 <code>overlay/etc/pipewire/pipewire.conf.d/</code> 加入 48 kHz RNNoise 虛擬麥克風來源。</li>
+              <li>於 <code>rp6.launcher</code>（Controls 分頁）與 Quickshell 頂部列加上錄音／朗讀狀態燈與模式切換（純離線 / 混合 / 雲端重辨識）。</li>
+              <li>擴充 Squeekboard 動作列加入 🎙 / 🔊 觸控鍵，並在貼上前自動收合 OSK。</li>
+            </ul>
+          </div>
+
+          <div class="phase">
+            <div class="phase-tag">Phase 3 · 實機基準與進階優化</div>
+            <h4>用台灣真實錄音數據驅動升級</h4>
+            <ul>
+              <li>建立固定測試集：台灣地名、人名、中英術語混說、數字單位、純靜音與 <code>performance</code> 高風扇噪音。</li>
+              <li>比較 <code>SenseVoice int8</code> vs <code>Whisper turbo q5_0</code>（CPU 與 Turnip Vulkan A/B 實測 P50/P95 延遲與正確率）。</li>
+              <li>評估 <code>Qwen3-ASR 0.6B</code> ONNX 在 RP6 上的實際延遲，以及 <code>DeepFilterNet</code> 壓制按鍵聲的效果。</li>
+              <li>長期若不想動剪貼簿，可評估自建輕量 Fcitx5 addon 直接呼叫 <code>CommitText</code>。</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <!-- 09 Collaboration & Sources -->
+      <section id="collab">
+        <h2><span class="sec-num">09</span>三方協同調研摘要與參考資料</h2>
+        <div class="grid-3" style="margin-bottom:16px;">
+          <div class="card" style="margin-bottom:0;">
+            <h3 style="margin-top:0;color:var(--accent-2);">Codex｜技術架構與維護查核</h3>
+            <p style="font-size:0.84rem;color:var(--text-muted);margin-bottom:0;">核對各開源專案 GitHub push 日期與授權、整理 SM8550 推估效能表、確認 <code>fastrpc#400</code> Odin 2 mainline CDSP user PD 失敗實況、列出 OpenAI 模型退場時程（<code>gpt-4o-transcribe</code> 2027-02-26 / <code>tts-1</code> 2027-01-06），並規劃 Silero VAD 與剪貼簿還原邊界條件。</p>
+          </div>
+          <div class="card" style="margin-bottom:0;">
+            <h3 style="margin-top:0;color:var(--accent);">Grok｜全網社群經驗與踩坑</h3>
+            <p style="font-size:0.84rem;color:var(--text-muted);margin-bottom:0;">挖出同 SoC <strong>AYN Odin 2 Portal 實跑 Omarchy + Voxtype ONNX</strong>（15–18× 即時）案例、<code>omarchy#8530</code> 與 <code>#11370</code>、<code>OpenCC#950</code> 疊字 bug、<code>edge-tts 7.4.3</code> 最新修復、Kokoro 中英混讀 0/20 實測、BreezyVoice 26 實為台語，以及 Steam Deck PTT 與風扇／按鍵串音解法。</p>
+          </div>
+          <div class="card" style="margin-bottom:0;">
+            <h3 style="margin-top:0;color:var(--purple);">本機與即時 Web 交叉驗證</h3>
+            <p style="font-size:0.84rem;color:var(--text-muted);margin-bottom:0;">實機檢視 <code>/usr/bin/omarchy-clipboard-paste-text</code>、<code>omarchy-install-dictation-voxtype</code>、本機 <code>voxtype 1.4.0</code>、Arch 套件庫 <code>opencc 1.4.2-1</code> 與 <code>noise-suppression-for-voice 1.22-1</code>（ALARM 皆有），並對齊專案 <code>rp6-desktop.yaml</code> 與 <code>AGY-HANDOFF.zh-TW.md</code>。</p>
+          </div>
+        </div>
+
+        <h3>主要一手參考連結</h3>
+        <ul class="source-list">
+          <li><a href="https://github.com/peteonrails/voxtype/releases" target="_blank" rel="noopener">peteonrails/voxtype Releases (v1.4.0)</a></li>
+          <li><a href="https://github.com/omacom/omarchy/issues/8530" target="_blank" rel="noopener">omacom/omarchy#8530 — aarch64 voxtype-bin 無 Vulkan</a></li>
+          <li><a href="https://github.com/omacom/omarchy/issues/11370" target="_blank" rel="noopener">omacom/omarchy#11370 — 有 ICD 就開 Vulkan 致 SIGABRT</a></li>
+          <li><a href="https://x.com/gh_TechLuddite/status/2124969541671465245" target="_blank" rel="noopener">@gh_TechLuddite — SM8550 Odin 2 Portal 跑 Voxtype ONNX 實測</a></li>
+          <li><a href="https://github.com/k2-fsa/sherpa-onnx" target="_blank" rel="noopener">k2-fsa/sherpa-onnx (v2.0.x ARM64 CPU)</a></li>
+          <li><a href="https://k2-fsa.github.io/sherpa/onnx/sense-voice/pretrained.html" target="_blank" rel="noopener">sherpa-onnx SenseVoice RK3588 Benchmark</a></li>
+          <li><a href="https://github.com/FunAudioLLM/SenseVoice" target="_blank" rel="noopener">FunAudioLLM/SenseVoice</a></li>
+          <li><a href="https://github.com/QwenLM/Qwen3-ASR" target="_blank" rel="noopener">QwenLM/Qwen3-ASR</a></li>
+          <li><a href="https://github.com/ggml-org/whisper.cpp/discussions/3943" target="_blank" rel="noopener">whisper.cpp#3943 — Adreno 840 Turnip 實測</a></li>
+          <li><a href="https://github.com/ggml-org/whisper.cpp/issues/3935" target="_blank" rel="noopener">whisper.cpp#3935 — QCS6490 Vulkan 退化問題</a></li>
+          <li><a href="https://github.com/qualcomm/fastrpc/issues/400" target="_blank" rel="noopener">qualcomm/fastrpc#400 — Odin 2 Mainline CDSP user PD 失敗</a></li>
+          <li><a href="https://github.com/BYVoid/OpenCC/issues/950" target="_blank" rel="noopener">BYVoid/OpenCC#950 — s2twp 演算法疊字修復</a></li>
+          <li><a href="https://github.com/rany2/edge-tts/releases" target="_blank" rel="noopener">rany2/edge-tts Releases (v7.4.3)</a></li>
+          <li><a href="https://github.com/rany2/edge-tts/issues/512" target="_blank" rel="noopener">rany2/edge-tts#512 — 1006 NoAudioReceived 重試討論</a></li>
+          <li><a href="https://terryl.in/zh-tw/blog/open-source-tts-builtin-voices" target="_blank" rel="noopener">Terry L — 開源 TTS 內建中英混讀實測 (2026-12)</a></li>
+          <li><a href="https://github.com/mtkresearch/BreezyVoice" target="_blank" rel="noopener">MediaTek Research — BreezyVoice (台灣華語注音 TTS)</a></li>
+          <li><a href="https://christorng.substack.com/p/breezyvoice-taiwanese-accent-speech" target="_blank" rel="noopener">Chris Torng — BreezyVoice 3070 實測延遲</a></li>
+          <li><a href="https://github.com/OHF-Voice/piper1-gpl" target="_blank" rel="noopener">OHF-Voice/piper1-gpl</a></li>
+          <li><a href="https://github.com/werman/noise-suppression-for-voice" target="_blank" rel="noopener">werman/noise-suppression-for-voice (RNNoise LADSPA)</a></li>
+          <li><a href="https://github.com/snakers4/silero-vad/releases/tag/v6.3" target="_blank" rel="noopener">snakers4/silero-vad v6.3</a></li>
+          <li><a href="https://github.com/ReimuNotMoe/ydotool/issues/249" target="_blank" rel="noopener">ydotool#249 — 非 ASCII 中文亂碼限制</a></li>
+          <li><a href="https://github.com/goodroot/hyprwhspr/issues/147" target="_blank" rel="noopener">hyprwhspr#147 — Wayland 逐字掉字與終端貼上實測</a></li>
+        </ul>
+      </section>
+
+      <footer class="footer">
+        <span>omarchy-rp6 專案研究報告 · 調查日期：2026-12-27</span>
+        <span>單檔自包含 HTML · 支援離線閱讀、深淺主題與 1280×720 RP6 螢幕</span>
+      </footer>
+    </main>
+  </div>
+
+  <script>
+    (function () {
+      const root = document.documentElement;
+      const sidebar = document.getElementById("sidebar");
+      const menuBtn = document.getElementById("menuBtn");
+      const themeBtn = document.getElementById("themeBtn");
+      const themeBtnMobile = document.getElementById("themeBtnMobile");
+      const progressBar = document.getElementById("progressBar");
+
+      // Theme persistence
+      const savedTheme = localStorage.getItem("rp6-report-theme");
+      if (savedTheme === "light" || savedTheme === "dark") {
+        root.setAttribute("data-theme", savedTheme);
+      }
+      function updateThemeLabel() {
+        const isLight = root.getAttribute("data-theme") === "light";
+        themeBtn.textContent = isLight ? "◐ 切換深色" : "◐ 切換淺色";
+      }
+      function toggleTheme() {
+        const next = root.getAttribute("data-theme") === "light" ? "dark" : "light";
+        root.setAttribute("data-theme", next);
+        localStorage.setItem("rp6-report-theme", next);
+        updateThemeLabel();
+      }
+      themeBtn.addEventListener("click", toggleTheme);
+      themeBtnMobile.addEventListener("click", toggleTheme);
+      updateThemeLabel();
+
+      // Mobile sidebar toggle
+      menuBtn.addEventListener("click", () => {
+        sidebar.classList.toggle("open");
+      });
+      document.querySelectorAll(".toc a").forEach((link) => {
+        link.addEventListener("click", () => sidebar.classList.remove("open"));
+      });
+
+      // Tabs
+      document.querySelectorAll(".tab-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const targetId = btn.getAttribute("data-tab");
+          document.querySelectorAll(".tab-btn").forEach((b) => {
+            const active = b === btn;
+            b.classList.toggle("active", active);
+            b.setAttribute("aria-selected", String(active));
+          });
+          document.querySelectorAll(".tab-panel").forEach((p) => {
+            p.classList.toggle("active", p.id === targetId);
+          });
+        });
+      });
+
+      // Filter chips (tables & pitfall grid)
+      document.querySelectorAll(".filter-bar").forEach((bar) => {
+        const targetEl = document.getElementById(bar.getAttribute("data-target"));
+        if (!targetEl) return;
+        const items = targetEl.querySelectorAll("[data-tags]");
+        bar.querySelectorAll(".chip").forEach((chip) => {
+          chip.addEventListener("click", () => {
+            const filter = chip.getAttribute("data-filter");
+            bar.querySelectorAll(".chip").forEach((c) => c.classList.toggle("active", c === chip));
+            items.forEach((item) => {
+              const tags = (item.getAttribute("data-tags") || "").split(/\s+/);
+              const show = filter === "all" || tags.includes(filter);
+              item.classList.toggle("hidden-row", !show);
+            });
+          });
+        });
+      });
+
+      // Copy buttons
+      document.querySelectorAll("[data-copy]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const pre = btn.closest(".code-wrap").querySelector("pre");
+          const text = pre ? pre.innerText : "";
+          try {
+            await navigator.clipboard.writeText(text);
+          } catch {
+            const ta = document.createElement("textarea");
+            ta.value = text;
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand("copy");
+            ta.remove();
+          }
+          const orig = btn.textContent;
+          btn.textContent = "已複製";
+          btn.classList.add("copied");
+          setTimeout(() => {
+            btn.textContent = orig;
+            btn.classList.remove("copied");
+          }, 1400);
+        });
+      });
+
+      // Scroll progress bar
+      window.addEventListener("scroll", () => {
+        const doc = document.documentElement;
+        const max = doc.scrollHeight - doc.clientHeight;
+        const pct = max > 0 ? Math.min(100, Math.max(0, (window.scrollY / max) * 100)) : 0;
+        progressBar.style.width = pct.toFixed(1) + "%";
+      }, { passive: true });
+
+      // Active TOC highlight
+      const tocLinks = Array.from(document.querySelectorAll(".toc a"));
+      const sections = tocLinks
+        .map((a) => document.querySelector(a.getAttribute("href")))
+        .filter(Boolean);
+
+      if ("IntersectionObserver" in window && sections.length) {
+        const observer = new IntersectionObserver((entries) => {
+          entries.forEach((entry) => {
+            if (entry.isIntersecting) {
+              const id = "#" + entry.target.id;
+              tocLinks.forEach((a) => a.classList.toggle("active", a.getAttribute("href") === id));
+            }
+          });
+        }, { rootMargin: "-20% 0px -65% 0px" });
+        sections.forEach((sec) => observer.observe(sec));
+      }
+    })();
+  </script>
+</body>
+</html>
