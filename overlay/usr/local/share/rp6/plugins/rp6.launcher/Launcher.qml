@@ -31,7 +31,7 @@ Item {
   property color background: Commons.Color.menu.background
   property color foreground: Commons.Color.menu.text
   property color borderColor: Commons.Color.menu.border
-  property var borderSpec: Border.surfaceSpec("menu", "border", borderColor, Math.max(1, Style.space(2)))
+  property var borderSpec: Border.surfaceSpec("menu", "border", borderColor, Math.max(1, Math.min(3, Style.space(2))))
   property color scrim: Commons.Color.menu.scrim
   property color selectedBackground: Commons.Color.menu.selectedBackground
   property color selectedText: Commons.Color.menu.selectedText
@@ -77,12 +77,15 @@ Item {
 
   readonly property int columns: root.currentTab === 1 ? 3 : 4
   readonly property int rows: 2
-  readonly property int cardWidth: Math.min(Style.space(1160), panel.width - Style.space(48))
-  readonly property int cardHeight: Math.min(Style.space(610), panel.height - Style.space(64))
-  readonly property int cardPadding: Style.space(22)
-  readonly property int headerHeight: Style.space(54)
-  readonly property int footerHeight: Style.space(34)
-  readonly property int gridGap: Style.space(14)
+  readonly property int marginX: Math.max(12, Math.round(panel.width * 0.025))
+  readonly property int marginY: Math.max(24, Math.round(panel.height * 0.06))
+  readonly property int cardWidth: Math.min(1180, Math.max(320, panel.width - marginX * 2))
+  readonly property int cardHeight: Math.min(620, Math.max(260, panel.height - marginY * 2))
+  readonly property int cardPadding: Math.max(12, Math.min(24, Math.round(Math.min(cardWidth, cardHeight) * 0.032)))
+  readonly property int sectionGap: Math.max(8, Math.min(16, Math.round(cardHeight * 0.022)))
+  readonly property int headerHeight: Math.max(40, Math.min(54, Math.round(cardHeight * 0.092)))
+  readonly property int footerHeight: Math.max(24, Math.min(34, Math.round(cardHeight * 0.056)))
+  readonly property int gridGap: Math.max(8, Math.min(16, Math.round(cardHeight * 0.022)))
 
   function open(payloadJson) {
     root.selectedIndex = 0
@@ -278,7 +281,7 @@ Item {
         anchors.rightMargin: card.contentRightInset
         anchors.bottomMargin: card.contentBottomInset
         anchors.leftMargin: card.contentLeftInset
-        spacing: Style.space(14)
+        spacing: root.sectionGap
 
         // Header: title, big touch tabs, and live status badge
         Item {
@@ -287,9 +290,10 @@ Item {
           height: root.headerHeight
 
           Row {
+            id: headerLeft
             anchors.left: parent.left
             anchors.verticalCenter: parent.verticalCenter
-            spacing: Style.space(12)
+            spacing: Math.max(8, Math.round(root.cardWidth * 0.012))
 
             Text {
               anchors.verticalCenter: parent.verticalCenter
@@ -297,13 +301,13 @@ Item {
               text: strings.t("title")
               color: root.foreground
               font.family: root.fontFamily
-              font.pixelSize: Style.space(22)
+              font.pixelSize: Math.max(15, Math.min(22, Math.round(root.headerHeight * 0.40)))
               font.bold: true
             }
 
             Row {
               anchors.verticalCenter: parent.verticalCenter
-              spacing: Style.space(8)
+              spacing: Math.max(6, Math.round(root.cardWidth * 0.008))
 
               Repeater {
                 model: root.tabKeys
@@ -312,20 +316,21 @@ Item {
                   required property string modelData
                   readonly property bool isActiveTab: root.currentTab === index
 
-                  width: Style.space(140)
-                  height: Style.space(44)
+                  width: Math.max(88, Math.min(144, Math.round(tabLabel.implicitWidth + 28)))
+                  height: Math.max(32, root.headerHeight - 8)
                   radius: root.cornerRadius
                   color: isActiveTab ? root.selectedBackground : Util.alpha(root.foreground, 0.08)
                   border.width: isActiveTab ? 2 : 1
                   border.color: isActiveTab ? root.selectedText : Util.alpha(root.foreground, 0.16)
 
                   Text {
+                    id: tabLabel
                     anchors.centerIn: parent
                     textFormat: Text.PlainText
                     text: strings.t("tab." + modelData)
                     color: isActiveTab ? root.selectedText : root.foreground
                     font.family: root.fontFamily
-                    font.pixelSize: Style.space(16)
+                    font.pixelSize: Math.max(12, Math.min(16, Math.round(root.headerHeight * 0.30)))
                     font.bold: isActiveTab
                   }
 
@@ -339,13 +344,19 @@ Item {
           }
 
           Text {
+            id: statusText
+            readonly property int availWidth: Math.max(0, headerRow.width - headerLeft.width - 16)
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
+            width: Math.min(implicitWidth, availWidth)
+            visible: availWidth > 60
+            horizontalAlignment: Text.AlignRight
+            elide: Text.ElideRight
             textFormat: Text.PlainText
             text: strings.t("status.line").arg(root.inputModeLabel).arg(root.fanModeLabel)
             color: Util.alpha(root.foreground, 0.72)
             font.family: root.fontFamily
-            font.pixelSize: Style.space(13)
+            font.pixelSize: Math.max(11, Math.min(14, Math.round(root.headerHeight * 0.25)))
           }
         }
 
@@ -353,7 +364,7 @@ Item {
         Grid {
           id: tileGrid
           width: parent.width
-          height: parent.height - root.headerHeight - root.footerHeight - Style.space(28)
+          height: Math.max(120, parent.height - root.headerHeight - root.footerHeight - root.sectionGap * 2)
           columns: root.columns
           rows: root.rows
           columnSpacing: root.gridGap
@@ -361,7 +372,12 @@ Item {
 
           readonly property real tileW: (width - (columns - 1) * columnSpacing) / columns
           readonly property real tileH: (height - (rows - 1) * rowSpacing) / rows
-          readonly property int iconPx: root.currentTab === 1 ? Style.space(84) : Style.space(72)
+          readonly property int tilePadY: Math.max(8, Math.round(tileH * 0.07))
+          readonly property int titlePx: Math.max(13, Math.min(20, Math.round(tileH * 0.105)))
+          readonly property int subPx: Math.max(11, Math.min(14, Math.round(tileH * 0.072)))
+          readonly property int itemSpacing: Math.max(4, Math.min(10, Math.round(tileH * 0.042)))
+          readonly property int availIconH: Math.max(24, Math.floor(tileH - tilePadY * 2 - titlePx * 1.45 - subPx * 1.45 - itemSpacing * 2))
+          readonly property int iconPx: Math.max(28, Math.min(root.currentTab === 1 ? 84 : 72, Math.floor(Math.min(availIconH, tileW * 0.45))))
 
           Repeater {
             model: root.tabItems
@@ -374,7 +390,8 @@ Item {
 
               width: tileGrid.tileW
               height: tileGrid.tileH
-              radius: root.cornerRadius + Style.space(2)
+              radius: root.cornerRadius + 2
+              clip: true
               color: isSelected ? root.selectedBackground : Util.alpha(root.foreground, 0.06)
               border.width: isSelected ? 3 : 1
               border.color: isSelected ? root.selectedText : Util.alpha(root.foreground, 0.14)
@@ -386,8 +403,8 @@ Item {
 
               Column {
                 anchors.centerIn: parent
-                width: parent.width - Style.space(20)
-                spacing: Style.space(10)
+                width: parent.width - Math.max(12, Math.round(tileGrid.tileW * 0.08))
+                spacing: tileGrid.itemSpacing
 
                 Item {
                   anchors.horizontalCenter: parent.horizontalCenter
@@ -422,7 +439,7 @@ Item {
                   text: strings.t(String(tile.modelData.key))
                   color: tile.isSelected ? root.selectedText : root.foreground
                   font.family: root.fontFamily
-                  font.pixelSize: Style.space(18)
+                  font.pixelSize: tileGrid.titlePx
                   font.bold: true
                   horizontalAlignment: Text.AlignHCenter
                   elide: Text.ElideRight
@@ -434,7 +451,7 @@ Item {
                   text: strings.t(String(tile.modelData.key) + ".sub")
                   color: tile.isSelected ? Util.alpha(root.selectedText, 0.85) : Util.alpha(root.foreground, 0.68)
                   font.family: root.fontFamily
-                  font.pixelSize: Style.space(13)
+                  font.pixelSize: tileGrid.subPx
                   horizontalAlignment: Text.AlignHCenter
                   elide: Text.ElideRight
                 }
@@ -456,16 +473,20 @@ Item {
 
         // Footer hint bar
         Item {
+          id: footerRow
           width: parent.width
           height: root.footerHeight
 
           Text {
             anchors.centerIn: parent
+            width: parent.width
+            horizontalAlignment: Text.AlignHCenter
+            elide: Text.ElideRight
             textFormat: Text.PlainText
             text: strings.t("hint")
             color: Util.alpha(root.foreground, 0.62)
             font.family: root.fontFamily
-            font.pixelSize: Style.space(13)
+            font.pixelSize: Math.max(11, Math.min(14, Math.round(root.footerHeight * 0.44)))
           }
         }
       }
