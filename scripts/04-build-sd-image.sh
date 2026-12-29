@@ -274,9 +274,16 @@ ssh-keygen -lf "$keyfile"
 KEYS
 
 ln -sfn /usr/share/zoneinfo/Asia/Taipei /etc/localtime
-if ! locale -a | grep -ix 'zh_TW.utf8' >/dev/null; then
-  sed -i 's/^#[[:space:]]*zh_TW\.UTF-8[[:space:]]\+UTF-8[[:space:]]*$/zh_TW.UTF-8 UTF-8/' /etc/locale.gen
+need_locale_gen=0
+for loc in en_US zh_TW; do
+  if ! locale -a | grep -ix "${loc}.utf8" >/dev/null; then
+    sed -i "s/^#[[:space:]]*${loc}\\.UTF-8[[:space:]]\\+UTF-8[[:space:]]*\$/${loc}.UTF-8 UTF-8/" /etc/locale.gen
+    need_locale_gen=1
+  fi
+done
+if [[ "$need_locale_gen" -eq 1 ]]; then
   locale-gen
+  locale -a | grep -ix 'en_US.utf8'
   locale -a | grep -ix 'zh_TW.utf8'
 fi
 echo 'LANG=zh_TW.UTF-8' > /etc/locale.conf

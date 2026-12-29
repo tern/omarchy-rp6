@@ -201,6 +201,10 @@ if [[ "$WITH_EMULATORS" == "1" ]]; then
   PKGS+=(retroarch ppsspp)
 fi
 sudo pacman -S --needed --noconfirm "${PKGS[@]}"
+if ! locale -a | grep -ix 'en_US.utf8' >/dev/null; then
+  sudo sed -i 's/^#[[:space:]]*en_US\.UTF-8[[:space:]]\+UTF-8[[:space:]]*$/en_US.UTF-8 UTF-8/' /etc/locale.gen
+  sudo locale-gen
+fi
 
 echo
 echo "=== [3/5] Deploying RP6 Turnip/Freedreno FEX graphics overlay & Hyprland rules ==="
