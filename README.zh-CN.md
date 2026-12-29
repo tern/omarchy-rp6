@@ -40,10 +40,11 @@
 - **`rp6.launcher`（Omarchy 原生插件）**：按下 `Select`（Desktop 模式）或 `SUPER + SHIFT + L`、点击顶部栏手柄图标或底部 Dock 四色网格图标，即可打开跟随主题配色的超大图标启动器（**常用 Apps**、**游戏模式**、**掌机快控** 三个标签页）。支持直接触控或纯手柄操作（方向键／左摇杆移动、`A`/`Enter` 执行、`L1`/`R1` 切分页、`B`/`Esc` 关闭）。
 - **`rp6-gaming-mode`**：一键进入 **Steam Big Picture**、**RetroArch** 或 **PPSSPP**，自动隐藏屏幕键盘、切为 `RP6 Nintendo Gamepad` 手柄模式并开启 `performance` 风扇曲线；结束后（或执行 `rp6-gaming-mode desktop`）自动还原原本的输入与风扇模式。
 - **`rp6-ui-scale`**：免重登即时切换 `DSI-1` 缩放倍率 `1.5×`（`1280×720`）↔ `2.0×`（`960×540`）。
+- **Omarchy 系统界面语言**：`04-build-sd-image.sh` 会将 `/etc/locale.conf` 设为 `zh_TW.UTF-8`，`18-phase3-omarchy-polish.sh` 在尚未设置时会自动用 `omarchy-language seed zh-TW` 预填繁体中文界面。已有系统或想随时切换语言，执行 `omarchy language zh-TW`（或 `omarchy language zh-CN`／`omarchy language en`／`omarchy language list`）即可。
 
 ### Steam／Proton 游玩注意事项
 
-- **建议从 Big Picture 启动（`rp6-gaming-mode steam`）**：`configs/omarchy-hypr/looknfeel.lua` 会将 `^steam_app_.*` 窗口设为浮动居中以避免固定比例引擎闪烁，并对 `^Steam Big Picture (Mode|模式)$` 应用全屏以隐藏顶部栏，使游戏画面满屏显示。若从桌面模式直接打开，顶部栏会遮住最上方约 43 px，需手动切全屏。
+- **建议从 Big Picture 启动（`rp6-gaming-mode steam`）**：`configs/omarchy-hypr/looknfeel.lua` 会将 `^steam_app_.*` 窗口设为浮动居中以避免固定比例引擎闪烁，并对 `^Steam Big Picture (Mode|模式)$` 设置 `tile = true`、`fullscreen = true` 与 `hl.on("window.active", ...)` 自动拉回全屏，避免退出游戏后 Big Picture 掉成超大浮动窗口卡出屏幕外（需要时按**右摇杆下压**／`Super+Shift+G` 可随时切换手柄／桌面模式）。若从桌面模式直接打开，顶部栏会遮住最上方约 43 px，需手动切全屏。
 - **手柄与 Steam Input**：`rp6-gaming-mode` 会将 InputPlumber 切为 `RP6 Nintendo Gamepad`（Xbox 手柄）。采用 Steam Input 直通设置的游戏在刚进入时可能先显示键盘提示，按任意手柄键通常会自动切换；若游戏不识别直通输入，可在 Steam 游戏属性中改开“启用 Steam 输入”。
 - **首次启动与大更新后 shader 预热**：`04-build-sd-image.sh` 与 `21-phase4-steam-fex.sh` 已会同时生成 `en_US.UTF-8` 与 `zh_TW.UTF-8`，避免 `SteamLinuxRuntime_4-arm64` 每次启动额外花 3–5 秒跑 `pv-locale-gen`（容器启动缩短至约 0.7 秒）。但游戏首次启动或大更新后，仍会有 Proton prefix 创建与引擎 shader 预编译（例如 Godot 的《群侠传：幸存者》会先显示约 10–15 秒纯灰画面，再花 20–35 秒编译 138 个 shader；完成后重开约 7 秒即可稳定 60 FPS 进画面），看到灰画面请稍候勿提前关闭。
 - **保留本机 `looknfeel.lua` 覆盖提醒**：重跑 `scripts/21-phase4-steam-fex.sh` 会以 `configs/omarchy-hypr/looknfeel.lua` 整文件覆盖 `~/.config/hypr/looknfeel.lua`。若真机有额外配置文件内容（例如 `cursor = { no_hardware_cursors = true }`），重跑前请先备份或合入仓库。

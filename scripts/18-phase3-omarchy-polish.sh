@@ -166,6 +166,12 @@ if [[ -d /usr/share/omarchy/migrations ]]; then
   PENDING_COUNT="$(OMARCHY_PATH=/usr/share/omarchy /usr/share/omarchy/bin/omarchy-migrate --pending 2>/dev/null | wc -l || true)"
   echo "Pending Omarchy migrations after baseline seed: $PENDING_COUNT"
 fi
+if [[ ! -s "$HOME/.config/omarchy/language" ]] && command -v omarchy-language >/dev/null 2>&1; then
+  if grep -Eq '^LANG=zh_TW(\.|$)' /etc/locale.conf 2>/dev/null; then
+    OMARCHY_PATH=/usr/share/omarchy omarchy-language seed zh-TW || true
+    echo "Seeded Omarchy UI language: zh-TW"
+  fi
+fi
 sudo systemctl set-default graphical.target
 echo "Default target: $(systemctl get-default)"
 sudo install -Dm755 /tmp/rp6-bt-bdaddr.sh /usr/local/sbin/rp6-bt-bdaddr.sh

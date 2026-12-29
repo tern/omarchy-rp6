@@ -40,10 +40,11 @@
 - **`rp6.launcher`（Omarchy 原生外掛）**：按下 `Select`（Desktop 模式）或 `SUPER + SHIFT + L`、點擊頂部列手把圖示或底部 Dock 四色格狀圖示，即可開啟跟隨主題配色的超大圖示啟動器（**常用 Apps**、**遊戲模式**、**掌機快控** 三個分頁）。支援直接觸控或純手把操作（方向鍵／左搖桿移動、`A`/`Enter` 執行、`L1`/`R1` 切分頁、`B`/`Esc` 關閉）。
 - **`rp6-gaming-mode`**：一鍵進入 **Steam Big Picture**、**RetroArch** 或 **PPSSPP**，自動隱藏螢幕鍵盤、切為 `RP6 Nintendo Gamepad` 手把模式並開啟 `performance` 風扇曲線；結束後（或執行 `rp6-gaming-mode desktop`）自動還原原本的輸入與風扇模式。
 - **`rp6-ui-scale`**：免重登即時切換 `DSI-1` 縮放倍率 `1.5×`（`1280×720`）↔ `2.0×`（`960×540`）。
+- **Omarchy 系統介面語言**：`04-build-sd-image.sh` 會將 `/etc/locale.conf` 設為 `zh_TW.UTF-8`，`18-phase3-omarchy-polish.sh` 在尚未設定時會自動以 `omarchy-language seed zh-TW` 預填繁體中文介面。既有系統或想隨時切換語言，執行 `omarchy language zh-TW`（或 `omarchy language en`／`omarchy language list`）即可。
 
 ### Steam／Proton 遊玩注意事項
 
-- **建議從 Big Picture 啟動（`rp6-gaming-mode steam`）**：`configs/omarchy-hypr/looknfeel.lua` 會將 `^steam_app_.*` 視窗設為浮動置中以避免固定比例引擎閃爍，並對 `^Steam Big Picture (Mode|模式)$` 套用全螢幕以隱藏頂部狀態列，使遊戲畫面滿版顯示。若從桌面模式直接開啟，頂部狀態列會遮住最上方約 43 px，需手動切全螢幕。
+- **建議從 Big Picture 啟動（`rp6-gaming-mode steam`）**：`configs/omarchy-hypr/looknfeel.lua` 會將 `^steam_app_.*` 視窗設為浮動置中以避免固定比例引擎閃爍，並對 `^Steam Big Picture (Mode|模式)$` 設定 `tile = true`、`fullscreen = true` 與 `hl.on("window.active", ...)` 自動拉回全螢幕，避免退出遊戲後 Big Picture 掉成超大浮動視窗卡出畫面外（需要時按**右搖桿下壓**／`Super+Shift+G` 可隨時切換手把／桌面模式）。若從桌面模式直接開啟，頂部狀態列會遮住最上方約 43 px，需手動切全螢幕。
 - **手把與 Steam Input**：`rp6-gaming-mode` 會將 InputPlumber 切為 `RP6 Nintendo Gamepad`（Xbox 手把）。採 Steam Input 直通設定的遊戲在剛進入時可能先顯示鍵盤提示，按任一手把鍵通常會自動切換；若遊戲不吃直通輸入，可在 Steam 遊戲屬性改開「啟用 Steam 輸入」。
 - **首次啟動與大更新後 shader 暖機**：`04-build-sd-image.sh` 與 `21-phase4-steam-fex.sh` 已會同時生成 `en_US.UTF-8` 與 `zh_TW.UTF-8`，避免 `SteamLinuxRuntime_4-arm64` 每次啟動額外花 3–5 秒跑 `pv-locale-gen`（容器啟動縮短至約 0.7 秒）。但遊戲首次啟動或大更新後，仍會有 Proton prefix 建立與引擎 shader 預編譯（例如 Godot 的《群侠传：幸存者》會先顯示約 10–15 秒純灰畫面，再花 20–35 秒編譯 138 個 shader；完成後重開約 7 秒即可穩定 60 FPS 進畫面），看到灰畫面請稍候勿提早關閉。
 - **保留本機 `looknfeel.lua` 覆寫提醒**：重跑 `scripts/21-phase4-steam-fex.sh` 會以 `configs/omarchy-hypr/looknfeel.lua` 整檔覆蓋 `~/.config/hypr/looknfeel.lua`。若實機有額外設定（例如 `cursor = { no_hardware_cursors = true }`），重跑前請先備份或收進 repo。
