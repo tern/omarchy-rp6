@@ -15,10 +15,23 @@ o.window("^steam_app_.*", {
 })
 
 -- Launch Steam Big Picture Mode (English / Chinese UI) and PPSSPP fullscreen in gaming mode.
+-- Also tile Big Picture (overriding Omarchy's default float on class "steam") and
+-- re-fullscreen it on focus so exiting a game never leaves it as an off-screen floating window.
 o.window({ class = "steam", title = "^Steam Big Picture (Mode|模式)$" }, {
+  tile         = true,
   fullscreen   = true,
   idle_inhibit = "fullscreen",
 })
+hl.on("window.active", function(window)
+  if not window then
+    return
+  end
+  if window.class == "steam" and (window.title == "Steam Big Picture Mode" or window.title == "Steam Big Picture 模式") then
+    if (window.fullscreen or 0) == 0 then
+      hl.dispatch(hl.dsp.window.fullscreen({ mode = "fullscreen", action = "set", window = window }))
+    end
+  end
+end)
 o.window("^PPSSPPSDL$", {
   fullscreen   = true,
   idle_inhibit = "fullscreen",
