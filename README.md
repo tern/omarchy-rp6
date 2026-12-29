@@ -33,7 +33,7 @@ The chassis is the gray RP6 front view, with the D-pad on top and colored face b
 | Full Desktop | ✅ Working | `omarchy 4.6.3-1` + `greetd` (`graphical.target` autologin on `tty1`) + `Quickshell` (top bar, App Grid dock, `.webp` wallpaper), `0` failed system/user units, no polkit prompts |
 | microSD Expansion | ✅ Working | `19-phase4-expand-rootfs.sh` verified online expansion of `OMARCHY_ROOT` (ext4) to the full 1 TB microSD capacity (`953.1 GiB` / `895 GiB` available) |
 | Handheld UX / Suspend | ✅ Phase 4B | `s2idle`, desktop sticks/face buttons/right-stick toggle, themed Squeekboard + Fcitx5 OSK (EN / Zhuyin / Array 30, split & centered), Chinese voice I/O (`voxtype-bin 1.4.0` + `SenseVoiceSmall-Q8_0.gguf` + `opencc s2twp`, dual-track `rp6-tts`, PipeWire `rnnoise`), `rp6.launcher` big-icon touch/gamepad hub (`SUPER+SHIFT+L`, bar + dock), `rp6-gaming-mode` (`steam`/`retroarch`/`ppsspp`), `rp6-ui-scale` (`1.5×`/`2.0×`), `rp6-screen-off`, `rp6-backlight.service`, `rp6-mirror` (`wayvnc`), `rp6-fand` / `rp6-fan-mode` fan curves, `zram-generator` (`5.6G` `lzo-rle`), and `journald` cap (`64M` / `14day`) are verified. Desktop mode maps `M1` to `Super+Ctrl+T`, `M2` to `Super+W` (close window), `X` to `Backspace`, and `Start` to push-to-talk voice dictation (`KeyF14` → `XF86Launch5`); Gamepad mode preserves stock game controls |
-| External Expansion / Gaming | 🚧 Phase 4 | `steam`, `fex-emu`, `fex-emu-steam`, `retroarch`, and `ppsspp` are installed. `rp6-fex-mesa.service` mounts an x86_64/i686 Turnip + Freedreno overlay over `fex-emu-rootfs-arch` so `FEXBash vulkaninfo` exposes `Turnip Adreno (TM) 740` (Mesa `26.3.1`). Built-in mic verified (`peak=19143/32767`). Live Steam + `Proton Experimental (ARM64)` launch is verified (*Qunxia Survivor* / AppID `4957110`, Godot 4.6.1 OpenGL x86_64 via Freedreno FD740 at 60 FPS with PipeWire 48 kHz audio, cloud saves, `en_US.UTF-8` locale enabled, and localized Steam Big Picture rule). DP Alt Mode, DP0 audio, and 3.5mm headset are not verified |
+| External Expansion / Gaming | 🚧 Phase 4 | `steam`, `fex-emu`, `fex-emu-steam`, `retroarch`, and `ppsspp` are installed. `rp6-fex-mesa.service` mounts an x86_64/i686 Turnip + Freedreno overlay over `fex-emu-rootfs-arch` so `FEXBash vulkaninfo` exposes `Turnip Adreno (TM) 740` (Mesa `26.3.1`). Built-in mic verified (`peak=19143/32767`). Live Steam + `Proton Experimental (ARM64)` launch is verified (*Qunxia Survivor* / AppID `4957110`, Godot 4.6.1 OpenGL x86_64 via Freedreno FD740 at 60 FPS with PipeWire 48 kHz audio, cloud saves, `en_US.UTF-8` locale enabled, and localized Steam Big Picture rule). Decky Loader `v4.0.0` ARM64 (`plugin_loader.service`) and the `RP6 Agent Doctor` QAM debugging plugin (`25-phase4-decky-agent-doctor.sh`) are installed and verified live on a broken-launch test (`codex` diagnosed `WINEDLLOVERRIDES=opengl32=d` and restored boot). DP Alt Mode, DP0 audio, and 3.5mm headset are not verified |
 
 ## Handheld Big-Icon Launcher & Gaming Mode
 
@@ -47,6 +47,12 @@ The chassis is the gray RP6 front view, with the D-pad on top and colored face b
 - **Gamepad & Steam Input**: `rp6-gaming-mode` switches InputPlumber to `RP6 Nintendo Gamepad` (Xbox controller). Games using Steam Input pass-through may show keyboard prompts until the first gamepad button press; if a game ignores pass-through input, enable Steam Input in its Steam Properties.
 - **First-launch & post-update shader warmup**: Both `04-build-sd-image.sh` and `21-phase4-steam-fex.sh` generate `en_US.UTF-8` alongside `zh_TW.UTF-8` so `SteamLinuxRuntime_4-arm64` skips the 3–5 s `pv-locale-gen` penalty on every launch (~0.7 s container startup). On the very first launch (or after a major game update), Proton prefix setup and engine shader warmup still take extra time (e.g., Godot-based *Qunxia Survivor* shows a solid grey window for ~10–15 s followed by ~20–35 s compiling 138 shaders; subsequent launches enter at 60 FPS in ~7 s)—wait for warmup to finish instead of closing early.
 - **Preserving local `looknfeel.lua` overrides**: Re-running `scripts/21-phase4-steam-fex.sh` overwrites `~/.config/hypr/looknfeel.lua` with `configs/omarchy-hypr/looknfeel.lua`. If your device has local additions there (such as `cursor = { no_hardware_cursors = true }`), keep a backup or add them to the repo copy before re-running.
+
+### Decky Loader & RP6 Agent Doctor
+
+- **Install & deploy**: `./scripts/25-phase4-decky-agent-doctor.sh --host rp6` installs native ARM64 Decky Loader `v4.0.0`, enables Steam CEF remote debugging + `plugin_loader.service`, and builds/deploys `decky-plugins/rp6-agent-doctor` (pass `--skip-build` to redeploy without rebuilding frontend assets).
+- **In-game QAM workflow**: Inside Steam Big Picture, press Guide to open the Quick Access Menu (QAM) → Decky tab → **RP6 Agent Doctor** → pick the game and local AI agent (`auto` prefers `codex`; also detects `grok` and `agy`), optionally toggle `PROTON_LOG`, describe the symptom, and run diagnosis. The backend collects Steam/Proton/engine logs, locale/Vulkan/journal/coredump info, and mapped Hyprland window titles (to catch Wine error dialogs), then offers one-tap fixes (such as updating `LaunchOptions` via `SteamClient.Apps.SetAppLaunchOptions` with automatic backup/restore, or clearing shader cache).
+- **Verified notes**: End-to-end tested on *Qunxia Survivor* (`4957110`) with injected `WINEDLLOVERRIDES=opengl32=d` (`Unable to initialize video driver` hang) — `codex` pinpointed the cause in ~18 s and applying the suggested Launch Options fix restored clean Freedreno FD740 OpenGL 4.6 boot. Note that `grok` can hit the 120 s timeout on full diagnostic bundles, and `agy` requires an interactive login session.
 
 <p align="center">
   <img src="docs/images/rp6-launcher.png" width="760" alt="RP6 big-icon handheld launcher overlay">
@@ -124,6 +130,8 @@ omarchy-rp6/
 │   └── polkit/                        # Polkit rules (kept outside overlay to preserve 0750 root:polkitd)
 │       ├── 50-rp6-networkmanager.rules # Allow wheel to manage NetworkManager
 │       └── 50-rp6-suspend.rules        # Allow wheel to suspend via systemd
+├── decky-plugins/
+│   └── rp6-agent-doctor/              # Decky Loader plugin connecting Steam QAM to local AI agents for game debugging
 ├── overlay/
 │   ├── etc/environment.d/60-rp6-fex.conf # Point fex-compat-tool at RP6 Turnip provider
 │   ├── etc/greetd/config.toml         # greetd autologin template (actual user filled in by script)
@@ -190,7 +198,8 @@ omarchy-rp6/
     ├── 21-phase4-steam-fex.sh         # Native 4 KiB Steam + FEX-Emu (optional RetroArch / PPSSPP)
     ├── 22-phase4-verify-peripherals.sh # DP Alt Mode, headset/mic, and s2idle checks
     ├── 23-mirror-rp6.sh                # Opt-in wayvnc mirroring over USB-C or Tailscale
-    └── 24-phase4-voice-io.sh           # Chinese voice I/O (voxtype SenseVoice, rp6-tts, RNNoise)
+    ├── 24-phase4-voice-io.sh           # Chinese voice I/O (voxtype SenseVoice, rp6-tts, RNNoise)
+    └── 25-phase4-decky-agent-doctor.sh # Install Decky Loader v4.0.0 ARM64 and deploy RP6 Agent Doctor plugin
 ```
 
 ## Prerequisites (x86_64 Arch / Omarchy Host)
@@ -257,6 +266,7 @@ Connect the host to the RP6 over USB-C (`172.16.42.1`) and run in order:
 # ./scripts/21-phase4-steam-fex.sh
 # ./scripts/22-phase4-verify-peripherals.sh --host <wifi-ip>
 # ./scripts/24-phase4-voice-io.sh --host rp6
+# ./scripts/25-phase4-decky-agent-doctor.sh --host rp6
 ```
 
 ## Important Safety Notes & Acknowledgments
