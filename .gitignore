@@ -26,3 +26,7 @@ firmware-staging/
 # Python bytecode
 __pycache__/
 *.py[cod]
+
+# Decky plugin build artifacts & dependencies
+decky-plugins/*/node_modules/
+decky-plugins/*/dist/
