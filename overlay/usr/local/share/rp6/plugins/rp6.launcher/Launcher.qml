@@ -28,6 +28,33 @@ Item {
     directory: Qt.resolvedUrl("i18n")
   }
 
+  readonly property string configHome: Quickshell.env("XDG_CONFIG_HOME") || (Quickshell.env("HOME") + "/.config")
+  Commons.WatchedFile {
+    id: shellConfigFile
+    path: root.configHome + "/omarchy/shell.json"
+  }
+  readonly property int screenOffTimeoutSeconds: {
+    try {
+      var cfg = JSON.parse(shellConfigFile.text || "{}")
+      var v = cfg && cfg.idle ? Number(cfg.idle.screenOff) : 0
+      return (isFinite(v) && v > 0) ? Math.floor(v) : 0
+    } catch (e) {
+      return 0
+    }
+  }
+
+  function rearmScreenOffMonitor() {
+    var timeout = Math.max(1, root.screenOffTimeoutSeconds)
+    if (screenOffIdleMonitor.timeout !== timeout) {
+      screenOffIdleMonitor.timeout = timeout
+    }
+    if (root.screenOffTimeoutSeconds > 0) {
+      screenOffRearmTimer.restart()
+    }
+  }
+
+  onScreenOffTimeoutSecondsChanged: rearmScreenOffMonitor()
+
   property color background: Commons.Color.menu.background
   property color foreground: Commons.Color.menu.text
   property color borderColor: Commons.Color.menu.border
@@ -186,6 +213,38 @@ Item {
           root.fanModeLabel = parts[1] || "balanced"
         }
       }
+    }
+  }
+
+  Timer {
+    id: screenOffRearmTimer
+    interval: 200
+    repeat: false
+  }
+
+  IdleMonitor {
+    id: screenOffIdleMonitor
+    timeout: Math.max(1, root.screenOffTimeoutSeconds)
+    enabled: root.screenOffTimeoutSeconds > 0 && !screenOffRearmTimer.running && !screenOffProc.running
+    respectInhibitors: true
+    onIsIdleChanged: {
+      if (isIdle && root.screenOffTimeoutSeconds > 0 && !screenOffProc.running) {
+        screenOffProc.running = true
+      }
+    }
+  }
+
+  Process {
+    id: screenOffProc
+    command: [
+      "bash", "-c",
+      "state=$(OMARCHY_PATH=/usr/share/omarchy omarchy-shell idle status 2>/dev/null || true); " +
+      "if printf '%s' \"$state\" | grep -q '\"stayAwake\":true'; then exit 0; fi; " +
+      "if printf '%s' \"$state\" | grep -Eq '\"appInhibitors\":\\[[^\\]]+\\]'; then exit 0; fi; " +
+      "exec rp6-screen-off --delay 0"
+    ]
+    onExited: function() {
+      root.rearmScreenOffMonitor()
     }
   }
 

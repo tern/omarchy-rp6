@@ -11,7 +11,7 @@ hl.config({
 o.window("^steam_app_.*", {
   float        = true,
   center       = true,
-  idle_inhibit = "fullscreen",
+  idle_inhibit = "focus",
 })
 
 -- Launch Steam Big Picture Mode (English / Chinese UI) and PPSSPP fullscreen in gaming mode.
