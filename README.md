@@ -33,13 +33,20 @@ The chassis is the gray RP6 front view, with the D-pad on top and colored face b
 | Full Desktop | ✅ Working | `omarchy 4.6.3-1` + `greetd` (`graphical.target` autologin on `tty1`) + `Quickshell` (top bar, App Grid dock, `.webp` wallpaper), `0` failed system/user units, no polkit prompts |
 | microSD Expansion | ✅ Working | `19-phase4-expand-rootfs.sh` verified online expansion of `OMARCHY_ROOT` (ext4) to the full 1 TB microSD capacity (`953.1 GiB` / `895 GiB` available) |
 | Handheld UX / Suspend | ✅ Phase 4B | `s2idle`, desktop sticks/face buttons/right-stick toggle, themed Squeekboard + Fcitx5 OSK (EN / Zhuyin / Array 30, split & centered), Chinese voice I/O (`voxtype-bin 1.4.0` + `SenseVoiceSmall-Q8_0.gguf` + `opencc s2twp`, dual-track `rp6-tts`, PipeWire `rnnoise`), `rp6.launcher` big-icon touch/gamepad hub (`SUPER+SHIFT+L`, bar + dock), `rp6-gaming-mode` (`steam`/`retroarch`/`ppsspp`), `rp6-ui-scale` (`1.5×`/`2.0×`), `rp6-screen-off`, `rp6-backlight.service`, `rp6-mirror` (`wayvnc`), `rp6-fand` / `rp6-fan-mode` fan curves, `zram-generator` (`5.6G` `lzo-rle`), and `journald` cap (`64M` / `14day`) are verified. Desktop mode maps `M1` to `Super+Ctrl+T`, `M2` to `Super+W` (close window), `X` to `Backspace`, and `Start` to push-to-talk voice dictation (`KeyF14` → `XF86Launch5`); Gamepad mode preserves stock game controls |
-| External Expansion / Gaming | 🚧 Phase 4 | `steam`, `fex-emu`, `fex-emu-steam`, `retroarch`, and `ppsspp` are installed. `rp6-fex-mesa.service` mounts an x86_64/i686 Turnip + Freedreno overlay over `fex-emu-rootfs-arch` so `FEXBash vulkaninfo` exposes `Turnip Adreno (TM) 740` (Mesa `26.3.1`). Built-in mic verified (`peak=19143/32767`). Game launch, DP Alt Mode, DP0 audio, and 3.5mm headset are not verified |
+| External Expansion / Gaming | 🚧 Phase 4 | `steam`, `fex-emu`, `fex-emu-steam`, `retroarch`, and `ppsspp` are installed. `rp6-fex-mesa.service` mounts an x86_64/i686 Turnip + Freedreno overlay over `fex-emu-rootfs-arch` so `FEXBash vulkaninfo` exposes `Turnip Adreno (TM) 740` (Mesa `26.3.1`). Built-in mic verified (`peak=19143/32767`). Live Steam + `Proton Experimental (ARM64)` launch is verified (*Qunxia Survivor* / AppID `4957110`, Godot 4.6.1 OpenGL x86_64 via Freedreno FD740 at 60 FPS with PipeWire 48 kHz audio, cloud saves, `en_US.UTF-8` locale enabled, and localized Steam Big Picture rule). DP Alt Mode, DP0 audio, and 3.5mm headset are not verified |
 
 ## Handheld Big-Icon Launcher & Gaming Mode
 
 - **`rp6.launcher` (Omarchy Shell Plugin)**: Press `Select` (desktop mode) or `SUPER + SHIFT + L`, tap the gamepad icon on the top bar, or tap the 4-tile icon on the dock to open the theme-synced big-icon overlay (`Apps`, `Gaming`, and `Controls` tabs). Navigate with D-Pad / left stick, `A`/`Enter` to launch, `L1`/`R1` to switch tabs, `B`/`Esc` to close, or tap directly.
 - **`rp6-gaming-mode`**: One-tap launcher for **Steam Big Picture**, **RetroArch**, and **PPSSPP** that hides the OSK, switches InputPlumber to `RP6 Nintendo Gamepad`, sets `rp6-fan-mode performance`, and restores your previous desktop/fan mode on exit (or via `rp6-gaming-mode desktop`).
 - **`rp6-ui-scale`**: Instantly toggles `DSI-1` between `1.5×` (`1280×720`) and `2.0×` (`960×540`) without disturbing rotation.
+
+### Steam / Proton Gaming Notes
+
+- **Prefer Steam Big Picture (`rp6-gaming-mode steam`)**: `configs/omarchy-hypr/looknfeel.lua` floats and centers `^steam_app_.*` windows so fixed-aspect engines do not flicker, while matching `^Steam Big Picture (Mode|模式)$` fullscreen to hide the top bar so games fill the screen. Launching a game directly from desktop mode leaves the top bar covering the top ~43 px unless toggled fullscreen manually.
+- **Gamepad & Steam Input**: `rp6-gaming-mode` switches InputPlumber to `RP6 Nintendo Gamepad` (Xbox controller). Games using Steam Input pass-through may show keyboard prompts until the first gamepad button press; if a game ignores pass-through input, enable Steam Input in its Steam Properties.
+- **First-launch & post-update shader warmup**: Both `04-build-sd-image.sh` and `21-phase4-steam-fex.sh` generate `en_US.UTF-8` alongside `zh_TW.UTF-8` so `SteamLinuxRuntime_4-arm64` skips the 3–5 s `pv-locale-gen` penalty on every launch (~0.7 s container startup). On the very first launch (or after a major game update), Proton prefix setup and engine shader warmup still take extra time (e.g., Godot-based *Qunxia Survivor* shows a solid grey window for ~10–15 s followed by ~20–35 s compiling 138 shaders; subsequent launches enter at 60 FPS in ~7 s)—wait for warmup to finish instead of closing early.
+- **Preserving local `looknfeel.lua` overrides**: Re-running `scripts/21-phase4-steam-fex.sh` overwrites `~/.config/hypr/looknfeel.lua` with `configs/omarchy-hypr/looknfeel.lua`. If your device has local additions there (such as `cursor = { no_hardware_cursors = true }`), keep a backup or add them to the repo copy before re-running.
 
 <p align="center">
   <img src="docs/images/rp6-launcher.png" width="760" alt="RP6 big-icon handheld launcher overlay">
@@ -244,8 +251,8 @@ Connect the host to the RP6 over USB-C (`172.16.42.1`) and run in order:
 # Phase 4A: Online expansion of microSD OMARCHY_ROOT to full capacity (supports --dry-run and --host <ip>)
 ./scripts/19-phase4-expand-rootfs.sh
 
-# Phase 4B–4D are deployed on this unit. Still open: tune the fan curve,
-# launch a game under FEX, and run the DP / headset checks.
+# Phase 4B–4D are deployed on this unit. Still open: tune the fan curve
+# and run the DP / headset checks.
 # ./scripts/20-phase4-handheld-ux.sh
 # ./scripts/21-phase4-steam-fex.sh
 # ./scripts/22-phase4-verify-peripherals.sh --host <wifi-ip>

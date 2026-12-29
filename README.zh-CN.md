@@ -33,13 +33,20 @@
 | 完整桌面 | ✅ 正常 | `omarchy 4.6.3-1` + `greetd`（`graphical.target` 自动登录 `tty1`）+ `Quickshell`（顶部状态栏、App Grid dock、`.webp` 壁纸），system/user failed units 均为 `0`，无 polkit 弹窗 |
 | microSD 扩容 | ✅ 正常 | `19-phase4-expand-rootfs.sh` 已验证在线扩展 `OMARCHY_ROOT`（ext4）至 1 TB microSD 完整容量（`953.1 GiB` / `895 GiB` 可用） |
 | 掌机 UX / 休眠 | ✅ Phase 4B | 已验证 `s2idle`、桌面摇杆／面键／右摇杆切换、主题化 Squeekboard + Fcitx5 屏幕键盘（英文／注音／行列30，双手分栏与居中）、中文语音读写（`voxtype-bin 1.4.0` + `SenseVoiceSmall-Q8_0.gguf` + `opencc s2twp`、双轨 `rp6-tts`、PipeWire `rnnoise`）、`rp6.launcher` 大图标掌机启动器（`SUPER+SHIFT+L`、顶部栏＋Dock）、`rp6-gaming-mode`（`steam`/`retroarch`/`ppsspp`）、`rp6-ui-scale`（`1.5×`/`2.0×`）、`rp6-screen-off`、`rp6-backlight.service`、`rp6-mirror`（`wayvnc`）、`rp6-fand` / `rp6-fan-mode` 风扇曲线、`zram-generator`（`5.6G` `lzo-rle`）与 `journald` 上限（`64M` / `14day`）。Desktop 模式 `M1` 送 `Super+Ctrl+T`、`M2` 送 `Super+W`（关闭窗口）、`X` 送 `Backspace`、`Start` 为 Push-to-Talk 语音听写（`KeyF14` → `XF86Launch5`）；Gamepad 模式保持原游戏手柄定义 |
-| 外接扩展 / 游戏 | 🚧 Phase 4 | 已安装 `steam`、`fex-emu`、`fex-emu-steam`、`retroarch`、`ppsspp`。已通过 `rp6-fex-mesa.service` 在 `fex-emu-rootfs-arch` 上叠加 x86_64/i686 Turnip + Freedreno，`FEXBash vulkaninfo` 已可识别 `Turnip Adreno (TM) 740`（Mesa `26.3.1`）。内置麦克风收音已实测通过（`peak=19143/32767`）。游戏启动、DP Alt Mode、DP0 音频与 3.5mm 耳机尚未验证 |
+| 外接扩展 / 游戏 | 🚧 Phase 4 | 已安装 `steam`、`fex-emu`、`fex-emu-steam`、`retroarch`、`ppsspp`。已通过 `rp6-fex-mesa.service` 在 `fex-emu-rootfs-arch` 上叠加 x86_64/i686 Turnip + Freedreno，`FEXBash vulkaninfo` 已可识别 `Turnip Adreno (TM) 740`（Mesa `26.3.1`）。内置麦克风收音已实测通过（`peak=19143/32767`）。Steam + `Proton Experimental (ARM64)` 游戏启动已实测通过（《群侠传：幸存者》AppID `4957110`，Godot 4.6.1 OpenGL x86_64 经 Freedreno FD740 稳定 60 FPS、PipeWire 48 kHz 音频与云存档，并已补齐 `en_US.UTF-8` locale 与中英文 Big Picture 规则）。DP Alt Mode、DP0 音频与 3.5mm 耳机尚未验证 |
 
 ## 掌机大图标启动器与游戏模式
 
 - **`rp6.launcher`（Omarchy 原生插件）**：按下 `Select`（Desktop 模式）或 `SUPER + SHIFT + L`、点击顶部栏手柄图标或底部 Dock 四色网格图标，即可打开跟随主题配色的超大图标启动器（**常用 Apps**、**游戏模式**、**掌机快控** 三个标签页）。支持直接触控或纯手柄操作（方向键／左摇杆移动、`A`/`Enter` 执行、`L1`/`R1` 切分页、`B`/`Esc` 关闭）。
 - **`rp6-gaming-mode`**：一键进入 **Steam Big Picture**、**RetroArch** 或 **PPSSPP**，自动隐藏屏幕键盘、切为 `RP6 Nintendo Gamepad` 手柄模式并开启 `performance` 风扇曲线；结束后（或执行 `rp6-gaming-mode desktop`）自动还原原本的输入与风扇模式。
 - **`rp6-ui-scale`**：免重登即时切换 `DSI-1` 缩放倍率 `1.5×`（`1280×720`）↔ `2.0×`（`960×540`）。
+
+### Steam／Proton 游玩注意事项
+
+- **建议从 Big Picture 启动（`rp6-gaming-mode steam`）**：`configs/omarchy-hypr/looknfeel.lua` 会将 `^steam_app_.*` 窗口设为浮动居中以避免固定比例引擎闪烁，并对 `^Steam Big Picture (Mode|模式)$` 应用全屏以隐藏顶部栏，使游戏画面满屏显示。若从桌面模式直接打开，顶部栏会遮住最上方约 43 px，需手动切全屏。
+- **手柄与 Steam Input**：`rp6-gaming-mode` 会将 InputPlumber 切为 `RP6 Nintendo Gamepad`（Xbox 手柄）。采用 Steam Input 直通设置的游戏在刚进入时可能先显示键盘提示，按任意手柄键通常会自动切换；若游戏不识别直通输入，可在 Steam 游戏属性中改开“启用 Steam 输入”。
+- **首次启动与大更新后 shader 预热**：`04-build-sd-image.sh` 与 `21-phase4-steam-fex.sh` 已会同时生成 `en_US.UTF-8` 与 `zh_TW.UTF-8`，避免 `SteamLinuxRuntime_4-arm64` 每次启动额外花 3–5 秒跑 `pv-locale-gen`（容器启动缩短至约 0.7 秒）。但游戏首次启动或大更新后，仍会有 Proton prefix 创建与引擎 shader 预编译（例如 Godot 的《群侠传：幸存者》会先显示约 10–15 秒纯灰画面，再花 20–35 秒编译 138 个 shader；完成后重开约 7 秒即可稳定 60 FPS 进画面），看到灰画面请稍候勿提前关闭。
+- **保留本机 `looknfeel.lua` 覆盖提醒**：重跑 `scripts/21-phase4-steam-fex.sh` 会以 `configs/omarchy-hypr/looknfeel.lua` 整文件覆盖 `~/.config/hypr/looknfeel.lua`。若真机有额外配置文件内容（例如 `cursor = { no_hardware_cursors = true }`），重跑前请先备份或合入仓库。
 
 <p align="center">
   <img src="docs/images/rp6-launcher.png" width="760" alt="RP6 大图标掌机启动器">
@@ -244,8 +251,8 @@ sudo pacman -S --needed bc arch-install-scripts qemu-user-static cmake alsa-util
 # Phase 4A：在线扩容 microSD OMARCHY_ROOT 至完整容量（支持 --dry-run 与 --host <ip>）
 ./scripts/19-phase4-expand-rootfs.sh
 
-# Phase 4B–4D 已部署在这台机器上。尚未完成：调整风扇曲线、
-# 在 FEX 下启动游戏，以及 DP／耳机检查。
+# Phase 4B–4D 已部署在这台机器上。尚未完成：调整风扇曲线
+# 以及 DP／耳机检查。
 # ./scripts/20-phase4-handheld-ux.sh
 # ./scripts/21-phase4-steam-fex.sh
 # ./scripts/22-phase4-verify-peripherals.sh --host <wifi-ip>
