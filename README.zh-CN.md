@@ -33,7 +33,7 @@
 | 完整桌面 | ✅ 正常 | `omarchy 4.6.3-1` + `greetd`（`graphical.target` 自动登录 `tty1`）+ `Quickshell`（顶部状态栏、App Grid dock、`.webp` 壁纸），system/user failed units 均为 `0`，无 polkit 弹窗 |
 | microSD 扩容 | ✅ 正常 | `19-phase4-expand-rootfs.sh` 已验证在线扩展 `OMARCHY_ROOT`（ext4）至 1 TB microSD 完整容量（`953.1 GiB` / `895 GiB` 可用） |
 | 掌机 UX / 休眠 | ✅ Phase 4B | 已验证 `s2idle`、桌面摇杆／面键／右摇杆切换、主题化 Squeekboard + Fcitx5 屏幕键盘（英文／注音／行列30，双手分栏与居中）、中文语音读写（`voxtype-bin 1.4.0` + `SenseVoiceSmall-Q8_0.gguf` + `opencc s2twp`、双轨 `rp6-tts`、PipeWire `rnnoise`）、`rp6.launcher` 大图标掌机启动器（`SUPER+SHIFT+L`、顶部栏＋Dock）、`rp6-gaming-mode`（`steam`/`retroarch`/`ppsspp`）、`rp6-ui-scale`（`1.5×`/`2.0×`）、`rp6-screen-off`、`rp6-backlight.service`、`rp6-mirror`（`wayvnc`）、`rp6-fand` / `rp6-fan-mode` 风扇曲线、`zram-generator`（`5.6G` `lzo-rle`）与 `journald` 上限（`64M` / `14day`）。Desktop 模式 `M1` 送 `Super+Ctrl+T`、`M2` 送 `Super+W`（关闭窗口）、`X` 送 `Backspace`、`Start` 为 Push-to-Talk 语音听写（`KeyF14` → `XF86Launch5`）；Gamepad 模式保持原游戏手柄定义 |
-| 外接扩展 / 游戏 | 🚧 Phase 4 | 已安装 `steam`、`fex-emu`、`fex-emu-steam`、`retroarch`、`ppsspp`。已通过 `rp6-fex-mesa.service` 在 `fex-emu-rootfs-arch` 上叠加 x86_64/i686 Turnip + Freedreno，`FEXBash vulkaninfo` 已可识别 `Turnip Adreno (TM) 740`（Mesa `26.3.1`）。内置麦克风收音已实测通过（`peak=19143/32767`）。Steam + `Proton Experimental (ARM64)` 游戏启动已实测通过（《群侠传：幸存者》AppID `4957110`，Godot 4.6.1 OpenGL x86_64 经 Freedreno FD740 稳定 60 FPS、PipeWire 48 kHz 音频与云存档，并已补齐 `en_US.UTF-8` locale 与中英文 Big Picture 规则）。已安装 Decky Loader `v4.0.0` ARM64（`plugin_loader.service`）与 `RP6 Agent Doctor` QAM 调试插件（`25-phase4-decky-agent-doctor.sh`），并完成真机故障注入与修复验证（`codex` 诊断出 `WINEDLLOVERRIDES=opengl32=d` 并恢复正常启动）。DP Alt Mode、DP0 音频与 3.5mm 耳机尚未验证 |
+| 外接扩展 / 游戏 | 🚧 Phase 4 | 已安装 `steam`、`fex-emu`、`fex-emu-steam`、`retroarch`、`ppsspp`。已通过 `rp6-fex-mesa.service` 在 `fex-emu-rootfs-arch` 上叠加 x86_64/i686 Turnip + Freedreno，`FEXBash vulkaninfo` 已可识别 `Turnip Adreno (TM) 740`（Mesa `26.3.1`）。内置麦克风收音已实测通过（`peak=19143/32767`）。Steam + `Proton Experimental (ARM64)` 游戏启动已实测通过（《群侠传：幸存者》AppID `4957110`，Godot 4.6.1 OpenGL x86_64 经 Freedreno FD740 稳定 60 FPS、PipeWire 48 kHz 音频与云存档，并已补齐 `en_US.UTF-8` locale 与中英文 Big Picture 规则）。已安装 Decky Loader `v4.0.0` ARM64（`plugin_loader.service`）与独立维护的 [RP6 Agent Doctor](https://github.com/tern/decky-agent-doctor) QAM 调试插件（`25-phase4-decky-agent-doctor.sh`），并完成真机故障注入与修复验证（`codex` 诊断出 `WINEDLLOVERRIDES=opengl32=d` 并恢复正常启动）。DP Alt Mode、DP0 音频与 3.5mm 耳机尚未验证 |
 
 ## 掌机大图标启动器与游戏模式
 
@@ -50,9 +50,13 @@
 
 ### Decky Loader 与 RP6 Agent Doctor（AI 游戏调试插件）
 
-- **安装与部署**：执行 `./scripts/25-phase4-decky-agent-doctor.sh --host rp6` 会安装原生 ARM64 版 Decky Loader `v4.0.0`、启用 Steam CEF 远程调试与 `plugin_loader.service`，并构建部署 `decky-plugins/rp6-agent-doctor`（若只需重新部署后端／文件可加 `--skip-build` 跳过前端构建）。
+- **安装与部署**：插件源码独立维护于 [tern/decky-agent-doctor](https://github.com/tern/decky-agent-doctor)。执行 `./scripts/25-phase4-decky-agent-doctor.sh --host rp6` 会安装原生 ARM64 版 Decky Loader `v4.0.0`、启用 Steam CEF 远程调试与 `plugin_loader.service`，并优先使用相邻的 `../decky-agent-doctor`（否则自动 clone 到 `build/decky-agent-doctor`）后构建部署（可用 `--plugin-dir <path>` 指定目录，或加 `--skip-build` 跳过前端构建）。
 - **游戏内 QAM 使用流程**：在 Steam Big Picture 按下 Guide 键打开快速访问菜单（QAM）→ 切换至 Decky 分页 → 打开 **RP6 Agent Doctor** → 选择游戏与本地 AI Agent（`auto` 默认优先使用 `codex`，也会检测 `grok` 与 `agy`），可视需要开启 `PROTON_LOG`，输入症状后开始诊断。后端会收集 Steam／Proton／引擎日志、locale／Vulkan／journal／coredump 信息以及映射中的 Hyprland 窗口标题（可捕获 Wine 错误弹窗），并提供一键修复动作（例如通过 `SteamClient.Apps.SetAppLaunchOptions` 更新启动选项并自动备份还原，或清除 Shader 缓存）。
 - **实测备注**：已在《群侠传：幸存者》（`4957110`）注入 `WINEDLLOVERRIDES=opengl32=d`（复现 `Unable to initialize video driver` 卡死）进行端到端测试 — `codex` 约 18 秒即精准指出根因，应用建议的启动选项修复后以 Freedreno FD740 OpenGL 4.6 正常启动。注：`grok` 在完整诊断数据量下可能触发 120 秒超时；`agy` 需先在交互式终端完成登录。
+
+| Decky QAM 入口 | RP6 Agent Doctor 面板（繁体中文界面） |
+|---|---|
+| <img src="docs/images/rp6-decky-qam.png" width="440" alt="Steam Big Picture Decky QAM 分页中的 RP6 Agent Doctor"> | <img src="docs/images/rp6-decky-doctor-panel.png" width="440" alt="Steam Big Picture 内的 RP6 Agent Doctor 插件面板"> |
 
 <p align="center">
   <img src="docs/images/rp6-launcher.png" width="760" alt="RP6 大图标掌机启动器">
@@ -119,7 +123,7 @@ omarchy-rp6/
 │   ├── omarchy-rp6-porting-plan*.md   # 完整移植规划书（英／繁／简）
 │   ├── rp6-live-probe.txt             # 原厂／Armada OS 只读探测记录
 │   ├── rp6-zh-voice-io-report.html    # 中文语音读写（STT／TTS）技术调研报告
-│   └── images/                        # rp6-omarchy.png、rp6-launcher.png、rp6-agent-scale-{15x,2x}.png、rp6-voice-dictation.png、rp6-osk-{split,center}-{en,zhuyin,array}.png 与 rp6-osk-candidates-{zhuyin,array}.png
+│   └── images/                        # rp6-omarchy.png、rp6-launcher.png、rp6-agent-scale-{15x,2x}.png、rp6-voice-dictation.png、rp6-decky-{qam,doctor-panel}.png、rp6-osk-{split,center}-{en,zhuyin,array}.png 与 rp6-osk-candidates-{zhuyin,array}.png
 ├── configs/
 │   ├── grub-rp6.cfg                   # 无损 UEFI GRUB 配置（含 Safe Debug）
 │   ├── hyprland-rp6.lua               # Phase 2 独立 Hyprland 0.57+ Lua 配置
@@ -130,8 +134,6 @@ omarchy-rp6/
 │   └── polkit/                        # Polkit 规则（不放 overlay 以保留 0750 root:polkitd）
 │       ├── 50-rp6-networkmanager.rules # 授权 wheel 管理 NetworkManager
 │       └── 50-rp6-suspend.rules        # 授权 wheel 执行 systemd 休眠
-├── decky-plugins/
-│   └── rp6-agent-doctor/              # Decky Loader 插件，将 Steam QAM 接入本地 AI Agent 进行游戏调试
 ├── overlay/
 │   ├── etc/environment.d/60-rp6-fex.conf # 指向 RP6 FEX Turnip Graphics Provider
 │   ├── etc/greetd/config.toml         # greetd 自动登录模板（由脚本填充实际账号）

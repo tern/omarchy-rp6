@@ -1,22 +1,28 @@
 #!/usr/bin/env bash
 # Phase 4E: Install/verify Decky Loader ARM64 and deploy the RP6 Agent Doctor
-# Decky plugin to connect Steam Big Picture to local AI coding agents.
+# Decky plugin from the standalone tern/decky-agent-doctor repository.
 set -euo pipefail
 
 WORKDIR="$(cd "$(dirname "$0")/.." && pwd)"
-PLUGIN_SRC="$WORKDIR/decky-plugins/rp6-agent-doctor"
 PLUGIN_NAME="rp6-agent-doctor"
+PLUGIN_REPO="${DECKY_AGENT_DOCTOR_REPO:-https://github.com/tern/decky-agent-doctor.git}"
+PLUGIN_REF="${DECKY_AGENT_DOCTOR_REF:-main}"
+PLUGIN_DIR=""
 RP6_HOST=""
 SKIP_BUILD=0
 
 usage() {
   cat <<'EOF'
-Usage: ./scripts/25-phase4-decky-agent-doctor.sh [--host <ip-or-host>] [--skip-build]
+Usage: ./scripts/25-phase4-decky-agent-doctor.sh [options]
 
 Options:
-  --host <ip>   Connect to RP6 at the specified IP/host instead of auto-detecting
-                USB-C (172.16.42.1).
-  --skip-build  Reuse existing decky-plugins/rp6-agent-doctor/dist/index.js.
+  --host <ip>         Connect to RP6 at the specified IP/host instead of
+                      auto-detecting USB-C (172.16.42.1).
+  --plugin-dir <path> Use an existing local checkout of decky-agent-doctor.
+  --repo <url>        Git URL to clone when no local checkout is found
+                      (default: https://github.com/tern/decky-agent-doctor.git).
+  --ref <branch/tag>  Git branch or tag to check out (default: main).
+  --skip-build        Reuse existing dist/index.js inside the plugin directory.
 EOF
 }
 
@@ -28,6 +34,30 @@ while [[ $# -gt 0 ]]; do
         exit 1
       fi
       RP6_HOST="$2"
+      shift 2
+      ;;
+    --plugin-dir)
+      if [[ $# -lt 2 ]]; then
+        echo "ERROR: --plugin-dir requires a directory path" >&2
+        exit 1
+      fi
+      PLUGIN_DIR="$2"
+      shift 2
+      ;;
+    --repo)
+      if [[ $# -lt 2 ]]; then
+        echo "ERROR: --repo requires a git URL" >&2
+        exit 1
+      fi
+      PLUGIN_REPO="$2"
+      shift 2
+      ;;
+    --ref)
+      if [[ $# -lt 2 ]]; then
+        echo "ERROR: --ref requires a branch or tag" >&2
+        exit 1
+      fi
+      PLUGIN_REF="$2"
       shift 2
       ;;
     --skip-build)
@@ -46,8 +76,26 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
-if [[ ! -d "$PLUGIN_SRC" ]]; then
-  echo "ERROR: plugin source directory missing: $PLUGIN_SRC" >&2
+if [[ -n "$PLUGIN_DIR" ]]; then
+  PLUGIN_SRC="$PLUGIN_DIR"
+elif [[ -f "$(dirname "$WORKDIR")/decky-agent-doctor/plugin.json" ]]; then
+  PLUGIN_SRC="$(dirname "$WORKDIR")/decky-agent-doctor"
+  echo "Using sibling checkout: $PLUGIN_SRC"
+else
+  PLUGIN_SRC="$WORKDIR/build/decky-agent-doctor"
+  mkdir -p "$WORKDIR/build"
+  if [[ -d "$PLUGIN_SRC/.git" ]]; then
+    echo "=== Updating $PLUGIN_SRC ($PLUGIN_REF) ==="
+    git -C "$PLUGIN_SRC" fetch --depth 1 origin "$PLUGIN_REF"
+    git -C "$PLUGIN_SRC" checkout -f FETCH_HEAD
+  else
+    echo "=== Cloning $PLUGIN_REPO ($PLUGIN_REF) into $PLUGIN_SRC ==="
+    git clone --depth 1 --branch "$PLUGIN_REF" "$PLUGIN_REPO" "$PLUGIN_SRC"
+  fi
+fi
+
+if [[ ! -f "$PLUGIN_SRC/plugin.json" ]]; then
+  echo "ERROR: plugin.json missing in: $PLUGIN_SRC" >&2
   exit 1
 fi
 
