@@ -55,6 +55,9 @@ BACKLIGHT_PATH = Path("/sys/class/backlight/ae94000.dsi.0/brightness")
 ACTUAL_BRIGHTNESS_PATH = Path("/sys/class/backlight/ae94000.dsi.0/actual_brightness")
 BACKLIGHT_DEVICE = "ae94000.dsi.0"
 TOUCH_DISABLED_STATE = Path.home() / ".local/state/omarchy/toggles/hypr/touchscreen-disabled-name"
+WAKE_COOLDOWN_SEC = 1.5
+FAN_STATE_PATH = Path("/var/lib/rp6/fan-mode")
+VALID_FAN_MODES = ("auto", "quiet", "balanced", "performance")
 
 
 def ensure_session_env() -> str:
@@ -265,6 +268,34 @@ def restore_backlight(saved: int) -> None:
         pass
 
 
+def read_fan_mode() -> str:
+    try:
+        mode = FAN_STATE_PATH.read_text(encoding="utf-8", errors="replace").strip()
+        if mode in VALID_FAN_MODES:
+            return mode
+    except OSError:
+        pass
+    return "balanced"
+
+
+def set_fan_mode(mode: str) -> bool:
+    if mode not in VALID_FAN_MODES:
+        return False
+    try:
+        res = subprocess.run(
+            ["rp6-fan-mode", mode],
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            timeout=3.0,
+            check=False,
+        )
+        return res.returncode == 0
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
 class Inhibitors:
     """Hold ScreenSaver and systemd-logind idle:sleep inhibitors while display is off."""
 
@@ -417,6 +448,18 @@ def parse_args() -> argparse.Namespace:
         help="Optional auto-wake timeout in seconds (useful for automated verification).",
     )
     parser.add_argument(
+        "--fan-mode",
+        choices=("quiet", "balanced", "performance", "auto", "keep"),
+        default="quiet",
+        help="Fan mode to set while screen is off (default: quiet; use 'keep' to leave unchanged).",
+    )
+    parser.add_argument(
+        "--wake-fan-mode",
+        choices=("balanced", "restore", "keep", "quiet", "performance", "auto"),
+        default="balanced",
+        help="Fan mode to set when screen wakes (default: balanced; use 'restore' or 'keep').",
+    )
+    parser.add_argument(
         "--list-devices",
         action="store_true",
         help="List discovered watched/excluded evdev devices and exit.",
@@ -444,6 +487,16 @@ def main() -> int:
         os.close(lock_fd)
         return 0
 
+    woke_path = Path(runtime_dir) / "rp6-screen-off.woke"
+    if args.delay > 0 and woke_path.is_file():
+        try:
+            woke_ts = float(woke_path.read_text(encoding="utf-8").strip())
+            if 0.0 <= (time.time() - woke_ts) < WAKE_COOLDOWN_SEC:
+                os.close(lock_fd)
+                return 0
+        except (OSError, ValueError):
+            pass
+
     stop = False
 
     def handle_signal(_signum: int, _frame: object) -> None:
@@ -460,6 +513,8 @@ def main() -> int:
     opened_paths: set[str] = set()
     rel_motion: dict[int, int] = {}
     saved_brightness = read_backlight_brightness()
+    prev_fan_mode = read_fan_mode()
+    fan_changed = False
     dpms_disabled_sent = False
 
     try:
@@ -479,6 +534,8 @@ def main() -> int:
                 touch_disabled = set_touchscreen_enabled(touch_name, False)
 
         notify_battery_screen("off")
+        if args.fan_mode != "keep":
+            fan_changed = set_fan_mode(args.fan_mode)
         set_dpms_with_retry("disable")
         dpms_disabled_sent = True
 
@@ -614,6 +671,16 @@ def main() -> int:
             cur_brightness = read_backlight_brightness()
             if saved_brightness is not None and saved_brightness > 0 and cur_brightness == 0:
                 restore_backlight(saved_brightness)
+
+            if args.wake_fan_mode == "restore" and fan_changed:
+                set_fan_mode(prev_fan_mode)
+            elif args.wake_fan_mode != "keep" and args.fan_mode != "keep":
+                set_fan_mode(args.wake_fan_mode)
+
+            try:
+                woke_path.write_text(f"{time.time():.6f}\n", encoding="utf-8")
+            except OSError:
+                pass
 
         inhibitors.release()
 
