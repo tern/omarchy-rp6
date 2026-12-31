@@ -44,6 +44,7 @@
 
 ### Steam／Proton 游玩注意事项
 
+- **已测试游戏名单（`24 / 24` 验证通过）**：完整 Proton ARM64 与 FEX Linux 游戏兼容性列表见 [docs/tested-games.zh-CN.md](docs/tested-games.zh-CN.md)（应用全局 `STEAM_COMPAT_GRAPHICS_PROVIDER` 与 `~/.steam/sdk{64,32}` 后有 22 款可直接启动；*Into the Breach* 需强制指定 `Steam Linux Runtime 3.0 (sniper)`，*Hades II* 需加 `VKD3D_FEATURE_LEVEL=12_1 %command%`）。
 - **建议从 Big Picture 启动（`rp6-gaming-mode steam`）**：`configs/omarchy-hypr/looknfeel.lua` 会将 `^steam_app_.*` 窗口设为浮动居中以避免固定比例引擎闪烁，并对 `^Steam Big Picture (Mode|模式)$` 设置 `tile = true`、`fullscreen = true` 与 `hl.on("window.active", ...)` 自动拉回全屏，避免退出游戏后 Big Picture 掉成超大浮动窗口卡出屏幕外（需要时按**右摇杆下压**／`Super+Shift+G` 可随时切换手柄／桌面模式）。若从桌面模式直接打开，顶部栏会遮住最上方约 43 px，需手动切全屏。
 - **手柄与 Steam Input**：`rp6-gaming-mode` 会将 InputPlumber 切为 `RP6 Nintendo Gamepad`（Xbox 手柄）。采用 Steam Input 直通设置的游戏在刚进入时可能先显示键盘提示，按任意手柄键通常会自动切换；若游戏不识别直通输入，可在 Steam 游戏属性中改开“启用 Steam 输入”。
 - **首次启动与大更新后 shader 预热**：`04-build-sd-image.sh` 与 `21-phase4-steam-fex.sh` 已会同时生成 `en_US.UTF-8` 与 `zh_TW.UTF-8`，避免 `SteamLinuxRuntime_4-arm64` 每次启动额外花 3–5 秒跑 `pv-locale-gen`（容器启动缩短至约 0.7 秒）。但游戏首次启动或大更新后，仍会有 Proton prefix 创建与引擎 shader 预编译（例如 Godot 的《群侠传：幸存者》会先显示约 10–15 秒纯灰画面，再花 20–35 秒编译 138 个 shader；完成后重开约 7 秒即可稳定 60 FPS 进画面），看到灰画面请稍候勿提前关闭。
@@ -124,6 +125,7 @@ omarchy-rp6/
 │   ├── omarchy-rp6-porting-plan*.md   # 完整移植规划书（英／繁／简）
 │   ├── rp6-live-probe.txt             # 原厂／Armada OS 只读探测记录
 │   ├── rp6-zh-voice-io-report.html    # 中文语音读写（STT／TTS）技术调研报告
+│   ├── tested-games*.md               # 已测试 Steam 游戏兼容性名单（英／繁／简）
 │   └── images/                        # rp6-omarchy.png、rp6-launcher.png、rp6-agent-scale-{15x,2x}.png、rp6-voice-dictation.png、rp6-decky-{qam,doctor-panel}.png、rp6-osk-{split,center}-{en,zhuyin,array}.png 与 rp6-osk-candidates-{zhuyin,array}.png
 ├── configs/
 │   ├── grub-rp6.cfg                   # 无损 UEFI GRUB 配置（含 Safe Debug）

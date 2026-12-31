@@ -44,6 +44,7 @@ The chassis is the gray RP6 front view, with the D-pad on top and colored face b
 
 ### Steam / Proton Gaming Notes
 
+- **Tested games list (`24 / 24` verified)**: See [docs/tested-games.md](docs/tested-games.md) for the full compatibility table across Proton ARM64 and FEX Linux games (22 launch out of the box with the global `STEAM_COMPAT_GRAPHICS_PROVIDER` and `~/.steam/sdk{64,32}` setup; *Into the Breach* requires forcing `Steam Linux Runtime 3.0 (sniper)`, and *Hades II* requires `VKD3D_FEATURE_LEVEL=12_1 %command%`).
 - **Prefer Steam Big Picture (`rp6-gaming-mode steam`)**: `configs/omarchy-hypr/looknfeel.lua` floats and centers `^steam_app_.*` windows so fixed-aspect engines do not flicker, while matching `^Steam Big Picture (Mode|模式)$` with `tile = true`, `fullscreen = true`, and a `hl.on("window.active", ...)` re-fullscreen hook so exiting a game never leaves Big Picture as an oversized off-screen floating window (click the **Right Stick** / `Super+Shift+G` anytime to toggle gamepad/desktop input mode). Launching a game directly from desktop mode leaves the top bar covering the top ~43 px unless toggled fullscreen manually.
 - **Gamepad & Steam Input**: `rp6-gaming-mode` switches InputPlumber to `RP6 Nintendo Gamepad` (Xbox controller). Games using Steam Input pass-through may show keyboard prompts until the first gamepad button press; if a game ignores pass-through input, enable Steam Input in its Steam Properties.
 - **First-launch & post-update shader warmup**: Both `04-build-sd-image.sh` and `21-phase4-steam-fex.sh` generate `en_US.UTF-8` alongside `zh_TW.UTF-8` so `SteamLinuxRuntime_4-arm64` skips the 3–5 s `pv-locale-gen` penalty on every launch (~0.7 s container startup). On the very first launch (or after a major game update), Proton prefix setup and engine shader warmup still take extra time (e.g., Godot-based *Qunxia Survivor* shows a solid grey window for ~10–15 s followed by ~20–35 s compiling 138 shaders; subsequent launches enter at 60 FPS in ~7 s)—wait for warmup to finish instead of closing early.
@@ -124,6 +125,7 @@ omarchy-rp6/
 │   ├── omarchy-rp6-porting-plan*.md   # Full porting plan (en / zh-TW / zh-CN)
 │   ├── rp6-live-probe.txt             # Read-only probe dump from stock / Armada OS
 │   ├── rp6-zh-voice-io-report.html    # Chinese voice I/O (STT/TTS) research report
+│   ├── tested-games*.md               # Tested Steam games compatibility list (en / zh-TW / zh-CN)
 │   └── images/                        # rp6-omarchy.png, rp6-launcher.png, rp6-agent-scale-{15x,2x}.png, rp6-voice-dictation.png, rp6-decky-{qam,doctor-panel}.png, rp6-osk-{split,center}-{en,zhuyin,array}.png, rp6-osk-candidates-{zhuyin,array}.png
 ├── configs/
 │   ├── grub-rp6.cfg                   # Non-destructive UEFI GRUB config (with Safe Debug)
