@@ -103,7 +103,7 @@
 - **Userspace 基础**：干净 `pacstrap` + Omarchy 官方 aarch64（`edge`）软件源
   - `[omarchy]`：`https://pkgs.omarchy.org/edge/$arch`
   - `[core]`/`[extra]`/`[alarm]`/`[aur]`：`https://arm-mirror.omarchy.org/$arch/$repo`
-- **Kernel**：`RetroidPocket/linux`（`retroidpocket/v7.3`）叠加 `configs/kernel-rp6.fragment` 与 `patches/kernel/` 内的 **7 份已验证补丁**（由 `scripts/02-build-kernel.sh` 自动幂等应用）：
+- **Kernel**：`RetroidPocket/linux`（`retroidpocket/v7.3`）叠加 `configs/kernel-rp6.fragment` 与 `patches/kernel/` 内的 **9 份已验证补丁**（由 `scripts/02-build-kernel.sh` 自动幂等应用）：
   1. `0001-iommu-arm-smmu-qcom-add-sm8550-mdss-identity-domain.patch` — 加入 `qcom,sm8550-mdss` identity domain，避免 MDSS IOMMU context fault
   2. `0002-clk-qcom-dispcc-sm8550-enable-parent-for-mdp-rcg.patch` — 为 `disp_cc_mdss_mdp_clk_src` 启用 `CLK_OPS_PARENT_ENABLE`
   3. `0003-drm-msm-dpu-reset-dsc-cmn-main-cnf-on-disable.patch` — 停用 DSC 1.2 时清除 `DSC_CMN_MAIN_CNF`
@@ -111,6 +111,8 @@
   5. `0005-drm-msm-dsi-phy-7nm-init-pll-system-muxes-on-enable.patch` — 修复 Linux 7.3 回归（`cb55f39bf7b1`），在启用 PLL 时初始化 `REG_DSI_7nm_PHY_PLL_SYSTEM_MUXES`
   6. `0006-drm-panel-vtdr6130-align-rp6-init-with-armada.patch` — 对齐 Armada 的 Visionox VTDR6130 初始化序列与延迟
   7. `0007-arm64-dts-qcom-rp6-add-back-paddle-keys.patch` — 比照 Armada OS，把 M1/M2 做成 gpio-keys
+  8. `0008-drm-msm-avoid-fault-coredump-deadlock-during-recovery.patch` — 修复 `recover_worker()` 与 `adreno_fault_handler()` 在 `gpu->lock`／`fault_coredump_done` 上的 AB-BA 死锁
+  9. `0009-drm-msm-free-crash-state-asynchronously.patch` — 将 `msm_gpu_crashstate_put()` 延后至 `system_dfl_wq` 异步执行，避免 `dev_coredumpm()` 触发 `gpu->lock` 递归死锁
   - `qcs8550-retroidpocket-rp6.dts` 的面板电源仍不加 `regulator-boot-on`，冷启动一样会完整断电重置面板。0007 只加上背面按键的 gpio-keys。
 - **音频**：`RetroidPocket/audioreach-topology`（`retroidpocket/v1.0.5`）编译 `SM8550-RetroidPocket-I2S-tplg.bin` + `RetroidPocket/alsa-ucm-conf`（`retroidpocket/v1.2.16`）的 SM8550 RetroidPocket UCM2 配置；配合 `/etc/modules-load.d/rp6-audio.conf` 加载 `snd-soc-aw88166`。
 - **Omarchy 启动保护**：屏蔽 `/etc/pacman.d/hooks/90-omarchy-boot-splash.hook` 与 `91-omarchy-initcpio-rebuild.hook` 至 `/dev/null`，并以 `overlay/etc/mkinitcpio.conf.d/zz-rp6-hooks.conf` 锁定 `HOOKS` 与 `COMPRESSION="zstd"`，避免覆盖 RP6 GRUB／initramfs。

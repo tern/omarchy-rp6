@@ -103,7 +103,7 @@ Live capture while holding the top-right **`Start`** button in desktop mode (`2.
 - **Userspace base**: clean `pacstrap` + official Omarchy aarch64 (`edge`) repositories
   - `[omarchy]`: `https://pkgs.omarchy.org/edge/$arch`
   - `[core]`/`[extra]`/`[alarm]`/`[aur]`: `https://arm-mirror.omarchy.org/$arch/$repo`
-- **Kernel**: `RetroidPocket/linux` (`retroidpocket/v7.3`) layered with `configs/kernel-rp6.fragment` and **7 verified patches** in `patches/kernel/` (applied idempotently by `scripts/02-build-kernel.sh`):
+- **Kernel**: `RetroidPocket/linux` (`retroidpocket/v7.3`) layered with `configs/kernel-rp6.fragment` and **9 verified patches** in `patches/kernel/` (applied idempotently by `scripts/02-build-kernel.sh`):
   1. `0001-iommu-arm-smmu-qcom-add-sm8550-mdss-identity-domain.patch` — Add `qcom,sm8550-mdss` identity domain to avoid MDSS IOMMU context faults
   2. `0002-clk-qcom-dispcc-sm8550-enable-parent-for-mdp-rcg.patch` — Enable `CLK_OPS_PARENT_ENABLE` for `disp_cc_mdss_mdp_clk_src`
   3. `0003-drm-msm-dpu-reset-dsc-cmn-main-cnf-on-disable.patch` — Clear `DSC_CMN_MAIN_CNF` when disabling DSC 1.2
@@ -111,6 +111,8 @@ Live capture while holding the top-right **`Start`** button in desktop mode (`2.
   5. `0005-drm-msm-dsi-phy-7nm-init-pll-system-muxes-on-enable.patch` — Fix Linux 7.3 regression (`cb55f39bf7b1`) by initializing `REG_DSI_7nm_PHY_PLL_SYSTEM_MUXES` on PLL enable
   6. `0006-drm-panel-vtdr6130-align-rp6-init-with-armada.patch` — Align Visionox VTDR6130 init sequence and delays with Armada
   7. `0007-arm64-dts-qcom-rp6-add-back-paddle-keys.patch` — Expose M1/M2 as gpio-keys, matching Armada OS
+  8. `0008-drm-msm-avoid-fault-coredump-deadlock-during-recovery.patch` — Fix AB-BA deadlock between `recover_worker()` and `adreno_fault_handler()` on `gpu->lock` / `fault_coredump_done`
+  9. `0009-drm-msm-free-crash-state-asynchronously.patch` — Defer `msm_gpu_crashstate_put()` to `system_dfl_wq` to avoid recursive `gpu->lock` deadlock in `dev_coredumpm()`
   - Panel rails in `qcs8550-retroidpocket-rp6.dts` stay without `regulator-boot-on`, so a cold boot still power-cycles the panel. Patch 0007 only adds the back-paddle gpio-keys.
 - **Audio**: `RetroidPocket/audioreach-topology` (`retroidpocket/v1.0.5`) builds `SM8550-RetroidPocket-I2S-tplg.bin` + SM8550 RetroidPocket UCM2 configs from `RetroidPocket/alsa-ucm-conf` (`retroidpocket/v1.2.16`); `snd-soc-aw88166` is loaded via `/etc/modules-load.d/rp6-audio.conf`.
 - **Omarchy boot protection**: `/etc/pacman.d/hooks/90-omarchy-boot-splash.hook` and `91-omarchy-initcpio-rebuild.hook` are masked to `/dev/null`, and `overlay/etc/mkinitcpio.conf.d/zz-rp6-hooks.conf` pins `HOOKS` and `COMPRESSION="zstd"` to prevent overwriting the RP6 GRUB/initramfs.

@@ -1,0 +1,71 @@
+Free GPU crash state asynchronously to prevent recursive gpu->lock deadlock.
+
+dev_coredumpm() invokes its free callback synchronously if devcoredump is
+disabled via /sys/class/devcoredump/disabled or if allocation fails. Because
+msm_gpu_devcoredump_free() calls msm_gpu_crashstate_put(), which locks
+gpu->lock while msm_gpu_crashstate_capture() is already called with gpu->lock
+held, that triggers a self-deadlock during GPU recovery or fault capture.
+
+Defer msm_gpu_crashstate_put() onto system_dfl_wq via crashstate_free_work and
+flush it in msm_gpu_cleanup().
+
+diff --git i/drivers/gpu/drm/msm/msm_gpu.c w/drivers/gpu/drm/msm/msm_gpu.c
+index 680089a1d..ee31d645d 100644
+--- i/drivers/gpu/drm/msm/msm_gpu.c
++++ w/drivers/gpu/drm/msm/msm_gpu.c
+@@ -211,11 +211,19 @@ static ssize_t msm_gpu_devcoredump_read(char *buffer, loff_t offset,
+ 	return count - iter.remain;
+ }
+ 
++static void msm_gpu_crashstate_free_worker(struct work_struct *work)
++{
++	struct msm_gpu *gpu = container_of(work, struct msm_gpu,
++					   crashstate_free_work);
++
++	msm_gpu_crashstate_put(gpu);
++}
++
+ static void msm_gpu_devcoredump_free(void *data)
+ {
+ 	struct msm_gpu *gpu = data;
+ 
+-	msm_gpu_crashstate_put(gpu);
++	queue_work(system_dfl_wq, &gpu->crashstate_free_work);
+ }
+ 
+ static void msm_gpu_crashstate_get_bo(struct msm_gpu_state *state,
+@@ -909,6 +917,9 @@ int msm_gpu_init(struct drm_device *drm, struct platform_device *pdev,
+ 	init_waitqueue_head(&gpu->retire_event);
+ 	kthread_init_work(&gpu->retire_work, retire_worker);
+ 	kthread_init_work(&gpu->recover_work, recover_worker);
++#ifdef CONFIG_DEV_COREDUMP
++	INIT_WORK(&gpu->crashstate_free_work, msm_gpu_crashstate_free_worker);
++#endif
+ 
+ 	priv->hangcheck_period = DRM_MSM_HANGCHECK_DEFAULT_PERIOD;
+ 
+@@ -1042,6 +1053,10 @@ void msm_gpu_cleanup(struct msm_gpu *gpu)
+ 
+ 	DBG("%s", gpu->name);
+ 
++#ifdef CONFIG_DEV_COREDUMP
++	flush_work(&gpu->crashstate_free_work);
++#endif
++
+ 	for (i = 0; i < ARRAY_SIZE(gpu->rb); i++) {
+ 		msm_ringbuffer_destroy(gpu->rb[i]);
+ 		gpu->rb[i] = NULL;
+diff --git i/drivers/gpu/drm/msm/msm_gpu.h w/drivers/gpu/drm/msm/msm_gpu.h
+index 85759414c..954d54c14 100644
+--- i/drivers/gpu/drm/msm/msm_gpu.h
++++ w/drivers/gpu/drm/msm/msm_gpu.h
+@@ -260,6 +260,9 @@ struct msm_gpu {
+ 	uint32_t suspend_count;
+ 
+ 	struct msm_gpu_state *crashstate;
++#ifdef CONFIG_DEV_COREDUMP
++	struct work_struct crashstate_free_work;
++#endif
+ 
+ 	/* True if the hardware supports expanded apriv (a650 and newer) */
+ 	bool hw_apriv;

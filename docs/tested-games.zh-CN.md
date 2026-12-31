@@ -77,4 +77,4 @@
 - **耐心等待首次启动与 shader 预编译**：较大的 Proton／Unreal／D3D12 游戏（如 `471550`、`1003590`、`1145350`、`1384160`、`1623730`、`2592160`）常需 **60–110 秒** 运行 `iscriptevaluator.exe` 与着色器预热后才会开窗，请勿提前关闭。
 - **多重启动选项提示**：包含 VR 或多渲染器选项的游戏（*Hades*、*Palworld*、*Tetris Effect: Connected*）会先弹出启动方式菜单，请选默认（非 VR／非 DX12）选项。
 - **排查其他无法启动的游戏**：可直接使用独立维护的 Decky 调试插件 **RP6 Agent Doctor**（[tern/decky-agent-doctor](https://github.com/tern/decky-agent-doctor)），自动收集 Steam／Proton／引擎日志并交由本地 AI Agent（推荐 `codex`）诊断根因。
-- **稳定性备注**：本轮测试前曾发生一次内核 `a6xx_gmu_set_oob`（`gpu-worker` D-state）GPU 死锁，重启后已排除；后续 24 款游戏测试与验证期间未再发生任何 GPU 死锁或 OOM。
+- **稳定性备注**：本轮测试前曾发生一次内核 `drm/msm` AB-BA GPU 死锁（`gpu-worker` 持有 `gpu->lock` 卡在 `a6xx_gmu_set_oob`，`irq/23-arm-smmu` 清空 `fault_coredump_done` 后等待 `gpu->lock`）；24 款测试期间未再发生 GPU 死锁或 OOM，且已于 `7.3.0-omarchy-rp6+ #6` 通过 [0008-drm-msm-avoid-fault-coredump-deadlock-during-recovery.patch](../patches/kernel/0008-drm-msm-avoid-fault-coredump-deadlock-during-recovery.patch) 与 [0009-drm-msm-free-crash-state-asynchronously.patch](../patches/kernel/0009-drm-msm-free-crash-state-asynchronously.patch) 从内核端根治并完成真机启动验证。
