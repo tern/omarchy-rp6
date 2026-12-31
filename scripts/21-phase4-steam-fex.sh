@@ -218,6 +218,16 @@ sudo install -Dm644 "$STAGE/60-rp6-fex.conf" /etc/environment.d/60-rp6-fex.conf
 sudo systemctl daemon-reload
 sudo systemctl enable --now rp6-fex-mesa.service
 
+# ARM64 Steam only creates ~/.steam/sdkarm64; x86_64/i686 Linux games under FEX
+# look for steamclient.so under ~/.steam/sdk64 and ~/.steam/sdk32.
+mkdir -p "$HOME/.steam"
+if [[ ! -d "$HOME/.steam/sdk64" || -L "$HOME/.steam/sdk64" ]]; then
+  ln -sfn "$HOME/.local/share/Steam/linux64" "$HOME/.steam/sdk64"
+fi
+if [[ ! -d "$HOME/.steam/sdk32" || -L "$HOME/.steam/sdk32" ]]; then
+  ln -sfn "$HOME/.local/share/Steam/linux32" "$HOME/.steam/sdk32"
+fi
+
 mkdir -p "$HOME/.config/hypr"
 install -m644 "$STAGE/looknfeel.lua" "$HOME/.config/hypr/looknfeel.lua"
 USER_UID="$(id -u)"
