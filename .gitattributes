@@ -1,0 +1,2 @@
+# Unified diff context lines in .patch files preserve leading space and tabs.
+*.patch -whitespace
