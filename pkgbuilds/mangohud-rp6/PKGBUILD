@@ -1,0 +1,82 @@
+# Maintainer: tern
+# Builds MangoHud + mangoapp 0.8.4 with Qualcomm MSM/Adreno (msm_dpu),
+# mainline devfreq GPU clock, drm-resident-memory VRAM, and qcom-battmgr
+# battery monitoring fixes for Retroid Pocket 6 (SM8550/QCS8550).
+
+pkgname=mangohud-rp6
+_pkgname=MangoHud
+pkgver=0.8.4
+pkgrel=1
+pkgdesc='MangoHud + mangoapp with Qualcomm MSM/Adreno (msm_dpu) and qcom-battmgr support for Retroid Pocket 6'
+arch=('aarch64')
+url='https://github.com/flightlessmango/MangoHud'
+license=('MIT')
+depends=(
+  'dbus' 'fmt' 'glfw' 'hicolor-icon-theme' 'libglvnd' 'libx11'
+  'libxkbcommon' 'python' 'python-matplotlib' 'python-numpy'
+  'vulkan-icd-loader' 'wayland'
+)
+makedepends=(
+  'appstream' 'git' 'glslang' 'libxrandr' 'meson' 'ninja'
+  'nlohmann-json' 'python-mako' 'spdlog' 'vulkan-headers'
+)
+optdepends=('gamescope: Use MangoApp as an overlay within gamescope')
+provides=("mangohud=$pkgver")
+conflicts=(
+  'mangohud' 'mangohud-common' 'mangohud-common-wayland'
+  'mangohud-common-x11' 'mangoapp' 'mangohud-x11' 'mangohud-wayland'
+)
+source=(
+  "mangohud-${pkgver}.tar.xz::https://github.com/flightlessmango/MangoHud/releases/download/v${pkgver}/${_pkgname}-v${pkgver}-Source.tar.xz"
+  '0001-Qualcomm-GPU-support.patch'
+  '0002-GPU-monitoring-devfreq.patch'
+  '0003-battery-find-by-sysfs-type.patch'
+  '0004-Qualcomm-battery-power-now.patch'
+  '0005-battery-use-time-to-empty-avg.patch'
+  '0006-gpu_fdinfo-skip-unreadable-fdinfo.patch'
+  '0007-mangoapp-throttle-overlay-to-one-render-per-game-frame.patch'
+  '0008-msm-report-gpu-memory.patch'
+  '0009-msm-hide-unsupported-preset-metrics.patch'
+)
+b2sums=(
+  '06bdfcd26e14ff544e4dea4e39b8f7da6119d87fc7e14f381cf8c47bba69508a4768b8584600424adb8ca2a2f6f4c2d84d63683addeb83bd0dd9a1e055febdb8'
+  'SKIP'
+  'SKIP'
+  'SKIP'
+  'SKIP'
+  'SKIP'
+  'SKIP'
+  'SKIP'
+  'SKIP'
+  'SKIP'
+)
+
+prepare() {
+  cd "${srcdir}/${_pkgname}-v${pkgver}"
+  local src
+  for src in "${source[@]}"; do
+    src="${src%%::*}"
+    src="${src##*/}"
+    [[ $src == *.patch ]] || continue
+    msg2 "Applying patch: $src"
+    patch -Np1 -i "${srcdir}/${src}"
+  done
+}
+
+build() {
+  arch-meson "${_pkgname}-v${pkgver}" build \
+    -Dmangoapp=true \
+    -Dmangohudctl=true \
+    -Duse_system_spdlog=enabled \
+    -Dwith_wayland=enabled \
+    -Dwith_xnvctrl=disabled \
+    -Dtests=disabled
+  meson compile -C build
+}
+
+package() {
+  meson install -C build --destdir "$pkgdir"
+  install -Dm644 "${srcdir}/${_pkgname}-v${pkgver}/LICENSE" \
+    "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE"
+  rm -f "${pkgdir}/usr/lib/libimgui.a"
+}

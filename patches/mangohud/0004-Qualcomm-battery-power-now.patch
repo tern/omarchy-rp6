@@ -1,0 +1,78 @@
+From 43670a56e3633401a9739948a5e59b612ff53727 Mon Sep 17 00:00:00 2001
+From: tmp <tmp@local>
+Date: Sat, 2 Jan 2027 00:15:43 +0800
+Subject: [PATCH] battery: prefer current_now * voltage_now over power_now
+
+---
+ src/battery.cpp | 43 ++++++++++++++++++++++++++++---------------
+ 1 file changed, 28 insertions(+), 15 deletions(-)
+
+diff --git a/src/battery.cpp b/src/battery.cpp
+index 8bc1073..b616b85 100644
+--- a/src/battery.cpp
++++ b/src/battery.cpp
+@@ -115,36 +115,49 @@ float BatteryStats::getPower() {
+             return 0.0f;
+         }
+ 
+-        // Prefer power_now (µW) when available.
+-        if (fs::exists(power_now)) {
+-            std::ifstream input(power_now);
+-            std::string line;
+-            if (std::getline(input, line)) {
+-                power_w += std::fabs(stof(line)) / 1000000.0f;
+-            }
+-            continue;
+-        }
+-
++        // Prefer current_now and voltage_now because SM8550+ qcom_battmgr
++        // firmware reports bogus power_now values; fall back to power_now (µW).
+         if (fs::exists(current_now) && fs::exists(voltage_now)) {
+             float i_ua = 0.0f;
+             float v_uv = 0.0f;
++            bool ok_i = false;
++            bool ok_v = false;
+ 
+             {
+                 std::ifstream input(current_now);
+                 std::string line;
+-                if (std::getline(input, line)) {
+-                    i_ua = stof(line);
++                if (std::getline(input, line) && !line.empty()) {
++                    try {
++                        i_ua = std::stof(line);
++                        ok_i = true;
++                    } catch (...) {}
+                 }
+             }
+             {
+                 std::ifstream input(voltage_now);
+                 std::string line;
+-                if (std::getline(input, line)) {
+-                    v_uv = stof(line);
++                if (std::getline(input, line) && !line.empty()) {
++                    try {
++                        v_uv = std::stof(line);
++                        ok_v = true;
++                    } catch (...) {}
+                 }
+             }
+ 
+-            power_w += (std::fabs(i_ua) * std::fabs(v_uv)) * 1e-12f;
++            if (ok_i && ok_v) {
++                power_w += (std::fabs(i_ua) * std::fabs(v_uv)) * 1e-12f;
++                continue;
++            }
++        }
++
++        if (fs::exists(power_now)) {
++            std::ifstream input(power_now);
++            std::string line;
++            if (std::getline(input, line) && !line.empty()) {
++                try {
++                    power_w += std::fabs(std::stof(line)) / 1000000.0f;
++                } catch (...) {}
++            }
+         }
+     }
+ 

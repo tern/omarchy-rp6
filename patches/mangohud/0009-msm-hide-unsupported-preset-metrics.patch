@@ -1,0 +1,44 @@
+From f645bacd752dc283a9b7b04361a4dd58bf5148a0 Mon Sep 17 00:00:00 2001
+From: tmp <tmp@local>
+Date: Sat, 2 Jan 2027 00:15:44 +0800
+Subject: [PATCH] params: hide unsupported msm_dpu preset metrics and show
+ battery watt
+
+---
+ src/overlay_params.cpp | 25 +++++++++++++++++++++++++
+ 1 file changed, 25 insertions(+)
+
+diff --git a/src/overlay_params.cpp b/src/overlay_params.cpp
+index b10a0ce..0097032 100644
+--- a/src/overlay_params.cpp
++++ b/src/overlay_params.cpp
+@@ -1400,4 +1400,29 @@ void presets(int preset, struct overlay_params *params, bool inherit) {
+          break;
+ 
+    }
++
++   if (preset >= 2) {
++      if (!gpus)
++         gpus = std::make_unique<GPUS>(params);
++
++      for (const auto& gpu : gpus->available_gpus) {
++         if (!gpu || gpu->driver != "msm_dpu")
++            continue;
++
++         add_to_options(params, "gpu_power", "0");
++         add_to_options(params, "cpu_power", "0");
++         add_to_options(params, "gpu_power_limit", "0");
++         add_to_options(params, "gpu_efficiency", "0");
++         add_to_options(params, "cpu_efficiency", "0");
++         add_to_options(params, "gpu_voltage", "0");
++         add_to_options(params, "gpu_fan", "0");
++         add_to_options(params, "gpu_junction_temp", "0");
++         add_to_options(params, "gpu_mem_clock", "0");
++         if (preset == 3) {
++            add_to_options(params, "battery_watt", "1");
++            add_to_options(params, "battery_time", "1");
++         }
++         break;
++      }
++   }
+ }

@@ -38,7 +38,7 @@
 ## 掌机大图标启动器与游戏模式
 
 - **`rp6.launcher`（Omarchy 原生插件）**：按下 `Select`（Desktop 模式）或 `SUPER + SHIFT + L`、点击顶部栏手柄图标或底部 Dock 四色网格图标，即可打开跟随主题配色的超大图标启动器（**常用 Apps**、**游戏模式**、**掌机快控** 三个标签页）。支持直接触控或纯手柄操作（方向键／左摇杆移动、`A`/`Enter` 执行、`L1`/`R1` 切分页、`B`/`Esc` 关闭）。
-- **独立 Gamescope 游戏模式（Phase 5，`26-phase5-gamescope-session.sh`）**：保留 Omarchy 原生 `greetd` + `uwsm` + Plymouth，通过 `rp6-session-launcher` 切换 **Omarchy 桌面 ↔ 独立 DRM `gamescope` + `mangoapp` + Steam Gamepad UI 会话**（默认开机进桌面，可用 `rp6-session-select set-default gamescope` 更改；连续 2 次短时间退出自动退回桌面）。从 `rp6.launcher`“**独立游戏模式**”或执行 `rp6-session-select gamescope` 即可切换（通过 `rp6-input-mode gamescope` 将 InputPlumber 切至原生 **`deck-uhid`**（`28de:12f0`）Steam Deck 目标并加载 `rp6-gamescope.yaml`、切换 `performance` 风扇与固定 `linux_arm64_stable` 通道避免 `-steamos3` 切回过时 `steamdeck_stable`）；在 Steam 电源菜单点“切换到桌面”（调用 `steamos-session-select`）或执行 `rp6-session-select desktop` 即可无缝返回桌面（还原为 `xbox-elite`）。`rp6-gamescope.yaml` 会把 RP6 实体彩色任天堂面键（右 A 红、下 B 黄、上 X 蓝、左 Y 绿）对齐至 `deck-uhid` 的 `a`/`b`/`x`/`y`，使 Steam 关闭“使用任天堂按键布局”时下方提示显示 `A 選擇 B 返回`，并保留原生 Quick Access（`...`）、`Select`（视图键）、`L4`/`R4` 与 `RightStick`（R3）。同时部署 `rp6-wifi-unpin-mac`（NM systemd drop-in + dispatcher + `22-rp6-wifi-mac.conf`），防止 Steam 的 `UpgradeInterfaceNameBoundActiveConnection` 将 Wi-Fi 配置锁定在 WCN7850 每次开机变动的随机 MAC 并关闭 `ath12k` 扫描 MAC 随机化。自定义参数（如 `ORIENTATION`、`REFRESH_RATE`、`FAN_MODE`）可写入 `~/.config/rp6/gamescope-session.conf`。
+- **独立 Gamescope 游戏模式（Phase 5，`26-phase5-gamescope-session.sh`）**：保留 Omarchy 原生 `greetd` + `uwsm` + Plymouth，通过 `rp6-session-launcher` 切换 **Omarchy 桌面 ↔ 独立 DRM `gamescope` + `mangoapp` + Steam Gamepad UI 会话**（默认开机进桌面，可用 `rp6-session-select set-default gamescope` 更改；连续 2 次短时间退出自动退回桌面）。从 `rp6.launcher`“**独立游戏模式**”或执行 `rp6-session-select gamescope` 即可切换（通过 `rp6-input-mode gamescope` 将 InputPlumber 切至原生 **`deck-uhid`**（`28de:12f0`）Steam Deck 目标并加载 `rp6-gamescope.yaml`、切换 `performance` 风扇与固定 `linux_arm64_stable` 通道避免 `-steamos3` 切回过时 `steamdeck_stable`）；在 Steam 电源菜单点“切换到桌面”（调用 `steamos-session-select`）或执行 `rp6-session-select desktop` 即可无缝返回桌面（还原为 `xbox-elite`）。`rp6-gamescope.yaml` 会把 RP6 实体彩色任天堂面键（右 A 红、下 B 黄、上 X 蓝、左 Y 绿）对齐至 `deck-uhid` 的 `a`/`b`/`x`/`y`，使 Steam 关闭“使用任天堂按键布局”时下方提示显示 `A 選擇 B 返回`，并保留原生 Quick Access（`...`）、`Select`（视图键）、`L4`/`R4` 与 `RightStick`（R3）。同时部署 `rp6-wifi-unpin-mac`（NM systemd drop-in + dispatcher + `22-rp6-wifi-mac.conf`），防止 Steam 的 `UpgradeInterfaceNameBoundActiveConnection` 将 Wi-Fi 配置锁定在 WCN7850 每次开机变动的随机 MAC 并关闭 `ath12k` 扫描 MAC 随机化。性能内嵌界面改以 `mangohud-rp6`（`pkgbuilds/mangohud-rp6/` + `patches/mangohud/` 共 9 份补丁）取代原版 `mangohud`，使 `mangoapp` 正确显示 Adreno `msm_dpu` GPU 负载／温度／devfreq 频率（`3d00000.gpu`）、`drm-resident-memory` VRAM 与 `qcom-battmgr-bat` 电量／功耗（`current_now * voltage_now`）／剩余时间（`time_to_empty_avg`），并隐藏 SM8550 未暴露的独立 CPU／GPU 功耗字段。自定义参数（如 `ORIENTATION`、`REFRESH_RATE`、`FAN_MODE`）可写入 `~/.config/rp6/gamescope-session.conf`。
 - **`rp6-gaming-mode`**：留在桌面内一键打开 **Steam Big Picture**、**RetroArch** 或 **PPSSPP**，自动隐藏屏幕键盘、切为 `RP6 Nintendo Gamepad` 手柄模式并开启 `performance` 风扇曲线；结束后（或执行 `rp6-gaming-mode desktop`）自动还原原本的输入与风扇模式。
 - **`rp6-ui-scale`**：免重登即时切换 `DSI-1` 缩放倍率 `1.5×`（`1280×720`）↔ `2.0×`（`960×540`）。
 - **关屏幕与自动切换风扇（`rp6-screen-off`）**：短按**电源键**（`XF86PowerOff`）、按 **`SUPER + ALT + O`** 或点击 Dock 图标即可关闭屏幕并保持系统唤醒，同时自动切换为 `quiet` 静音风扇（`--fan-mode quiet`），唤醒时自动恢复 `balanced`（`--wake-fan-mode balanced`，含 `1.5 秒` 防误触冷却）。
@@ -195,9 +195,12 @@ omarchy-rp6/
 │       ├── applications/              # rp6-gamescope-mode.desktop、rp6-screen-off.desktop、rp6-tts.desktop
 │       ├── icons/rp6-screen-off.svg
 │       └── rp6/                       # 主题 hook、Rime 注音配置、Voxtype 模板与 12 份 Squeekboard 布局
-├── patches/kernel/                    # 11 份 RP6 真机验证内核补丁
+├── patches/
+│   ├── kernel/                        # 11 份 RP6 真机验证内核补丁
+│   └── mangohud/                      # 9 份 MangoHud 0.8.4 补丁（Adreno msm_dpu、VRAM 与 qcom-battmgr-bat）
 ├── pkgbuilds/
 │   ├── linux-omarchy-rp6/             # PKGBUILD + kernel-rp6.fragment 与 patches/kernel/* 符号链接
+│   ├── mangohud-rp6/                  # PKGBUILD + patches/mangohud/* 符号链接
 │   └── rp6-audio-config/PKGBUILD
 └── scripts/
     ├── 00-probe-rp6.sh                # 只读探测运行中的 Armada OS（ssh rp6）

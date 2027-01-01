@@ -1,0 +1,42 @@
+From 83d67de3f7e456d80cd9beed5738661ff1dcd591 Mon Sep 17 00:00:00 2001
+From: tmp <tmp@local>
+Date: Sat, 2 Jan 2027 00:15:44 +0800
+Subject: [PATCH] msm: report drm-resident-memory for VRAM row
+
+---
+ src/gpu_fdinfo.cpp | 6 ++++++
+ src/gpu_fdinfo.h   | 3 ++-
+ 2 files changed, 8 insertions(+), 1 deletion(-)
+
+diff --git a/src/gpu_fdinfo.cpp b/src/gpu_fdinfo.cpp
+index 546ba8e..04021ec 100644
+--- a/src/gpu_fdinfo.cpp
++++ b/src/gpu_fdinfo.cpp
+@@ -780,6 +780,12 @@ void GPU_fdinfo::main_thread()
+         metrics.load = get_gpu_load();
+         metrics.proc_vram_used = get_memory_used();
+ 
++        // msm does not expose a system-wide VRAM counter because the GPU
++        // shares system RAM. Report the client's resident GPU memory instead
++        // of always showing 0.
++        if (module == "msm_dpu")
++            metrics.sys_vram_used = metrics.proc_vram_used;
++
+         metrics.powerUsage = get_power_usage();
+         metrics.powerLimit = static_cast<float>(hwmon_sensors["power_limit"].val) / 1'000'000;
+ 
+diff --git a/src/gpu_fdinfo.h b/src/gpu_fdinfo.h
+index a5b1d9e..8a344ef 100644
+--- a/src/gpu_fdinfo.h
++++ b/src/gpu_fdinfo.h
+@@ -145,8 +145,9 @@ public:
+             drm_engine_type = "drm-engine-gfx";
+             drm_memory_type = "drm-memory-vram";
+         } else if (module == "msm_dpu") {
+-            // msm driver does not report vram usage
+             drm_engine_type = "drm-engine-gpu";
++            // msm is unified memory: report the client's resident GPU memory.
++            drm_memory_type = "drm-resident-memory";
+             init_kgsl();
+         } else if (module == "msm_drm") {
+             init_kgsl();

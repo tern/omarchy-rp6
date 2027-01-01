@@ -1,0 +1,36 @@
+From eb36abf54a3713d02e3b1faac6139cb8333f608f Mon Sep 17 00:00:00 2001
+From: tmp <tmp@local>
+Date: Sat, 2 Jan 2027 00:15:44 +0800
+Subject: [PATCH] gpu_fdinfo: skip unreadable fdinfo instead of aborting
+
+---
+ src/gpu_fdinfo.cpp | 11 ++++-------
+ 1 file changed, 4 insertions(+), 7 deletions(-)
+
+diff --git a/src/gpu_fdinfo.cpp b/src/gpu_fdinfo.cpp
+index e6cc160..546ba8e 100644
+--- a/src/gpu_fdinfo.cpp
++++ b/src/gpu_fdinfo.cpp
+@@ -16,18 +16,15 @@ void GPU_fdinfo::find_fd()
+ 
+     SPDLOG_TRACE("fdinfo_dir = {}", dir);
+ 
+-    if (!fs::exists(path)) {
+-        SPDLOG_DEBUG("{} does not exist", path.string());
+-        return;
+-    }
+-
+     // Here we store client-ids, if ids match, we dont open this file,
+     // because it will have same readings and it becomes a duplicate
+     std::set<std::string> client_ids;
+     int total = 0;
+ 
+-    for (const auto& entry : fs::directory_iterator(path)) {
+-        auto fd_path = entry.path().string();
++    // Inaccessible fdinfo must not abort mangoapp
++    std::error_code ec;
++    for (fs::directory_iterator it(path, ec), end; !ec && it != end; it.increment(ec)) {
++        auto fd_path = it->path().string();
+         auto file = std::ifstream(fd_path);
+ 
+         if (!file.is_open())

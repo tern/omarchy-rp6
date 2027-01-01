@@ -1,0 +1,33 @@
+From 07add13546101f0585ea9fa4413032b41b84e496 Mon Sep 17 00:00:00 2001
+From: tmp <tmp@local>
+Date: Sat, 2 Jan 2027 00:15:43 +0800
+Subject: [PATCH] battery: use time_to_empty_avg when available
+
+---
+ src/battery.cpp | 13 +++++++++++++
+ 1 file changed, 13 insertions(+)
+
+diff --git a/src/battery.cpp b/src/battery.cpp
+index b616b85..1aaee1a 100644
+--- a/src/battery.cpp
++++ b/src/battery.cpp
+@@ -175,6 +175,19 @@ float BatteryStats::getTimeRemaining() {
+         string energy_now = syspath + "/energy_now";
+         string voltage_now = syspath + "/voltage_now";
+         string power_now = syspath + "/power_now";
++        string time_to_empty = syspath + "/time_to_empty_avg";
++
++        if (fs::exists(time_to_empty)) {
++            std::ifstream input(time_to_empty);
++            std::string line;
++            if (std::getline(input, line) && !line.empty()) {
++                try {
++                    float secs = std::stof(line);
++                    if (secs > 0.0f && secs < 360000.0f)
++                        return secs / 3600.0f;
++                } catch (...) {}
++            }
++        }
+ 
+         if (fs::exists(current_now)) {
+             std::ifstream input(current_now);
