@@ -4,6 +4,7 @@
 Balanced is the default. The kernel thermal governor remains active in all
 modes. pwm1_enable=1 is the driver's default zero-duty power behavior.
 """
+import json
 import os
 from pathlib import Path
 import re
@@ -12,6 +13,8 @@ import sys
 from threading import Event
 
 MODE_FILE = Path("/var/lib/rp6/fan-mode")
+TRIPS_BACKUP_FILE = Path("/run/rp6-fand-trips.json")
+DEFERRED_ACTIVE_TEMP = 95000
 THERMAL = Path("/sys/class/thermal")
 ZONE = re.compile(r"cpuss[0-3]-thermal|gpuss-[0-9]+-thermal|cpu7-top-thermal")
 DTS_CURVE = (
@@ -25,10 +28,13 @@ DTS_CURVE = (
     (80, 200),
 )
 CURVES = {
-    "quiet": ((0, 0), (55, 45), (65, 75), (75, 115), (82, 165), (88, 220)),
-    "balanced": ((0, 0), (48, 45), (56, 75), (64, 105), (72, 145), (80, 190), (85, 235)),
-    "performance": ((0, 50), (50, 85), (60, 130), (70, 185), (78, 240)),
+    "quiet":       ((0, 0),  (60, 45), (70, 62), (78, 82),  (85, 102), (90, 130), (95, 185)),
+    "balanced":    ((0, 0),  (55, 45), (65, 65), (75, 88),  (82, 110), (88, 132), (92, 170), (96, 225)),
+    "performance": ((0, 50), (55, 75), (65, 105), (75, 135), (83, 170), (89, 205), (94, 245)),
 }
+EMA_ALPHA = 0.5
+RAMP_UP = 32
+RAMP_DOWN = 8
 
 
 def dts_pwm(temperature):
@@ -52,7 +58,8 @@ def find_sensors():
         if kind.read_text().strip() == "pwm-fan"
     }
     sensors = [
-        kind.parent / "temp" for kind in THERMAL.glob("thermal_zone*/type")
+        (kind.read_text().strip(), kind.parent / "temp")
+        for kind in THERMAL.glob("thermal_zone*/type")
         if ZONE.fullmatch(kind.read_text().strip())
         and any(link.is_symlink() and link.resolve() in devices
                 for link in kind.parent.glob("cdev[0-9]*"))
@@ -60,6 +67,84 @@ def find_sensors():
     if not sensors:
         raise RuntimeError("No RP6 thermal sensors bound to pwm-fan")
     return sensors
+
+
+def find_pwm_fan_active_trips():
+    devices = {
+        kind.parent.resolve() for kind in THERMAL.glob("cooling_device*/type")
+        if kind.read_text().strip() == "pwm-fan"
+    }
+    trip_paths = set()
+    for zone in THERMAL.glob("thermal_zone*"):
+        for link in zone.glob("cdev[0-9]*"):
+            if not link.is_symlink() or link.resolve() not in devices:
+                continue
+            idx_path = Path(f"{link}_trip_point")
+            if not idx_path.exists():
+                continue
+            idx = idx_path.read_text().strip()
+            type_path = zone / f"trip_point_{idx}_type"
+            temp_path = zone / f"trip_point_{idx}_temp"
+            if type_path.exists() and temp_path.exists() and type_path.read_text().strip() == "active":
+                trip_paths.add(temp_path)
+    return sorted(trip_paths)
+
+
+def defer_active_trips(trips):
+    backup = {}
+    if TRIPS_BACKUP_FILE.exists():
+        try:
+            backup = json.loads(TRIPS_BACKUP_FILE.read_text())
+        except Exception:
+            backup = {}
+    changed = False
+    for path in trips:
+        key = str(path)
+        current = int(path.read_text())
+        if key not in backup and current < DEFERRED_ACTIVE_TEMP:
+            backup[key] = current
+            changed = True
+    if changed or (backup and not TRIPS_BACKUP_FILE.exists()):
+        tmp = TRIPS_BACKUP_FILE.with_suffix(".tmp")
+        tmp.write_text(json.dumps(backup, indent=2, sort_keys=True) + "\n")
+        os.chmod(tmp, 0o644)
+        tmp.replace(TRIPS_BACKUP_FILE)
+    for path in trips:
+        if int(path.read_text()) != DEFERRED_ACTIVE_TEMP:
+            path.write_text(f"{DEFERRED_ACTIVE_TEMP}\n")
+
+
+def restore_active_trips():
+    if not TRIPS_BACKUP_FILE.exists():
+        return
+    try:
+        backup = json.loads(TRIPS_BACKUP_FILE.read_text())
+    except Exception as exc:
+        print(f"rp6-fand: failed to read {TRIPS_BACKUP_FILE}: {exc}", file=sys.stderr)
+        return
+    for key, original in backup.items():
+        try:
+            Path(key).write_text(f"{int(original)}\n")
+        except OSError as exc:
+            print(f"rp6-fand: failed to restore {key}: {exc}", file=sys.stderr)
+    try:
+        TRIPS_BACKUP_FILE.unlink()
+    except OSError:
+        pass
+
+
+def read_pwm(fan):
+    return int((fan / "pwm1").read_text())
+
+
+def ramp_pwm(current, target):
+    if target == 0 and current <= 45:
+        return 0
+    if target > current:
+        return min(target, current + RAMP_UP)
+    if target < current:
+        return max(target, current - RAMP_DOWN)
+    return current
 
 
 def read_mode():
@@ -88,9 +173,9 @@ def write_pwm(fan, pwm):
 
 def release_fan(fan, temperature=None):
     # The driver has no automatic-mode switch. Use a high duty cycle on
-    # abnormal exit, missing telemetry, or >= 70C; otherwise match the DTS
+    # abnormal exit, missing telemetry, or >= 85C; otherwise match the DTS
     # step table so returning to kernel step_wise does not stay pinned high.
-    target = 220 if (temperature is None or temperature >= 70000) else dts_pwm(temperature)
+    target = 220 if (temperature is None or temperature >= 85000) else dts_pwm(temperature)
     (fan / "pwm1_enable").write_text("1\n")
     write_pwm(fan, target)
 
@@ -113,43 +198,66 @@ def run():
     last_temperature = None
     try:
         sensors = find_sensors()
+        active_trips = find_pwm_fan_active_trips()
         previous_mode = None
         step = 0
         hot = False
+        smoothed_temp = None
+        current_pwm = None
         while not stopping:
             wake.clear()
             mode = read_mode()
-            temperature = max(int(sensor.read_text()) for sensor in sensors)
-            last_temperature = temperature
-            hot = temperature >= (82000 if hot else 85000)
+            readings = [(name, int(sensor.read_text())) for name, sensor in sensors]
+            temps = [val for _, val in readings]
+            top_n = sorted(temps, reverse=True)[:min(3, len(temps))]
+            raw_temp = sum(top_n) // len(top_n)
+            gpu_max = max((val for name, val in readings if name.startswith("gpuss-")), default=raw_temp)
+            cpu_max = max((val for name, val in readings if not name.startswith("gpuss-")), default=raw_temp)
+            if smoothed_temp is None:
+                smoothed_temp = raw_temp
+            else:
+                smoothed_temp = int(round(EMA_ALPHA * raw_temp + (1.0 - EMA_ALPHA) * smoothed_temp))
+            last_temperature = raw_temp
+            if hot:
+                hot = not (raw_temp < 89000 and gpu_max < 84000 and cpu_max < 93000)
+            else:
+                hot = raw_temp >= 94000 or gpu_max >= 88000 or cpu_max >= 98000
             if mode != previous_mode:
                 step = 0
                 previous_mode = mode
 
             if mode == "auto" and not hot:
                 if controlling:
-                    release_fan(fan, temperature)
+                    release_fan(fan, raw_temp)
+                    restore_active_trips()
                     controlling = False
+                    current_pwm = None
             else:
                 if not controlling:
                     controlling = True
+                    defer_active_trips(active_trips)
                     (fan / "pwm1_enable").write_text("1\n")
-                pwm = 220
+                    current_pwm = read_pwm(fan)
+                target_pwm = 220
                 if mode in CURVES:
                     curve = CURVES[mode]
-                    step = curve_step(curve, temperature, step)
-                    pwm = max(curve[step][1], 220 if hot else 0)
-                write_pwm(fan, pwm)
+                    step = curve_step(curve, smoothed_temp, step)
+                    target_pwm = max(curve[step][1], 220 if hot else 0)
+                next_pwm = ramp_pwm(current_pwm, target_pwm)
+                write_pwm(fan, next_pwm)
+                current_pwm = next_pwm
             if not stopping:
                 wake.wait(1)
     finally:
         if controlling:
             release_fan(fan, last_temperature if stopping else None)
+        restore_active_trips()
 
 
 if __name__ == "__main__":
     if sys.argv[1:] == ["--stop-post"]:
         if os.environ.get("SERVICE_RESULT") != "success":
             release_fan(find_fan())
+            restore_active_trips()
     else:
         run()

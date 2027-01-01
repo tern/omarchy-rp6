@@ -1,0 +1,160 @@
+From 50bbf77fddc42b587060e1f55a296eff2a69defe Mon Sep 17 00:00:00 2001
+From: tmp <tmp@local>
+Date: Sat, 2 Jan 2027 00:32:59 +0800
+Subject: [PATCH] mangoapp: pace HUD redraws to 20 Hz and avoid redundant
+ render passes
+
+---
+ src/app/main.cpp | 68 ++++++++++++++++++++++++++++++++++++++++--------
+ 1 file changed, 57 insertions(+), 11 deletions(-)
+
+diff --git a/src/app/main.cpp b/src/app/main.cpp
+index 19c465f..2ef67a9 100644
+--- a/src/app/main.cpp
++++ b/src/app/main.cpp
+@@ -27,6 +27,7 @@
+ #include <X11/Xatom.h>
+ #include <X11/Xlib.h>
+ #include <poll.h>
++#include <unordered_map>
+ 
+ using namespace std;
+ 
+@@ -75,7 +76,20 @@ static unsigned int get_prop(const char* propName){
+         return -1;
+     }
+ 
+-    Atom gamescope_focused = XInternAtom(x11_display, propName, false);
++    static std::mutex atom_cache_m;
++    static std::unordered_map<std::string, Atom> atom_cache;
++    Atom gamescope_focused = None;
++    {
++        std::lock_guard<std::mutex> lk(atom_cache_m);
++        auto it = atom_cache.find(propName);
++        if (it != atom_cache.end()) {
++            gamescope_focused = it->second;
++        } else {
++            gamescope_focused = XInternAtom(x11_display, propName, false);
++            if (gamescope_focused != None)
++                atom_cache.emplace(propName, gamescope_focused);
++        }
++    }
+     auto scr = DefaultScreen(x11_display);
+     auto root = RootWindow(x11_display, scr);
+     Atom actual;
+@@ -181,6 +195,8 @@ static void msg_read_thread(){
+     const struct mangoapp_msg_v1 *mangoapp_v1 = (const struct mangoapp_msg_v1*) raw_msg;
+ 
+     uint32_t previous_game_pid = 0;
++    auto last_focus_check = std::chrono::steady_clock::time_point{};
++    bool pid_changed = false;
+ 
+     while (1){
+         // make sure that the message recieved is compatible
+@@ -194,6 +210,7 @@ static void msg_read_thread(){
+ 
+                     if (previous_game_pid != mangoapp_v1->pid) {
+                         previous_game_pid = mangoapp_v1->pid;
++                        pid_changed = true;
+                         check_for_vkbasalt_and_gamemode();
+                     }
+                 }
+@@ -214,7 +231,13 @@ static void msg_read_thread(){
+                         HUDElements.g_fsrSharpness = real_params->fsr_steam_sharpness - mangoapp_v1->fsrSharpness;
+                     }
+                     if (!real_params->enabled[OVERLAY_PARAM_ENABLED_mangoapp_steam]){
+-                        steam_focused = get_prop("GAMESCOPE_FOCUSED_APP_GFX") == 769;
++                        auto now = std::chrono::steady_clock::now();
++                        if (pid_changed || last_focus_check == std::chrono::steady_clock::time_point{} ||
++                            now - last_focus_check >= std::chrono::milliseconds(250)) {
++                            steam_focused = get_prop("GAMESCOPE_FOCUSED_APP_GFX") == 769;
++                            last_focus_check = now;
++                            pid_changed = false;
++                        }
+                     } else {
+                         steam_focused = false;
+                     }
+@@ -281,6 +304,12 @@ static void shutdown(GLFWwindow* window){
+ }
+ 
+ static void get_atom_info(){
++    static auto last_atom_check = std::chrono::steady_clock::time_point{};
++    auto now = std::chrono::steady_clock::now();
++    if (last_atom_check != std::chrono::steady_clock::time_point{} &&
++        now - last_atom_check < std::chrono::milliseconds(500))
++        return;
++    last_atom_check = now;
+     HUDElements.hdr_status = get_prop("GAMESCOPE_COLOR_APP_WANTS_HDR_FEEDBACK");
+     HUDElements.refresh = get_prop("GAMESCOPE_DISPLAY_REFRESH_RATE_FEEDBACK");
+ }
+@@ -303,14 +332,15 @@ static bool render(GLFWwindow* window, overlay_params& real_params) {
+     render_imgui(sw_stats, real_params, window_size, true);
+     get_atom_info();
+     overlay_end_frame();
+-    static bool window_size_changed = false;
+-    int w, h;
+-    glfwGetWindowSize(window, &w, &h);
+-    window_size_changed = w != window_size.x || h != window_size.y;
+-    if (real_params.enabled[OVERLAY_PARAM_ENABLED_horizontal])
+-    // trying to reduce height will break direct scanout in some cases
+-    // just leave it for now, we'll revisit it in server
+-    glfwSetWindowSize(window, screenWidth, screenHeight);
++    static ImVec2 last_size;
++    bool window_size_changed = window_size.x != last_size.x || window_size.y != last_size.y;
++    last_size = window_size;
++    if (real_params.enabled[OVERLAY_PARAM_ENABLED_horizontal] && screenWidth && screenHeight) {
++        int w = 0, h = 0;
++        glfwGetWindowSize(window, &w, &h);
++        if (w != static_cast<int>(screenWidth) || h != static_cast<int>(screenHeight))
++            glfwSetWindowSize(window, screenWidth, screenHeight);
++    }
+ 
+     ImGui::EndFrame();
+ 
+@@ -382,6 +412,9 @@ int main(int, char**)
+     uint32_t value = 1;
+     XChangeProperty(x11_display, x11_window, noFocusAtom, XA_CARDINAL, 32,
+                     PropModeReplace, (unsigned char *)&value, 1);
++    static auto last_render = std::chrono::steady_clock::time_point{};
++    constexpr auto kMinOverlayInterval = std::chrono::milliseconds(50);
++
+     // Main loop
+     while (!glfwWindowShouldClose(window)){
+         real_params = get_params();
+@@ -394,15 +427,27 @@ int main(int, char**)
+                 XChangeProperty(x11_display, x11_window, overlay_atom, XA_CARDINAL, 32, PropModeReplace, (unsigned char *)&value, 1);
+                 XSync(x11_display, 0);
+                 mangoapp_paused = false;
++                last_render = std::chrono::steady_clock::time_point{};
+                 // resume all GPU threads
+                 if (gpus)
+                     for (auto gpu : gpus->available_gpus)
+                         gpu->resume();
+             }
+ 
+-            // throttle to one render per game frame, else we render flat-out
++            // Throttle overlay redraws to at most 20 Hz (and at least one game frame),
++            // while msg_read_thread still records every game frame's frametime.
+             {
+                 std::unique_lock<std::mutex> lk(mangoapp_m);
++                auto now = std::chrono::steady_clock::now();
++                if (last_render != std::chrono::steady_clock::time_point{} &&
++                    now - last_render < kMinOverlayInterval) {
++                    auto wait_until = last_render + kMinOverlayInterval;
++                    mangoapp_cv.wait_until(lk, wait_until, [&] {
++                        return real_params->no_display != 0;
++                    });
++                    if (real_params->no_display)
++                        continue;
++                }
+                 mangoapp_cv.wait_for(lk, std::chrono::milliseconds(100), [&] {
+                     return new_frame || real_params->no_display;
+                 });
+@@ -411,6 +456,7 @@ int main(int, char**)
+                     continue;
+                 new_frame = false;
+             }
++            last_render = std::chrono::steady_clock::now();
+ 
+             {
+                 if (render(window, *real_params)) {
