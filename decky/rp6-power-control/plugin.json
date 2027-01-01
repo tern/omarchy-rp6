@@ -1,0 +1,10 @@
+{
+  "name": "RP6 Power Control",
+  "author": "omarchy-rp6",
+  "flags": ["root"],
+  "api_version": 1,
+  "publish": {
+    "tags": ["power", "performance", "fan", "rp6"],
+    "description": "Four-tier performance profiles (Eco / Balanced / Performance / Max), fan override, per-game profiles, and live telemetry for Retroid Pocket 6."
+  }
+}

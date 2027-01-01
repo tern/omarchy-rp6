@@ -1,0 +1,492 @@
+#!/usr/bin/env python3
+"""RP6 four-tier performance profile controller (CPU, GPU devfreq, fan).
+
+Shared backend CLI used by both the RP6 Power Control Decky plugin and direct
+SSH/desktop calls. Persists global and per-game profiles in
+/var/lib/rp6/power-mode.json.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+from typing import Any
+
+STATE_FILE = Path("/var/lib/rp6/power-mode.json")
+FAN_MODE_FILE = Path("/var/lib/rp6/fan-mode")
+FAN_MODE_BIN = Path("/usr/local/bin/rp6-fan-mode")
+CPUFREQ_ROOT = Path("/sys/devices/system/cpu/cpufreq")
+GPU_DEVFREQ = Path("/sys/class/devfreq/3d00000.gpu")
+THERMAL_ROOT = Path("/sys/class/thermal")
+HWMON_ROOT = Path("/sys/class/hwmon")
+BAT_ROOT = Path("/sys/class/power_supply/qcom-battmgr-bat")
+
+PROFILE_ORDER = ("eco", "balanced", "performance", "max")
+FAN_OVERRIDES = ("follow", "quiet", "balanced", "performance", "auto")
+
+PROFILES: dict[str, dict[str, Any]] = {
+    "eco": {
+        "id": "eco",
+        "label": "省電",
+        "summary": "2D／模擬器、最長續航與極靜音",
+        "cpu_max": {"policy0": 1459200, "policy3": 1785600, "policy7": 1843200},
+        "cpu_gov": "schedutil",
+        "gpu_min": 220000000,
+        "gpu_max": 475000000,
+        "gpu_gov": "simple_ondemand",
+        "linked_fan": "quiet",
+        "use_cpuinfo_max": False,
+    },
+    "balanced": {
+        "id": "balanced",
+        "label": "平衡",
+        "summary": "日常獨立／輕 3D、溫控與流暢平衡",
+        "cpu_max": {"policy0": 1555200, "policy3": 2054400, "policy7": 2092800},
+        "cpu_gov": "schedutil",
+        "gpu_min": 220000000,
+        "gpu_max": 615000000,
+        "gpu_gov": "simple_ondemand",
+        "linked_fan": "balanced",
+        "use_cpuinfo_max": False,
+    },
+    "performance": {
+        "id": "performance",
+        "label": "效能",
+        "summary": "高負載 3D／Proton、避開 X3 滿頻撞熱牆",
+        "cpu_max": {"policy0": 1785600, "policy3": 2323200, "policy7": 2476800},
+        "cpu_gov": "schedutil",
+        "gpu_min": 220000000,
+        "gpu_max": 680000000,
+        "gpu_gov": "simple_ondemand",
+        "linked_fan": "balanced",
+        "use_cpuinfo_max": False,
+    },
+    "max": {
+        "id": "max",
+        "label": "極限",
+        "summary": "全速釋放（CPU／GPU 滿頻 + 強風扇）",
+        "cpu_max": {"policy0": 2016000, "policy3": 2803200, "policy7": 3187200},
+        "cpu_gov": "schedutil",
+        "gpu_min": 220000000,
+        "gpu_max": 680000000,
+        "gpu_gov": "performance",
+        "linked_fan": "performance",
+        "use_cpuinfo_max": True,
+    },
+}
+
+DEFAULT_STATE: dict[str, Any] = {
+    "profile": "balanced",
+    "fan_override": "follow",
+    "per_game": {},
+}
+
+
+def _read_text(path: Path, default: str = "") -> str:
+    try:
+        return path.read_text(encoding="utf-8").strip()
+    except OSError:
+        return default
+
+
+def _read_int(path: Path, default: int | None = None) -> int | None:
+    raw = _read_text(path)
+    if not raw:
+        return default
+    try:
+        return int(raw)
+    except ValueError:
+        return default
+
+
+def _read_int_list(path: Path) -> list[int]:
+    raw = _read_text(path)
+    if not raw:
+        return []
+    out: list[int] = []
+    for token in raw.split():
+        try:
+            out.append(int(token))
+        except ValueError:
+            continue
+    return sorted(set(out))
+
+
+def _write_text(path: Path, value: str) -> None:
+    path.write_text(f"{value}\n", encoding="utf-8")
+
+
+def _snap_freq_le(target: int, available: list[int], lo: int, hi: int) -> int:
+    clamped = max(lo, min(hi, target))
+    if not available:
+        return clamped
+    candidates = [f for f in available if lo <= f <= hi and f <= clamped]
+    if candidates:
+        return candidates[-1]
+    in_range = [f for f in available if lo <= f <= hi]
+    return in_range[0] if in_range else clamped
+
+
+def _normalize_profile(profile: str) -> str:
+    return profile if profile in PROFILES else "balanced"
+
+
+def _normalize_fan_override(override: str) -> str:
+    return override if override in FAN_OVERRIDES else "follow"
+
+
+def effective_fan_mode(profile: str, fan_override: str) -> str:
+    prof = _normalize_profile(profile)
+    ov = _normalize_fan_override(fan_override)
+    return PROFILES[prof]["linked_fan"] if ov == "follow" else ov
+
+
+def load_state() -> dict[str, Any]:
+    state: dict[str, Any] = {
+        "profile": DEFAULT_STATE["profile"],
+        "fan_override": DEFAULT_STATE["fan_override"],
+        "per_game": {},
+    }
+    if not STATE_FILE.exists():
+        return state
+    try:
+        raw = json.loads(STATE_FILE.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return state
+    if not isinstance(raw, dict):
+        return state
+    state["profile"] = _normalize_profile(str(raw.get("profile", "balanced")))
+    state["fan_override"] = _normalize_fan_override(str(raw.get("fan_override", "follow")))
+    raw_pg = raw.get("per_game", {})
+    if isinstance(raw_pg, dict):
+        pg: dict[str, dict[str, str]] = {}
+        for app_id, entry in raw_pg.items():
+            if not isinstance(entry, dict):
+                continue
+            aid = str(app_id).strip()
+            if not aid:
+                continue
+            pg[aid] = {
+                "name": str(entry.get("name", "")).strip(),
+                "profile": _normalize_profile(str(entry.get("profile", state["profile"]))),
+                "fan_override": _normalize_fan_override(str(entry.get("fan_override", "follow"))),
+            }
+        state["per_game"] = pg
+    return state
+
+
+def save_state(state: dict[str, Any]) -> None:
+    STATE_FILE.parent.mkdir(parents=True, exist_ok=True)
+    payload = json.dumps(state, ensure_ascii=False, indent=2, sort_keys=True) + "\n"
+    fd, tmp_name = tempfile.mkstemp(prefix=".power-mode.", dir=str(STATE_FILE.parent))
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            fh.write(payload)
+        os.chmod(tmp_name, 0o644)
+        os.replace(tmp_name, STATE_FILE)
+    except Exception:
+        try:
+            os.unlink(tmp_name)
+        except OSError:
+            pass
+        raise
+
+
+def apply_fan(mode: str) -> bool:
+    if mode not in ("auto", "quiet", "balanced", "performance"):
+        return False
+    if FAN_MODE_BIN.exists():
+        cmd = [str(FAN_MODE_BIN), mode]
+        try:
+            res = subprocess.run(cmd, check=False, capture_output=True, text=True)
+            return res.returncode == 0
+        except OSError:
+            return False
+    return False
+
+
+def apply_profile(profile: str, fan_override: str = "follow") -> dict[str, Any]:
+    prof_id = _normalize_profile(profile)
+    ov = _normalize_fan_override(fan_override)
+    cfg = PROFILES[prof_id]
+    errors: list[str] = []
+
+    # 1. CPU cpufreq policies (policy0, policy3, policy7)
+    for pol_name, target_khz in cfg["cpu_max"].items():
+        pol_dir = CPUFREQ_ROOT / pol_name
+        if not pol_dir.exists():
+            continue
+        c_min = _read_int(pol_dir / "cpuinfo_min_freq", 0) or 0
+        c_max = _read_int(pol_dir / "cpuinfo_max_freq", target_khz) or target_khz
+        avail = _read_int_list(pol_dir / "scaling_available_frequencies")
+        if cfg.get("use_cpuinfo_max"):
+            chosen_max = c_max
+        else:
+            chosen_max = _snap_freq_le(target_khz, avail, c_min, c_max)
+
+        avail_govs = _read_text(pol_dir / "scaling_available_governors").split()
+        target_gov = cfg["cpu_gov"]
+        if target_gov in avail_govs:
+            try:
+                if _read_text(pol_dir / "scaling_governor") != target_gov:
+                    _write_text(pol_dir / "scaling_governor", target_gov)
+            except OSError as exc:
+                errors.append(f"{pol_name}.scaling_governor: {exc}")
+
+        cur_min = _read_int(pol_dir / "scaling_min_freq", c_min) or c_min
+        try:
+            if cur_min > chosen_max:
+                _write_text(pol_dir / "scaling_min_freq", str(c_min))
+            _write_text(pol_dir / "scaling_max_freq", str(chosen_max))
+        except OSError as exc:
+            errors.append(f"{pol_name}.scaling_max_freq: {exc}")
+
+    # 2. GPU devfreq (3d00000.gpu)
+    if GPU_DEVFREQ.exists():
+        avail_gpu = _read_int_list(GPU_DEVFREQ / "available_frequencies")
+        g_lo = avail_gpu[0] if avail_gpu else 220000000
+        g_hi = avail_gpu[-1] if avail_gpu else 680000000
+        target_gmin = _snap_freq_le(cfg["gpu_min"], avail_gpu, g_lo, g_hi)
+        target_gmax = _snap_freq_le(cfg["gpu_max"], avail_gpu, g_lo, g_hi)
+        if target_gmin > target_gmax:
+            target_gmin = target_gmax
+
+        avail_ggovs = _read_text(GPU_DEVFREQ / "available_governors").split()
+        target_ggov = cfg["gpu_gov"]
+        if target_ggov in avail_ggovs:
+            try:
+                if _read_text(GPU_DEVFREQ / "governor") != target_ggov:
+                    _write_text(GPU_DEVFREQ / "governor", target_ggov)
+            except OSError as exc:
+                errors.append(f"gpu.governor: {exc}")
+
+        cur_gmax = _read_int(GPU_DEVFREQ / "max_freq", g_hi) or g_hi
+        try:
+            if target_gmax >= cur_gmax:
+                _write_text(GPU_DEVFREQ / "max_freq", str(target_gmax))
+                _write_text(GPU_DEVFREQ / "min_freq", str(target_gmin))
+            else:
+                _write_text(GPU_DEVFREQ / "min_freq", str(target_gmin))
+                _write_text(GPU_DEVFREQ / "max_freq", str(target_gmax))
+        except OSError as exc:
+            errors.append(f"gpu.freq: {exc}")
+
+    # 3. Fan profile via rp6-fan-mode
+    fan_mode = effective_fan_mode(prof_id, ov)
+    if not apply_fan(fan_mode):
+        errors.append(f"fan: failed to set {fan_mode}")
+
+    return {
+        "profile": prof_id,
+        "fan_override": ov,
+        "effective_fan": fan_mode,
+        "errors": errors,
+    }
+
+
+def _find_thermal_temp_c(zone_type: str) -> float | None:
+    try:
+        for z in THERMAL_ROOT.glob("thermal_zone*"):
+            if _read_text(z / "type") == zone_type:
+                val = _read_int(z / "temp")
+                if val is not None:
+                    return round(val / 1000.0, 1)
+    except OSError:
+        pass
+    return None
+
+
+def _read_fan_hwmon() -> tuple[int | None, int | None]:
+    try:
+        for name_file in HWMON_ROOT.glob("hwmon*/name"):
+            if _read_text(name_file) == "pwmfan":
+                parent = name_file.parent
+                return _read_int(parent / "fan1_input"), _read_int(parent / "pwm1")
+    except OSError:
+        pass
+    return None, None
+
+
+def read_telemetry() -> dict[str, Any]:
+    policies: dict[str, dict[str, Any]] = {}
+    for pol_name in ("policy0", "policy3", "policy7"):
+        pol_dir = CPUFREQ_ROOT / pol_name
+        cur = _read_int(pol_dir / "scaling_cur_freq")
+        mx = _read_int(pol_dir / "scaling_max_freq")
+        policies[pol_name] = {
+            "cur_mhz": round(cur / 1000) if cur is not None else 0,
+            "max_mhz": round(mx / 1000) if mx is not None else 0,
+            "gov": _read_text(pol_dir / "scaling_governor"),
+        }
+
+    g_cur = _read_int(GPU_DEVFREQ / "cur_freq")
+    g_max = _read_int(GPU_DEVFREQ / "max_freq")
+    fan_rpm, fan_pwm = _read_fan_hwmon()
+
+    bat_pct = _read_int(BAT_ROOT / "capacity")
+    bat_status = _read_text(BAT_ROOT / "status")
+    bat_temp = _read_int(BAT_ROOT / "temp")
+    bat_curr = _read_int(BAT_ROOT / "current_now")
+    bat_volt = _read_int(BAT_ROOT / "voltage_now")
+    bat_watt = None
+    if bat_curr is not None and bat_volt is not None:
+        # SM8550 qcom_battmgr power_now is bogus; derive from current_now * voltage_now.
+        bat_watt = round((abs(bat_curr) * abs(bat_volt)) * 1e-12, 1)
+
+    return {
+        "cpu": {
+            "policies": policies,
+            "temp_c": _find_thermal_temp_c("cpuss0-thermal"),
+            "cpu7_temp_c": _find_thermal_temp_c("cpu7-top-thermal"),
+        },
+        "gpu": {
+            "cur_mhz": round(g_cur / 1_000_000) if g_cur is not None else 0,
+            "max_mhz": round(g_max / 1_000_000) if g_max is not None else 0,
+            "gov": _read_text(GPU_DEVFREQ / "governor"),
+            "temp_c": _find_thermal_temp_c("gpuss-0-thermal"),
+        },
+        "fan": {
+            "mode": _read_text(FAN_MODE_FILE, "balanced"),
+            "rpm": fan_rpm if fan_rpm is not None else 0,
+            "pwm": fan_pwm if fan_pwm is not None else 0,
+        },
+        "battery": {
+            "percent": bat_pct if bat_pct is not None else 0,
+            "status": bat_status or "Unknown",
+            "temp_c": round(bat_temp / 10.0, 1) if bat_temp is not None else None,
+            "watt": bat_watt,
+            "discharging": bat_curr is not None and bat_curr < 0,
+        },
+    }
+
+
+def list_profiles_meta() -> list[dict[str, Any]]:
+    items: list[dict[str, Any]] = []
+    for pid in PROFILE_ORDER:
+        cfg = PROFILES[pid]
+        items.append({
+            "id": pid,
+            "label": cfg["label"],
+            "summary": cfg["summary"],
+            "cpu_max_mhz": {
+                k: round(v / 1000) for k, v in cfg["cpu_max"].items()
+            },
+            "gpu_max_mhz": round(cfg["gpu_max"] / 1_000_000),
+            "gpu_gov": cfg["gpu_gov"],
+            "linked_fan": cfg["linked_fan"],
+        })
+    return items
+
+
+def _ensure_root(argv: list[str]) -> None:
+    if os.geteuid() == 0:
+        return
+    sudo = shutil.which("sudo")
+    if not sudo:
+        print("rp6-power-mode: root privileges required", file=sys.stderr)
+        sys.exit(1)
+    os.execvp(sudo, [sudo, str(Path(__file__).resolve()), *argv])
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="RP6 four-tier power profile controller")
+    sub = parser.add_subparsers(dest="cmd", required=True)
+
+    p_status = sub.add_parser("status", help="Show saved state and live telemetry")
+    p_status.add_argument("--json", action="store_true", help="Output JSON")
+
+    p_set = sub.add_parser("set", help="Set performance profile")
+    p_set.add_argument("profile", choices=PROFILE_ORDER)
+    p_set.add_argument("--fan", choices=FAN_OVERRIDES, default=None)
+    p_set.add_argument("--no-save", action="store_true")
+
+    p_fan = sub.add_parser("fan", help="Set fan override mode")
+    p_fan.add_argument("fan_override", choices=FAN_OVERRIDES)
+    p_fan.add_argument("--no-save", action="store_true")
+
+    sub.add_parser("restore", help="Restore saved global profile and fan override")
+
+    args = parser.parse_args()
+
+    if args.cmd == "status":
+        state = load_state()
+        telemetry = read_telemetry()
+        eff_fan = effective_fan_mode(state["profile"], state["fan_override"])
+        data = {
+            "global": {
+                "profile": state["profile"],
+                "fan_override": state["fan_override"],
+                "effective_fan": eff_fan,
+            },
+            "per_game": state["per_game"],
+            "profiles": list_profiles_meta(),
+            "telemetry": telemetry,
+        }
+        if args.json:
+            print(json.dumps(data, ensure_ascii=False, indent=2))
+        else:
+            p_cfg = PROFILES[state["profile"]]
+            cpu = telemetry["cpu"]["policies"]
+            gpu = telemetry["gpu"]
+            fan = telemetry["fan"]
+            bat = telemetry["battery"]
+            print(f"Profile: {state['profile']} ({p_cfg['label']})")
+            print(f"Fan override: {state['fan_override']} (effective: {eff_fan}, active: {fan['mode']})")
+            print(
+                f"CPU: p0={cpu['policy0']['cur_mhz']}/{cpu['policy0']['max_mhz']} "
+                f"p3={cpu['policy3']['cur_mhz']}/{cpu['policy3']['max_mhz']} "
+                f"p7={cpu['policy7']['cur_mhz']}/{cpu['policy7']['max_mhz']} MHz "
+                f"(cpuss0={telemetry['cpu']['temp_c']}C, cpu7={telemetry['cpu']['cpu7_temp_c']}C)"
+            )
+            print(
+                f"GPU: {gpu['cur_mhz']}/{gpu['max_mhz']} MHz ({gpu['gov']}, {gpu['temp_c']}C)"
+            )
+            print(f"Fan: {fan['rpm']} RPM (PWM {fan['pwm']})")
+            print(f"Battery: {bat['percent']}% {bat['status']} ({bat['watt']} W, {bat['temp_c']}C)")
+        return 0
+
+    _ensure_root(sys.argv[1:])
+
+    state = load_state()
+    if args.cmd == "set":
+        ov = args.fan if args.fan is not None else state["fan_override"]
+        res = apply_profile(args.profile, ov)
+        if not args.no_save:
+            state["profile"] = res["profile"]
+            state["fan_override"] = res["fan_override"]
+            save_state(state)
+        if res["errors"]:
+            for err in res["errors"]:
+                print(f"rp6-power-mode: {err}", file=sys.stderr)
+            return 1
+        return 0
+
+    if args.cmd == "fan":
+        res = apply_profile(state["profile"], args.fan_override)
+        if not args.no_save:
+            state["fan_override"] = res["fan_override"]
+            save_state(state)
+        if res["errors"]:
+            for err in res["errors"]:
+                print(f"rp6-power-mode: {err}", file=sys.stderr)
+            return 1
+        return 0
+
+    if args.cmd == "restore":
+        res = apply_profile(state["profile"], state["fan_override"])
+        if res["errors"]:
+            for err in res["errors"]:
+                print(f"rp6-power-mode: {err}", file=sys.stderr)
+            return 1
+        return 0
+
+    return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

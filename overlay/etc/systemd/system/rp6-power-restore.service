@@ -1,0 +1,11 @@
+[Unit]
+Description=Restore saved RP6 power profile
+After=rp6-fand.service
+Wants=rp6-fand.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/rp6-power-mode restore
+
+[Install]
+WantedBy=multi-user.target

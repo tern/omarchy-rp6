@@ -39,6 +39,7 @@
 
 - **`rp6.launcher`（Omarchy 原生插件）**：按下 `Select`（Desktop 模式）或 `SUPER + SHIFT + L`、点击顶部栏手柄图标或底部 Dock 四色网格图标，即可打开跟随主题配色的超大图标启动器（**常用 Apps**、**游戏模式**、**掌机快控** 三个标签页）。支持直接触控或纯手柄操作（方向键／左摇杆移动、`A`/`Enter` 执行、`L1`/`R1` 切分页、`B`/`Esc` 关闭）。
 - **独立 Gamescope 游戏模式（Phase 5，`26-phase5-gamescope-session.sh`）**：保留 Omarchy 原生 `greetd` + `uwsm` + Plymouth，通过 `rp6-session-launcher` 切换 **Omarchy 桌面 ↔ 独立 DRM `gamescope` + `mangoapp` + Steam Gamepad UI 会话**（默认开机进桌面，可用 `rp6-session-select set-default gamescope` 更改；连续 2 次短时间退出自动退回桌面）。从 `rp6.launcher`“**独立游戏模式**”或执行 `rp6-session-select gamescope` 即可切换（通过 `rp6-input-mode gamescope` 将 InputPlumber 切至原生 **`deck-uhid`**（`28de:12f0`）Steam Deck 目标并加载 `rp6-gamescope.yaml`、切换 `balanced` 风扇与固定 `linux_arm64_stable` 通道避免 `-steamos3` 切回过时 `steamdeck_stable`）；在 Steam 电源菜单点“切换到桌面”（调用 `steamos-session-select`）或执行 `rp6-session-select desktop` 即可无缝返回桌面（还原为 `xbox-elite`）。`rp6-gamescope.yaml` 会把 RP6 实体彩色任天堂面键（右 A 红、下 B 黄、上 X 蓝、左 Y 绿）对齐至 `deck-uhid` 的 `a`/`b`/`x`/`y`，使 Steam 关闭“使用任天堂按键布局”时下方提示显示 `A 選擇 B 返回`，并保留原生 Quick Access（`...`）、`Select`（视图键）、`L4`/`R4` 与 `RightStick`（R3）。同时部署 `rp6-wifi-unpin-mac`（NM systemd drop-in + dispatcher + `22-rp6-wifi-mac.conf`），防止 Steam 的 `UpgradeInterfaceNameBoundActiveConnection` 将 Wi-Fi 配置锁定在 WCN7850 每次开机变动的随机 MAC 并关闭 `ath12k` 扫描 MAC 随机化。性能内嵌界面改以 `mangohud-rp6`（`pkgbuilds/mangohud-rp6/` + `patches/mangohud/` 共 10 份补丁）取代原版 `mangohud`，使 `mangoapp` 正确显示 Adreno `msm_dpu` GPU 负载／温度／devfreq 频率（`3d00000.gpu`）、`drm-resident-memory` VRAM 与 `qcom-battmgr-bat` 电量／功耗（`current_now * voltage_now`）／剩余时间（`time_to_empty_avg`），隐藏 SM8550 未暴露的独立 CPU／GPU 功耗字段，并将 HUD 重绘节流至 20 Hz 以避免重复渲染与 X11 轮询。自定义参数（如 `ORIENTATION`、`REFRESH_RATE`、`FAN_MODE`）可写入 `~/.config/rp6/gamescope-session.conf`。
+- **RP6 Power Control（`27-phase5-decky-power-control.sh`）**：Decky Loader 插件（`decky/rp6-power-control/`），共用底层 `rp6-power-mode` CLI 与开机还原服务 `rp6-power-restore.service`。提供四档 SM8550 性能（`eco`／`balanced`／`performance`／`max`，同步控制 CPU `policy0/3/7`、GPU `3d00000.gpu` 与联动风扇）、独立风扇覆写（`follow`／`quiet`／`balanced`／`performance`／`auto`）、每游戏独立档位自动切换、实时 CPU／GPU／风扇／电池状态，配置持久化于 `/var/lib/rp6/power-mode.json`。
 - **`rp6-gaming-mode`**：留在桌面内一键打开 **Steam Big Picture**、**RetroArch** 或 **PPSSPP**，自动隐藏屏幕键盘、切为 `RP6 Nintendo Gamepad` 手柄模式并开启 `balanced` 风扇曲线；结束后（或执行 `rp6-gaming-mode desktop`）自动还原原本的输入与风扇模式。
 - **`rp6-ui-scale`**：免重登即时切换 `DSI-1` 缩放倍率 `1.5×`（`1280×720`）↔ `2.0×`（`960×540`）。
 - **关屏幕与自动切换风扇（`rp6-screen-off`）**：短按**电源键**（`XF86PowerOff`）、按 **`SUPER + ALT + O`** 或点击 Dock 图标即可关闭屏幕并保持系统唤醒，同时自动切换为 `quiet` 静音风扇（`--fan-mode quiet`），唤醒时自动恢复 `balanced`（`--wake-fan-mode balanced`，含 `1.5 秒` 防误触冷却）。
@@ -145,6 +146,8 @@ omarchy-rp6/
 │       ├── 50-rp6-inputplumber.rules  # 授权 wheel/input 调用 InputPlumber LoadProfilePath 与 SetTargetDevices
 │       ├── 50-rp6-networkmanager.rules # 授权 wheel 管理 NetworkManager
 │       └── 50-rp6-suspend.rules        # 授权 wheel 执行 systemd 休眠
+├── decky/
+│   └── rp6-power-control/             # Decky 插件：四档性能、风扇覆写与每游戏独立配置
 ├── overlay/
 │   ├── etc/NetworkManager/
 │   │   ├── conf.d/22-rp6-wifi-mac.conf # 关闭 ath12k 扫描 MAC 随机化并设 dhcp-timeout=10
@@ -169,6 +172,7 @@ omarchy-rp6/
 │   │   ├── rp6-fand.service
 │   │   ├── rp6-fex-mesa.service
 │   │   ├── rp6-mirror-firewall.service
+│   │   ├── rp6-power-restore.service
 │   │   └── rp6-usb-gadget.service
 │   ├── etc/systemd/user/
 │   │   ├── rp6-backlight.service
@@ -183,7 +187,7 @@ omarchy-rp6/
 │   │   └── 99-rp6-gamepad.rules
 │   ├── usr/lib/systemd/system-sleep/
 │   │   └── rp6-s2idle-cpuidle         # s2idle 休眠／唤醒期间暂停 cpuidle state1
-│   ├── usr/local/bin/                 # 掌机工具（rp6-backlight、rp6-fan-mode、rp6-fan-status、rp6-gamescope-session、rp6-ime-*、rp6-input-mode、rp6-keyboard-theme、rp6-mirror、rp6-osk-*、rp6-screen-off、rp6-session-*、rp6-tts、rp6-voice-*、steamos-session-select）
+│   ├── usr/local/bin/                 # 掌机工具（rp6-backlight、rp6-fan-mode、rp6-fan-status、rp6-gamescope-session、rp6-ime-*、rp6-input-mode、rp6-keyboard-theme、rp6-mirror、rp6-osk-*、rp6-power-mode、rp6-screen-off、rp6-session-*、rp6-tts、rp6-voice-*、steamos-session-select）
 │   ├── usr/local/sbin/
 │   │   ├── rp6-bt-bdaddr.sh           # 为 WCN7850 hci0 生成固定本地管理 BD_ADDR（含重试）
 │   │   ├── rp6-fand                   # PWM 风扇曲线守护进程（3°C 迟滞与安全释放）
@@ -227,7 +231,8 @@ omarchy-rp6/
     ├── 23-mirror-rp6.sh                # 通过 USB-C 或 Tailscale 按需启用 wayvnc 镜像
     ├── 24-phase4-voice-io.sh           # 中文语音读写（voxtype SenseVoice、rp6-tts、RNNoise）
     ├── 25-phase4-decky-agent-doctor.sh # 安装 Decky Loader v4.0.0 ARM64 并部署 RP6 Agent Doctor 插件
-    └── 26-phase5-gamescope-session.sh # 部署独立 DRM Gamescope 游戏模式双会话切换
+    ├── 26-phase5-gamescope-session.sh # 部署独立 DRM Gamescope 游戏模式双会话切换
+    └── 27-phase5-decky-power-control.sh # 构建并部署 RP6 Power Control Decky 插件与 rp6-power-mode
 ```
 
 ## 前置依赖（x86_64 Arch / Omarchy 开发机）

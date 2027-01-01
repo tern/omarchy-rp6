@@ -39,6 +39,7 @@ The chassis is the gray RP6 front view, with the D-pad on top and colored face b
 
 - **`rp6.launcher` (Omarchy Shell Plugin)**: Press `Select` (desktop mode) or `SUPER + SHIFT + L`, tap the gamepad icon on the top bar, or tap the 4-tile icon on the dock to open the theme-synced big-icon overlay (`Apps`, `Gaming`, and `Controls` tabs). Navigate with D-Pad / left stick, `A`/`Enter` to launch, `L1`/`R1` to switch tabs, `B`/`Esc` to close, or tap directly.
 - **Standalone Gamescope Gaming Mode (Phase 5, `26-phase5-gamescope-session.sh`)**: Keeps Omarchy's native `greetd` + `uwsm` + Plymouth flow and dispatches between **Omarchy desktop ↔ standalone DRM `gamescope` + `mangoapp` + Steam Gamepad UI** via `rp6-session-launcher` (defaults to desktop boot; change with `rp6-session-select set-default gamescope`; falls back to desktop after 2 consecutive short exits). Launch from the **Gaming Mode** tile in `rp6.launcher` or run `rp6-session-select gamescope` (switches InputPlumber via `rp6-input-mode gamescope` to the native **`deck-uhid`** (`28de:12f0`) Steam Deck target with `rp6-gamescope.yaml`, sets the `balanced` fan curve, and pins `linux_arm64_stable` so `-steamos3` does not downgrade to stale `steamdeck_stable`); select "Switch to Desktop" in Steam's power menu (`steamos-session-select`) or run `rp6-session-select desktop` to return cleanly (restoring `xbox-elite`). `rp6-gamescope.yaml` maps RP6's colored physical Nintendo face buttons (East=A Red, South=B Yellow, North=X Blue, West=Y Green) onto `deck-uhid` `a`/`b`/`x`/`y` so Steam displays `A 選擇 B 返回` when Steam's Nintendo layout toggle is **OFF**, while leaving Quick Access (`...`), `Select` (View), `L4`/`R4` paddles, and `RightStick` (R3) native. Also deploys `rp6-wifi-unpin-mac` (NM systemd drop-in + dispatcher + `22-rp6-wifi-mac.conf`) so Steam's `UpgradeInterfaceNameBoundActiveConnection` cannot pin saved Wi-Fi profiles to WCN7850's ephemeral per-boot MAC and `ath12k` scan MAC randomization stays disabled. Replace stock `mangohud` with `mangohud-rp6` (`pkgbuilds/mangohud-rp6/` + 10 patches in `patches/mangohud/`) so the Gamescope Performance Overlay (`mangoapp`) reports live Adreno `msm_dpu` GPU utilization/temp/devfreq clock (`3d00000.gpu`), `drm-resident-memory` VRAM, and `qcom-battmgr-bat` battery percentage/wattage (`current_now * voltage_now`)/remaining time (`time_to_empty_avg`), hides unsupported SM8550 per-rail CPU/GPU watt counters, and paces HUD redraws to 20 Hz to avoid redundant render passes and X11 round-trips. Override defaults (`ORIENTATION`, `REFRESH_RATE`, `FAN_MODE`, etc.) in `~/.config/rp6/gamescope-session.conf`.
+- **RP6 Power Control (`27-phase5-decky-power-control.sh`)**: Decky Loader plugin (`decky/rp6-power-control/`) backed by the shared `rp6-power-mode` CLI and `rp6-power-restore.service`. Provides four SM8550 tiers (`eco` / `balanced` / `performance` / `max` controlling CPU `policy0/3/7`, GPU `3d00000.gpu`, and linked fan), independent fan override (`follow` / `quiet` / `balanced` / `performance` / `auto`), per-game profile auto-switching, live CPU/GPU/fan/battery telemetry, and boot persistence in `/var/lib/rp6/power-mode.json`.
 - **`rp6-gaming-mode`**: In-desktop one-tap launcher for **Steam Big Picture**, **RetroArch**, and **PPSSPP** that hides the OSK, switches InputPlumber to `RP6 Nintendo Gamepad`, sets `rp6-fan-mode balanced`, and restores your previous desktop/fan mode on exit (or via `rp6-gaming-mode desktop`).
 - **`rp6-ui-scale`**: Instantly toggles `DSI-1` between `1.5×` (`1280×720`) and `2.0×` (`960×540`) without disturbing rotation.
 - **Screen Off & Auto Fan Switch (`rp6-screen-off`)**: Short-press the **Power key** (`XF86PowerOff`) or press **`SUPER + ALT + O`** (or tap the Dock icon) to turn off the display while keeping the system awake, automatically switching to `quiet` fan mode (`--fan-mode quiet`) and restoring `balanced` on wake (`--wake-fan-mode balanced`, with a `1.5 s` wake cooldown).
@@ -145,6 +146,8 @@ omarchy-rp6/
 │       ├── 50-rp6-inputplumber.rules  # Allow wheel/input to call InputPlumber LoadProfilePath & SetTargetDevices
 │       ├── 50-rp6-networkmanager.rules # Allow wheel to manage NetworkManager
 │       └── 50-rp6-suspend.rules        # Allow wheel to suspend via systemd
+├── decky/
+│   └── rp6-power-control/             # Decky plugin: 4-tier power profiles, fan override & per-game profiles
 ├── overlay/
 │   ├── etc/NetworkManager/
 │   │   ├── conf.d/22-rp6-wifi-mac.conf # Disable ath12k scan MAC randomization & set dhcp-timeout=10
@@ -169,6 +172,7 @@ omarchy-rp6/
 │   │   ├── rp6-fand.service
 │   │   ├── rp6-fex-mesa.service
 │   │   ├── rp6-mirror-firewall.service
+│   │   ├── rp6-power-restore.service
 │   │   └── rp6-usb-gadget.service
 │   ├── etc/systemd/user/
 │   │   ├── rp6-backlight.service
@@ -183,7 +187,7 @@ omarchy-rp6/
 │   │   └── 99-rp6-gamepad.rules
 │   ├── usr/lib/systemd/system-sleep/
 │   │   └── rp6-s2idle-cpuidle         # Disable cpuidle state1 across s2idle suspend/resume
-│   ├── usr/local/bin/                 # Handheld helpers (rp6-backlight, rp6-fan-mode, rp6-fan-status, rp6-gamescope-session, rp6-ime-*, rp6-input-mode, rp6-keyboard-theme, rp6-mirror, rp6-osk-*, rp6-screen-off, rp6-session-*, rp6-tts, rp6-voice-*, steamos-session-select)
+│   ├── usr/local/bin/                 # Handheld helpers (rp6-backlight, rp6-fan-mode, rp6-fan-status, rp6-gamescope-session, rp6-ime-*, rp6-input-mode, rp6-keyboard-theme, rp6-mirror, rp6-osk-*, rp6-power-mode, rp6-screen-off, rp6-session-*, rp6-tts, rp6-voice-*, steamos-session-select)
 │   ├── usr/local/sbin/
 │   │   ├── rp6-bt-bdaddr.sh           # Generate persistent locally administered BD_ADDR for WCN7850 hci0 (with retry)
 │   │   ├── rp6-fand                   # PWM fan curve daemon with 3C hysteresis & safe release
@@ -227,7 +231,8 @@ omarchy-rp6/
     ├── 23-mirror-rp6.sh                # Opt-in wayvnc mirroring over USB-C or Tailscale
     ├── 24-phase4-voice-io.sh           # Chinese voice I/O (voxtype SenseVoice, rp6-tts, RNNoise)
     ├── 25-phase4-decky-agent-doctor.sh # Install Decky Loader v4.0.0 ARM64 and deploy RP6 Agent Doctor plugin
-    └── 26-phase5-gamescope-session.sh # Deploy standalone DRM Gamescope Gaming Mode session switching
+    ├── 26-phase5-gamescope-session.sh # Deploy standalone DRM Gamescope Gaming Mode session switching
+    └── 27-phase5-decky-power-control.sh # Build and deploy RP6 Power Control Decky plugin + rp6-power-mode
 ```
 
 ## Prerequisites (x86_64 Arch / Omarchy Host)
