@@ -1,0 +1,158 @@
+#!/usr/bin/env bash
+# Switch RP6 between Omarchy Hyprland desktop and standalone Gamescope Gaming Mode.
+set -euo pipefail
+
+STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/rp6"
+RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+NEXT_FILE="$STATE_DIR/next-session"
+DEFAULT_FILE="$STATE_DIR/default-session"
+SWITCHING_FLAG="$RUNTIME_DIR/rp6-session-switching"
+PREV_FAN_FILE="$RUNTIME_DIR/rp6-gamescope-prev-fan"
+FAIL_FILE="$RUNTIME_DIR/rp6-gamescope-failures"
+
+mkdir -p "$STATE_DIR"
+
+usage() {
+  cat <<'EOF'
+Usage: rp6-session-select <gamescope|desktop|set-default <desktop|gamescope>|status>
+EOF
+}
+
+normalize_session() {
+  local raw="$1"
+  case "${raw,,}" in
+    gamescope|gaming|steam)
+      printf 'gamescope\n'
+      ;;
+    desktop|plasma|hyprland)
+      printf 'desktop\n'
+      ;;
+    *)
+      return 1
+      ;;
+  esac
+}
+
+current_active_session() {
+  if pgrep -x gamescope-wl >/dev/null 2>&1 || pgrep -x gamescope >/dev/null 2>&1; then
+    printf 'gamescope\n'
+  elif pgrep -x Hyprland >/dev/null 2>&1; then
+    printf 'hyprland\n'
+  else
+    printf 'none\n'
+  fi
+}
+
+current_input_mode() {
+  local out=""
+  if command -v rp6-input-mode >/dev/null 2>&1; then
+    out="$(rp6-input-mode status 2>/dev/null || true)"
+  fi
+  if [[ "$out" == *"Gamepad"* ]]; then
+    printf 'gamepad\n'
+  else
+    printf 'desktop\n'
+  fi
+}
+
+current_fan_mode() {
+  if [[ -r /var/lib/rp6/fan-mode ]]; then
+    tr -d '[:space:]' </var/lib/rp6/fan-mode
+  else
+    printf 'balanced\n'
+  fi
+}
+
+execute_switch() {
+  local target="$1"
+  printf '%s\n' "$target" >"$NEXT_FILE"
+  touch "$SWITCHING_FLAG"
+  if [[ "$target" == "gamescope" ]]; then
+    rm -f "$FAIL_FILE" 2>/dev/null || true
+  fi
+
+  if pgrep -x steam >/dev/null 2>&1; then
+    DISPLAY="${DISPLAY:-:0}" steam -shutdown >/dev/null 2>&1 || true
+    for _ in $(seq 1 12); do
+      pgrep -x steam >/dev/null 2>&1 || break
+      sleep 0.5
+    done
+  fi
+
+  if [[ "$target" == "desktop" && -r "$PREV_FAN_FILE" ]]; then
+    local prev_fan
+    prev_fan="$(tr -d '[:space:]' <"$PREV_FAN_FILE")"
+    rm -f "$PREV_FAN_FILE" 2>/dev/null || true
+    case "$prev_fan" in
+      auto|quiet|balanced|performance)
+        command -v rp6-fan-mode >/dev/null 2>&1 && rp6-fan-mode "$prev_fan" >/dev/null 2>&1 || true
+        ;;
+      *)
+        command -v rp6-fan-mode >/dev/null 2>&1 && rp6-fan-mode balanced >/dev/null 2>&1 || true
+        ;;
+    esac
+  fi
+
+  # Let rp6-session-restart stop greetd directly so greetd never spawns
+  # agreety between initial_session exit and service restart.
+  exec sudo -n /usr/local/sbin/rp6-session-restart
+}
+
+dispatch_switch() {
+  local target="$1"
+  export XDG_RUNTIME_DIR="$RUNTIME_DIR"
+  export DBUS_SESSION_BUS_ADDRESS="${DBUS_SESSION_BUS_ADDRESS:-unix:path=${XDG_RUNTIME_DIR}/bus}"
+
+  if command -v systemd-run >/dev/null 2>&1 && [[ -S "${XDG_RUNTIME_DIR}/bus" ]]; then
+    systemctl --user reset-failed rp6-session-switch.service >/dev/null 2>&1 || true
+    if systemd-run --user --unit=rp6-session-switch --collect --no-block \
+      /usr/local/bin/rp6-session-select --execute-switch "$target" >/dev/null 2>&1; then
+      exit 0
+    fi
+  fi
+
+  nohup setsid /usr/local/bin/rp6-session-select --execute-switch "$target" >/dev/null 2>&1 < /dev/null &
+}
+
+cmd="${1:-status}"
+case "$cmd" in
+  --execute-switch)
+    if [[ $# -lt 2 ]]; then
+      usage >&2
+      exit 2
+    fi
+    target="$(normalize_session "$2")" || { usage >&2; exit 2; }
+    execute_switch "$target"
+    ;;
+  status)
+    default_session="desktop"
+    [[ -r "$DEFAULT_FILE" ]] && default_session="$(tr -d '[:space:]' <"$DEFAULT_FILE")"
+    next_session="none"
+    [[ -r "$NEXT_FILE" ]] && next_session="$(tr -d '[:space:]' <"$NEXT_FILE")"
+    echo "active_session=$(current_active_session)"
+    echo "default_session=${default_session}"
+    echo "next_session=${next_session}"
+    echo "input_mode=$(current_input_mode)"
+    echo "fan_mode=$(current_fan_mode)"
+    ;;
+  set-default)
+    if [[ $# -lt 2 ]]; then
+      usage >&2
+      exit 2
+    fi
+    target="$(normalize_session "$2")" || { usage >&2; exit 2; }
+    printf '%s\n' "$target" >"$DEFAULT_FILE"
+    echo "default_session=${target}"
+    ;;
+  gamescope|gaming|steam|desktop|plasma|hyprland)
+    target="$(normalize_session "$cmd")"
+    dispatch_switch "$target"
+    ;;
+  -h|--help)
+    usage
+    ;;
+  *)
+    usage >&2
+    exit 2
+    ;;
+esac

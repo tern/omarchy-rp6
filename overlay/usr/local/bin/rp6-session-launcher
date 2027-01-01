@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+# greetd [initial_session] dispatcher for RP6.
+# Chooses between Omarchy Hyprland desktop (default) and standalone Gamescope Gaming Mode,
+# with a one-shot next-session override, escape hatch, and crash-loop fallback.
+set -euo pipefail
+
+STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/rp6"
+RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+NEXT_FILE="$STATE_DIR/next-session"
+DEFAULT_FILE="$STATE_DIR/default-session"
+FAIL_FILE="$RUNTIME_DIR/rp6-gamescope-failures"
+FORCE_DESKTOP_FLAG="/tmp/rp6-force-desktop"
+
+trim_lower() {
+  tr -d '[:space:]' | tr '[:upper:]' '[:lower:]'
+}
+
+target="desktop"
+if [[ -e "$FORCE_DESKTOP_FLAG" ]]; then
+  rm -f "$FORCE_DESKTOP_FLAG" "$NEXT_FILE" 2>/dev/null || true
+  target="desktop"
+elif [[ -r "$NEXT_FILE" ]]; then
+  target="$(trim_lower <"$NEXT_FILE")"
+  rm -f "$NEXT_FILE" 2>/dev/null || true
+elif [[ -r "$DEFAULT_FILE" ]]; then
+  target="$(trim_lower <"$DEFAULT_FILE")"
+fi
+
+case "$target" in
+  gamescope|gaming|steam)
+    target="gamescope"
+    ;;
+  *)
+    target="desktop"
+    ;;
+esac
+
+if [[ "$target" == "gamescope" && -r "$FAIL_FILE" ]]; then
+  fail_count="$(wc -l <"$FAIL_FILE" | tr -d '[:space:]')"
+  if [[ "$fail_count" =~ ^[0-9]+$ ]] && (( fail_count >= 2 )); then
+    echo "rp6-session-launcher: Gamescope failed ${fail_count} times; falling back to desktop" >&2
+    rm -f "$FAIL_FILE" 2>/dev/null || true
+    target="desktop"
+  fi
+fi
+
+if [[ "$target" == "gamescope" && -x /usr/local/bin/rp6-gamescope-session ]]; then
+  exec systemd-cat --identifier=rp6-gamescope-session /usr/local/bin/rp6-gamescope-session
+fi
+
+rm -f "$FAIL_FILE" 2>/dev/null || true
+exec /usr/share/omarchy/default/splash/login-session

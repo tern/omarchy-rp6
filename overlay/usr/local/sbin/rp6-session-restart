@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# Stop greetd cleanly (without spawning agreety), wait for the active compositor
+# to release /dev/dri/card1 so the MIPI DSI panel finishes unpreparing cleanly,
+# clear greetd's one-shot runfile so [initial_session] runs again, and start greetd.
+set -euo pipefail
+systemctl stop greetd.service || true
+for _ in $(seq 1 40); do
+  if ! pgrep -x Hyprland >/dev/null 2>&1 \
+    && ! pgrep -x gamescope-wl >/dev/null 2>&1 \
+    && ! pgrep -x gamescope >/dev/null 2>&1; then
+    break
+  fi
+  sleep 0.2
+done
+sleep 0.5
+rm -f /run/greetd.run
+exec systemctl start --no-block greetd.service

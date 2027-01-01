@@ -1,0 +1,318 @@
+#!/usr/bin/env bash
+# Standalone DRM Gamescope + mangoapp + Steam Gamepad UI session for RP6.
+set -euo pipefail
+
+export XDG_SESSION_CLASS=user
+export XDG_SESSION_TYPE=x11
+export XDG_CURRENT_DESKTOP=gamescope
+export XDG_SESSION_DESKTOP=gamescope
+export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+
+STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/rp6"
+CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
+NEXT_FILE="$STATE_DIR/next-session"
+FAIL_FILE="$XDG_RUNTIME_DIR/rp6-gamescope-failures"
+PREV_FAN_FILE="$XDG_RUNTIME_DIR/rp6-gamescope-prev-fan"
+SWITCHING_FLAG="$XDG_RUNTIME_DIR/rp6-session-switching"
+
+mkdir -p "$STATE_DIR"
+
+load_env_file() {
+  local file="$1"
+  local line=""
+  [[ -r "$file" ]] || return 0
+  while IFS= read -r line || [[ -n "$line" ]]; do
+    [[ -z "$line" || "$line" =~ ^[[:space:]]*# ]] && continue
+    if [[ "$line" =~ ^[A-Za-z_][A-Za-z0-9_]*= ]]; then
+      local key="${line%%=*}"
+      local val="${line#*=}"
+      if [[ "$val" =~ ^\"(.*)\"$ || "$val" =~ ^\'(.*)\'$ ]]; then
+        val="${BASH_REMATCH[1]}"
+      fi
+      export "${key}=${val}"
+    fi
+  done <"$file"
+}
+
+shopt -s nullglob
+for env_file in /etc/environment.d/*.conf "$CONFIG_HOME"/environment.d/*.conf; do
+  load_env_file "$env_file"
+done
+shopt -u nullglob
+
+# Optional user overrides (ORIENTATION, OUTPUT_WIDTH, OUTPUT_HEIGHT, REFRESH_RATE, FAN_MODE, etc.)
+if [[ -r "$CONFIG_HOME/rp6/gamescope-session.conf" ]]; then
+  # shellcheck disable=SC1090
+  source "$CONFIG_HOME/rp6/gamescope-session.conf"
+fi
+
+ORIENTATION="${ORIENTATION:-left}"
+OUTPUT_WIDTH="${OUTPUT_WIDTH:-1920}"
+OUTPUT_HEIGHT="${OUTPUT_HEIGHT:-1080}"
+REFRESH_RATE="${REFRESH_RATE:-120}"
+OUTPUT_CONNECTOR="${OUTPUT_CONNECTOR:-*,DSI-1}"
+TOUCH_MODE="${TOUCH_MODE:-4}"
+HIDE_CURSOR_DELAY_MS="${HIDE_CURSOR_DELAY_MS:-3000}"
+FADE_OUT_DURATION_MS="${FADE_OUT_DURATION_MS:-200}"
+FAN_MODE="${FAN_MODE:-performance}"
+EXTRA_GAMESCOPE_ARGS="${EXTRA_GAMESCOPE_ARGS:-}"
+EXTRA_STEAM_ARGS="${EXTRA_STEAM_ARGS:-}"
+
+# Ensure audio services are up under this user session.
+# Stop rp6-backlight.service so it never polls actual_brightness (MIPI DSI RX)
+# while the DSI panel is tearing down or re-initializing under gamescope.
+systemctl --user stop rp6-backlight.service >/dev/null 2>&1 || true
+systemctl --user start pipewire.service wireplumber.service pipewire-pulse.service >/dev/null 2>&1 || true
+
+# Save current fan mode before entering gaming mode.
+if [[ ! -r "$PREV_FAN_FILE" ]]; then
+  prev_fan="balanced"
+  if [[ -r /var/lib/rp6/fan-mode ]]; then
+    prev_fan="$(tr -d '[:space:]' </var/lib/rp6/fan-mode)"
+  fi
+  case "$prev_fan" in
+    auto|quiet|balanced|performance) ;;
+    *) prev_fan="balanced" ;;
+  esac
+  printf '%s\n' "$prev_fan" >"$PREV_FAN_FILE"
+fi
+
+restore_fan_mode() {
+  local prev_fan="balanced"
+  if [[ -r "$PREV_FAN_FILE" ]]; then
+    prev_fan="$(tr -d '[:space:]' <"$PREV_FAN_FILE")"
+    rm -f "$PREV_FAN_FILE" 2>/dev/null || true
+  fi
+  case "$prev_fan" in
+    auto|quiet|balanced|performance) ;;
+    *) prev_fan="balanced" ;;
+  esac
+  if command -v rp6-fan-mode >/dev/null 2>&1; then
+    rp6-fan-mode "$prev_fan" >/dev/null 2>&1 || true
+  fi
+}
+
+return_to_desktop_and_restart() {
+  mkdir -p "$STATE_DIR"
+  printf 'desktop\n' >"$NEXT_FILE"
+  if [[ -x /usr/local/sbin/rp6-session-restart ]]; then
+    sudo -n /usr/local/sbin/rp6-session-restart || true
+  fi
+}
+
+if command -v rp6-fan-mode >/dev/null 2>&1; then
+  rp6-fan-mode "$FAN_MODE" >/dev/null 2>&1 || true
+fi
+if command -v rp6-input-mode >/dev/null 2>&1; then
+  rp6-input-mode gamepad >/dev/null 2>&1 || true
+fi
+
+# Gamescope + SteamOS session environment (kept process-local so user systemd stays clean).
+export mesa_glthread=true
+export ENABLE_GAMESCOPE_WSI=1
+export SDL_VIDEO_MINIMIZE_ON_FOCUS_LOSS=0
+export vk_xwayland_wait_ready=false
+export GAMESCOPE_DISABLE_ASYNC_FLIPS=1
+export GAMESCOPE_NV12_COLORSPACE=k_EStreamColorspace_BT601
+export VKD3D_SWAPCHAIN_LATENCY_FRAMES=3
+export GAMESCOPE_MODE_SAVE_FILE="$CONFIG_HOME/gamescope/modes.cfg"
+mkdir -p "$(dirname "$GAMESCOPE_MODE_SAVE_FILE")"
+touch "$GAMESCOPE_MODE_SAVE_FILE"
+
+export STEAM_GAMESCOPE_DYNAMIC_FPSLIMITER=1
+export STEAM_GAMESCOPE_FANCY_SCALING_SUPPORT=1
+export STEAM_GAMESCOPE_NIS_SUPPORTED=1
+export STEAM_MANGOAPP_PRESETS_SUPPORTED=1
+export STEAM_USE_MANGOAPP=1
+export STEAM_MANGOAPP_HORIZONTAL_SUPPORTED=1
+export STEAM_MULTIPLE_XWAYLANDS=1
+export STEAM_DISABLE_AUDIO_DEVICE_SWITCHING=1
+export STEAM_ENABLE_VOLUME_HANDLER=1
+export STEAM_DISPLAY_REFRESH_LIMITS=60,120
+export STEAM_DISABLE_MANGOAPP_ATOM_WORKAROUND=1
+export SRT_LOG_TO_JOURNAL=1
+export STEAMOS_STEAM_REBOOT_SENTINEL="/tmp/steamos-reboot-sentinel"
+export STEAMOS_STEAM_SHUTDOWN_SENTINEL="/tmp/steamos-shutdown-sentinel"
+export SYSTEM_PATH="$PATH"
+export SYSTEM_LD_LIBRARY_PATH="${LD_LIBRARY_PATH:-}"
+
+tmpdir="$(mktemp -p "$XDG_RUNTIME_DIR" -d -t gamescope.XXXXXXX)"
+socket="$tmpdir/startup.socket"
+stats="$tmpdir/stats.pipe"
+limiter="$tmpdir/limiter"
+mangohud_cfg="$tmpdir/mangohud.conf"
+mkfifo -- "$socket" "$stats"
+echo "no_display" >"$mangohud_cfg"
+touch "$limiter"
+
+export GAMESCOPE_STATS="$stats"
+export GAMESCOPE_LIMITER_FILE="$limiter"
+export MANGOHUD_CONFIGFILE="$mangohud_cfg"
+
+# Claim global gamescope stats session link if available.
+sessionlink="$XDG_RUNTIME_DIR/gamescope-stats"
+lockfile="${sessionlink}.lck"
+exec 9>"$lockfile"
+if flock -n 9; then
+  rm -f "$sessionlink"
+  ln -sf "$tmpdir" "$sessionlink"
+fi
+
+gamescope_pid=""
+mango_loop_pid=""
+
+stop_pid() {
+  local pid="$1"
+  local label="$2"
+  [[ -n "$pid" ]] || return 0
+  if kill -0 "$pid" 2>/dev/null; then
+    kill "$pid" 2>/dev/null || true
+    for _ in $(seq 1 10); do
+      kill -0 "$pid" 2>/dev/null || break
+      sleep 0.5
+    done
+    if kill -0 "$pid" 2>/dev/null; then
+      echo "rp6-gamescope-session: force-killing ${label} (${pid})" >&2
+      kill -9 "$pid" 2>/dev/null || true
+    fi
+  fi
+  wait "$pid" 2>/dev/null || true
+}
+
+steam_dir="${HOME}/.local/share/Steam"
+steam_channel="linux_arm64_stable"
+
+sync_steam_beta_channel() {
+  if [[ -n "$steam_channel" && -f "$steam_dir/package/steam_client_${steam_channel}_linuxarm64.installed" ]]; then
+    mkdir -p "$steam_dir/package"
+    printf '%s' "$steam_channel" >"$steam_dir/package/beta" 2>/dev/null || true
+  fi
+}
+
+cleanup_children() {
+  sync_steam_beta_channel
+  if [[ -n "$mango_loop_pid" ]]; then
+    pkill -P "$mango_loop_pid" 2>/dev/null || true
+    stop_pid "$mango_loop_pid" "mangoapp-loop"
+    mango_loop_pid=""
+  fi
+  if [[ -n "$gamescope_pid" ]]; then
+    stop_pid "$gamescope_pid" "gamescope"
+    gamescope_pid=""
+  fi
+  rm -rf "$tmpdir" 2>/dev/null || true
+}
+trap cleanup_children EXIT INT TERM
+
+gamescope_args=(
+  --backend drm
+  --prefer-output "$OUTPUT_CONNECTOR"
+  --force-orientation "$ORIENTATION"
+  -W "$OUTPUT_WIDTH"
+  -H "$OUTPUT_HEIGHT"
+  -r "$REFRESH_RATE"
+  --xwayland-count 2
+  --default-touch-mode "$TOUCH_MODE"
+  --hide-cursor-delay "$HIDE_CURSOR_DELAY_MS"
+  --fade-out-duration "$FADE_OUT_DURATION_MS"
+  --steam
+  -R "$socket"
+  -T "$stats"
+)
+if [[ -n "$EXTRA_GAMESCOPE_ARGS" ]]; then
+  read -r -a extra_gs_arr <<<"$EXTRA_GAMESCOPE_ARGS"
+  gamescope_args+=("${extra_gs_arr[@]}")
+fi
+
+echo "rp6-gamescope-session: starting gamescope (${gamescope_args[*]})"
+/usr/bin/gamescope "${gamescope_args[@]}" &
+gamescope_pid=$!
+
+if read -r -t 10 response_x_display response_wl_display <>"$socket"; then
+  export DISPLAY="$response_x_display"
+  export GAMESCOPE_WAYLAND_DISPLAY="$response_wl_display"
+  echo "rp6-gamescope-session: ready DISPLAY=${DISPLAY} GAMESCOPE_WAYLAND_DISPLAY=${GAMESCOPE_WAYLAND_DISPLAY}"
+else
+  echo "rp6-gamescope-session: ERROR: gamescope did not become ready within 10s" >&2
+  echo "gamescope_start_failed" >>"$FAIL_FILE"
+  cleanup_children
+  restore_fan_mode
+  return_to_desktop_and_restart
+  exit 1
+fi
+
+# Start mangoapp in a restart loop so Steam's QAM performance overlay stays responsive.
+if command -v mangoapp >/dev/null 2>&1; then
+  (
+    while true; do
+      mangoapp || true
+      sleep 1
+    done
+  ) &
+  mango_loop_pid=$!
+fi
+
+# Keep Decky Loader's CEF remote debugging enabled if already opted in.
+if [[ -f "$steam_dir/.cef-enable-remote-debugging" ]]; then
+  touch "$steam_dir/.cef-enable-remote-debugging"
+fi
+
+# Valve's arm64 steamdeck_* channels lag behind linux_arm64_stable, and -steamos3
+# forces package/beta to steamdeck_stable; pin the current arm64 channel per session.
+file_beta=""
+if [[ -r "$steam_dir/package/beta" ]]; then
+  file_beta="$(tr -d '[:space:]' <"$steam_dir/package/beta")"
+fi
+case "$file_beta" in
+  steamdeck_publicbeta|steamdeck_beta|linux_arm64_publicbeta)
+    steam_channel="linux_arm64_publicbeta"
+    ;;
+  *)
+    steam_channel="linux_arm64_stable"
+    ;;
+esac
+
+steam_args=(-gamepadui -steamos3 -steampal -steamdeck -clientbeta "$steam_channel")
+if [[ -n "$EXTRA_STEAM_ARGS" ]]; then
+  read -r -a extra_steam_arr <<<"$EXTRA_STEAM_ARGS"
+  steam_args+=("${extra_steam_arr[@]}")
+fi
+
+SECONDS=0
+steam_rc=0
+echo "rp6-gamescope-session: launching steam ${steam_args[*]}"
+steam "${steam_args[@]}" || steam_rc=$?
+echo "rp6-gamescope-session: steam exited rc=${steam_rc} after ${SECONDS}s"
+sync_steam_beta_channel
+
+if [[ -e "$STEAMOS_STEAM_REBOOT_SENTINEL" ]]; then
+  rm -f "$STEAMOS_STEAM_REBOOT_SENTINEL" "$FAIL_FILE"
+  restore_fan_mode
+  cleanup_children
+  systemctl reboot
+  exit 0
+fi
+
+if [[ -e "$STEAMOS_STEAM_SHUTDOWN_SENTINEL" ]]; then
+  rm -f "$STEAMOS_STEAM_SHUTDOWN_SENTINEL" "$FAIL_FILE"
+  restore_fan_mode
+  cleanup_children
+  systemctl poweroff
+  exit 0
+fi
+
+restore_fan_mode
+cleanup_children
+
+if [[ -e "$SWITCHING_FLAG" ]]; then
+  rm -f "$SWITCHING_FLAG" "$FAIL_FILE"
+  exit 0
+fi
+
+if (( SECONDS < 45 )); then
+  echo "short_exit" >>"$FAIL_FILE"
+else
+  rm -f "$FAIL_FILE" 2>/dev/null || true
+fi
+
+return_to_desktop_and_restart

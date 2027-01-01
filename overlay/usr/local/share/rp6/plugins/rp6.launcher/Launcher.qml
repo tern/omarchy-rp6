@@ -82,12 +82,12 @@ Item {
     }
     if (root.currentTab === 1) {
       return [
+        { key: "game.steam_gamescope", icon: "steam", glyph: "\u{F04D3}", cmd: "rp6-session-select gamescope" },
         { key: "game.steam_bp", icon: "steam", glyph: "\u{F04D3}", cmd: "rp6-gaming-mode steam" },
         { key: "game.retroarch", icon: "com.libretro.RetroArch", glyph: "\u{F0297}", cmd: "rp6-gaming-mode retroarch" },
         { key: "game.ppsspp", icon: "ppsspp", glyph: "\u{F05BA}", cmd: "rp6-gaming-mode ppsspp" },
         { key: "game.vibes", icon: "applications-games", glyph: "\u{F0298}", cmd: "omarchy-games-vibes-launch" },
-        { key: "game.steam_desktop", icon: "steam", glyph: "\u{F04D3}", cmd: "steam" },
-        { key: "game.exit", icon: "user-desktop", glyph: "\u{F0379}", cmd: "rp6-gaming-mode desktop" }
+        { key: "game.steam_desktop", icon: "steam", glyph: "\u{F04D3}", cmd: "steam" }
       ]
     }
     return [

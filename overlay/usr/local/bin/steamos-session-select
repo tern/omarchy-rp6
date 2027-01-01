@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# Invoked by Steam ("Switch to Desktop") inside Gamescope Gaming Mode.
+set -euo pipefail
+exec /usr/local/bin/rp6-session-select "${1:-desktop}"

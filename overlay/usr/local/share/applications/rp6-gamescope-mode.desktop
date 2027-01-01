@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Steam Gaming Mode (Gamescope)
+Name[zh_TW]=Steam 遊戲模式（Gamescope）
+Name[zh_CN]=Steam 游戏模式（Gamescope）
+Comment=Switch session to standalone Gamescope Steam Gaming Mode
+Exec=/usr/local/bin/rp6-session-select gamescope
+Icon=steam
+Terminal=false
+Categories=Game;
+StartupNotify=false

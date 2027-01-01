@@ -1,0 +1,2 @@
+# Allow wheel users on RP6 to switch between Omarchy desktop and Gamescope session via greetd.
+%wheel ALL=(root) NOPASSWD: /usr/local/sbin/rp6-session-restart

@@ -38,7 +38,8 @@ The chassis is the gray RP6 front view, with the D-pad on top and colored face b
 ## Handheld Big-Icon Launcher & Gaming Mode
 
 - **`rp6.launcher` (Omarchy Shell Plugin)**: Press `Select` (desktop mode) or `SUPER + SHIFT + L`, tap the gamepad icon on the top bar, or tap the 4-tile icon on the dock to open the theme-synced big-icon overlay (`Apps`, `Gaming`, and `Controls` tabs). Navigate with D-Pad / left stick, `A`/`Enter` to launch, `L1`/`R1` to switch tabs, `B`/`Esc` to close, or tap directly.
-- **`rp6-gaming-mode`**: One-tap launcher for **Steam Big Picture**, **RetroArch**, and **PPSSPP** that hides the OSK, switches InputPlumber to `RP6 Nintendo Gamepad`, sets `rp6-fan-mode performance`, and restores your previous desktop/fan mode on exit (or via `rp6-gaming-mode desktop`).
+- **Standalone Gamescope Gaming Mode (Phase 5, `26-phase5-gamescope-session.sh`)**: Keeps Omarchy's native `greetd` + `uwsm` + Plymouth flow and dispatches between **Omarchy desktop ↔ standalone DRM `gamescope` + `mangoapp` + Steam Gamepad UI** via `rp6-session-launcher` (defaults to desktop boot; change with `rp6-session-select set-default gamescope`; falls back to desktop after 2 consecutive short exits). Launch from the **Gaming Mode** tile in `rp6.launcher` or run `rp6-session-select gamescope` (switches to gamepad mode, `performance` fan curve, and pins `linux_arm64_stable` so `-steamos3` does not downgrade to stale `steamdeck_stable`); select "Switch to Desktop" in Steam's power menu (`steamos-session-select`) or run `rp6-session-select desktop` to return cleanly. Override defaults (`ORIENTATION`, `REFRESH_RATE`, `FAN_MODE`, etc.) in `~/.config/rp6/gamescope-session.conf`.
+- **`rp6-gaming-mode`**: In-desktop one-tap launcher for **Steam Big Picture**, **RetroArch**, and **PPSSPP** that hides the OSK, switches InputPlumber to `RP6 Nintendo Gamepad`, sets `rp6-fan-mode performance`, and restores your previous desktop/fan mode on exit (or via `rp6-gaming-mode desktop`).
 - **`rp6-ui-scale`**: Instantly toggles `DSI-1` between `1.5×` (`1280×720`) and `2.0×` (`960×540`) without disturbing rotation.
 - **Screen Off & Auto Fan Switch (`rp6-screen-off`)**: Short-press the **Power key** (`XF86PowerOff`) or press **`SUPER + ALT + O`** (or tap the Dock icon) to turn off the display while keeping the system awake, automatically switching to `quiet` fan mode (`--fan-mode quiet`) and restoring `balanced` on wake (`--wake-fan-mode balanced`, with a `1.5 s` wake cooldown).
 - **Idle Screen Off (`shell.json`)**: `rp6.launcher` watches `idle.screenOff` (seconds) in `~/.config/omarchy/shell.json` (e.g., `600` = 10 min) to invoke `rp6-screen-off` automatically without suspending; focused Steam games (`^steam_app_.*`) inhibit idle via `idle_inhibit = "focus"`.
@@ -143,12 +144,15 @@ omarchy-rp6/
 │       └── 50-rp6-suspend.rules        # Allow wheel to suspend via systemd
 ├── overlay/
 │   ├── etc/environment.d/60-rp6-fex.conf # Point fex-compat-tool at RP6 Turnip provider
-│   ├── etc/greetd/config.toml         # greetd autologin template (actual user filled in by script)
+│   ├── etc/greetd/
+│   │   ├── config.toml                # greetd autologin template (actual user filled in by script)
+│   │   └── config-gamescope.toml      # Phase 5 Gamescope/desktop session dispatcher template
 │   ├── etc/inputplumber/              # RP6 device config and desktop/gamepad profiles
 │   ├── etc/mkinitcpio.conf.d/zz-rp6-hooks.conf
 │   ├── etc/modules-load.d/rp6-audio.conf
 │   ├── etc/nftables.d/rp6-mirror-only.nft # Restrict wayvnc TCP/5900 to USB-C and Tailscale
 │   ├── etc/pipewire/pipewire.conf.d/90-rp6-rnnoise.conf # Optional 48 kHz RNNoise virtual mic source
+│   ├── etc/sudoers.d/50-rp6-session-restart # Allow wheel to run rp6-session-restart for session switching
 │   ├── etc/sysctl.d/99-rp6-zram.conf  # zram VM tuning (swappiness=180, page-cluster=0)
 │   ├── etc/systemd/journald.conf.d/50-rp6-size.conf # Bound journal to 64M / 14day
 │   ├── etc/systemd/sleep.conf.d/10-rp6-s2idle.conf
@@ -170,14 +174,15 @@ omarchy-rp6/
 │   │   └── 99-rp6-gamepad.rules
 │   ├── usr/lib/systemd/system-sleep/
 │   │   └── rp6-s2idle-cpuidle         # Disable cpuidle state1 across s2idle suspend/resume
-│   ├── usr/local/bin/                 # Handheld helpers (rp6-backlight, rp6-fan-mode, rp6-fan-status, rp6-ime-*, rp6-input-mode, rp6-keyboard-theme, rp6-mirror, rp6-osk-*, rp6-screen-off, rp6-tts, rp6-voice-*)
+│   ├── usr/local/bin/                 # Handheld helpers (rp6-backlight, rp6-fan-mode, rp6-fan-status, rp6-gamescope-session, rp6-ime-*, rp6-input-mode, rp6-keyboard-theme, rp6-mirror, rp6-osk-*, rp6-screen-off, rp6-session-*, rp6-tts, rp6-voice-*, steamos-session-select)
 │   ├── usr/local/sbin/
 │   │   ├── rp6-bt-bdaddr.sh           # Generate persistent locally administered BD_ADDR for WCN7850 hci0 (with retry)
 │   │   ├── rp6-fand                   # PWM fan curve daemon with 3C hysteresis & safe release
 │   │   ├── rp6-fex-mesa-setup         # Mount x86_64/i686 Turnip + Freedreno overlay for FEX
+│   │   ├── rp6-session-restart        # Stop greetd, wait for compositor to release DRM, then restart
 │   │   └── rp6-usb-gadget.sh          # Set up USB-C ECM debug interface (172.16.42.1/24)
 │   └── usr/local/share/
-│       ├── applications/              # rp6-screen-off.desktop, rp6-tts.desktop
+│       ├── applications/              # rp6-gamescope-mode.desktop, rp6-screen-off.desktop, rp6-tts.desktop
 │       ├── icons/rp6-screen-off.svg
 │       └── rp6/                       # Theme hook, Rime Zhuyin config, Voxtype template, and 12 Squeekboard layouts
 ├── patches/kernel/                    # 7 hardware-verified kernel patches for RP6
@@ -208,7 +213,8 @@ omarchy-rp6/
     ├── 22-phase4-verify-peripherals.sh # DP Alt Mode, headset/mic, and s2idle checks
     ├── 23-mirror-rp6.sh                # Opt-in wayvnc mirroring over USB-C or Tailscale
     ├── 24-phase4-voice-io.sh           # Chinese voice I/O (voxtype SenseVoice, rp6-tts, RNNoise)
-    └── 25-phase4-decky-agent-doctor.sh # Install Decky Loader v4.0.0 ARM64 and deploy RP6 Agent Doctor plugin
+    ├── 25-phase4-decky-agent-doctor.sh # Install Decky Loader v4.0.0 ARM64 and deploy RP6 Agent Doctor plugin
+    └── 26-phase5-gamescope-session.sh # Deploy standalone DRM Gamescope Gaming Mode session switching
 ```
 
 ## Prerequisites (x86_64 Arch / Omarchy Host)
@@ -250,7 +256,7 @@ Once passwordless `ssh rp6` reaches the stock / Armada OS installation, run:
 
 Insert the microSD card into the RP6, hold `VOL−` to enter the stock UEFI menu, and boot from microSD.
 
-### Phases 2–4: Deploy Full Omarchy 4.6.3 Desktop & Expand Rootfs
+### Phases 2–5: Deploy Full Omarchy 4.6.3 Desktop, Expand Rootfs & Gaming Mode
 
 Connect the host to the RP6 over USB-C (`172.16.42.1`) and run in order:
 
@@ -269,13 +275,14 @@ Connect the host to the RP6 over USB-C (`172.16.42.1`) and run in order:
 # Phase 4A: Online expansion of microSD OMARCHY_ROOT to full capacity (supports --dry-run and --host <ip>)
 ./scripts/19-phase4-expand-rootfs.sh
 
-# Phase 4B–4D are deployed on this unit. Still open: tune the fan curve
+# Phase 4B–5 are deployed on this unit. Still open: tune the fan curve
 # and run the DP / headset checks.
 # ./scripts/20-phase4-handheld-ux.sh
 # ./scripts/21-phase4-steam-fex.sh
 # ./scripts/22-phase4-verify-peripherals.sh --host <wifi-ip>
 # ./scripts/24-phase4-voice-io.sh --host rp6
 # ./scripts/25-phase4-decky-agent-doctor.sh --host rp6
+# ./scripts/26-phase5-gamescope-session.sh --host rp6
 ```
 
 ## Important Safety Notes & Acknowledgments

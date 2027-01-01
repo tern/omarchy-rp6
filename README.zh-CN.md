@@ -38,7 +38,8 @@
 ## 掌机大图标启动器与游戏模式
 
 - **`rp6.launcher`（Omarchy 原生插件）**：按下 `Select`（Desktop 模式）或 `SUPER + SHIFT + L`、点击顶部栏手柄图标或底部 Dock 四色网格图标，即可打开跟随主题配色的超大图标启动器（**常用 Apps**、**游戏模式**、**掌机快控** 三个标签页）。支持直接触控或纯手柄操作（方向键／左摇杆移动、`A`/`Enter` 执行、`L1`/`R1` 切分页、`B`/`Esc` 关闭）。
-- **`rp6-gaming-mode`**：一键进入 **Steam Big Picture**、**RetroArch** 或 **PPSSPP**，自动隐藏屏幕键盘、切为 `RP6 Nintendo Gamepad` 手柄模式并开启 `performance` 风扇曲线；结束后（或执行 `rp6-gaming-mode desktop`）自动还原原本的输入与风扇模式。
+- **独立 Gamescope 游戏模式（Phase 5，`26-phase5-gamescope-session.sh`）**：保留 Omarchy 原生 `greetd` + `uwsm` + Plymouth，通过 `rp6-session-launcher` 切换 **Omarchy 桌面 ↔ 独立 DRM `gamescope` + `mangoapp` + Steam Gamepad UI 会话**（默认开机进桌面，可用 `rp6-session-select set-default gamescope` 更改；连续 2 次短时间退出自动退回桌面）。从 `rp6.launcher`“**独立游戏模式**”或执行 `rp6-session-select gamescope` 即可切换（并自动切手柄、`performance` 风扇与固定 `linux_arm64_stable` 通道避免 `-steamos3` 切回过时 `steamdeck_stable`）；在 Steam 电源菜单点“切换到桌面”（调用 `steamos-session-select`）或执行 `rp6-session-select desktop` 即可无缝返回桌面。自定义参数（如 `ORIENTATION`、`REFRESH_RATE`、`FAN_MODE`）可写入 `~/.config/rp6/gamescope-session.conf`。
+- **`rp6-gaming-mode`**：留在桌面内一键打开 **Steam Big Picture**、**RetroArch** 或 **PPSSPP**，自动隐藏屏幕键盘、切为 `RP6 Nintendo Gamepad` 手柄模式并开启 `performance` 风扇曲线；结束后（或执行 `rp6-gaming-mode desktop`）自动还原原本的输入与风扇模式。
 - **`rp6-ui-scale`**：免重登即时切换 `DSI-1` 缩放倍率 `1.5×`（`1280×720`）↔ `2.0×`（`960×540`）。
 - **关屏幕与自动切换风扇（`rp6-screen-off`）**：短按**电源键**（`XF86PowerOff`）、按 **`SUPER + ALT + O`** 或点击 Dock 图标即可关闭屏幕并保持系统唤醒，同时自动切换为 `quiet` 静音风扇（`--fan-mode quiet`），唤醒时自动恢复 `balanced`（`--wake-fan-mode balanced`，含 `1.5 秒` 防误触冷却）。
 - **闲置自动关屏幕（`shell.json`）**：`rp6.launcher` 会监听 `~/.config/omarchy/shell.json` 中的 `idle.screenOff`（秒数，例如 `600` = 10 分钟），闲置时自动调用 `rp6-screen-off` 而不进入休眠；Steam 游戏窗口（`^steam_app_.*`）处于焦点时通过 `idle_inhibit = "focus"` 自动抑制闲置。
@@ -143,12 +144,15 @@ omarchy-rp6/
 │       └── 50-rp6-suspend.rules        # 授权 wheel 执行 systemd 休眠
 ├── overlay/
 │   ├── etc/environment.d/60-rp6-fex.conf # 指向 RP6 FEX Turnip Graphics Provider
-│   ├── etc/greetd/config.toml         # greetd 自动登录模板（由脚本填充实际账号）
+│   ├── etc/greetd/
+│   │   ├── config.toml                # greetd 自动登录模板（由脚本填充实际账号）
+│   │   └── config-gamescope.toml      # Phase 5 Gamescope/桌面双会话模板
 │   ├── etc/inputplumber/              # RP6 设备定义与桌面／手柄配置
 │   ├── etc/mkinitcpio.conf.d/zz-rp6-hooks.conf
 │   ├── etc/modules-load.d/rp6-audio.conf
 │   ├── etc/nftables.d/rp6-mirror-only.nft # 限制 wayvnc TCP/5900 仅开放 USB-C 与 Tailscale
 │   ├── etc/pipewire/pipewire.conf.d/90-rp6-rnnoise.conf # 可选 48 kHz RNNoise 虚拟麦克风源
+│   ├── etc/sudoers.d/50-rp6-session-restart # 授权 wheel 调用 rp6-session-restart 切换会话
 │   ├── etc/sysctl.d/99-rp6-zram.conf  # zram VM 调优（swappiness=180、page-cluster=0）
 │   ├── etc/systemd/journald.conf.d/50-rp6-size.conf # 限制日志 64M / 14day 保护 microSD
 │   ├── etc/systemd/sleep.conf.d/10-rp6-s2idle.conf
@@ -170,14 +174,15 @@ omarchy-rp6/
 │   │   └── 99-rp6-gamepad.rules
 │   ├── usr/lib/systemd/system-sleep/
 │   │   └── rp6-s2idle-cpuidle         # s2idle 休眠／唤醒期间暂停 cpuidle state1
-│   ├── usr/local/bin/                 # 掌机工具（rp6-backlight、rp6-fan-mode、rp6-fan-status、rp6-ime-*、rp6-input-mode、rp6-keyboard-theme、rp6-mirror、rp6-osk-*、rp6-screen-off、rp6-tts、rp6-voice-*）
+│   ├── usr/local/bin/                 # 掌机工具（rp6-backlight、rp6-fan-mode、rp6-fan-status、rp6-gamescope-session、rp6-ime-*、rp6-input-mode、rp6-keyboard-theme、rp6-mirror、rp6-osk-*、rp6-screen-off、rp6-session-*、rp6-tts、rp6-voice-*、steamos-session-select）
 │   ├── usr/local/sbin/
 │   │   ├── rp6-bt-bdaddr.sh           # 为 WCN7850 hci0 生成固定本地管理 BD_ADDR（含重试）
 │   │   ├── rp6-fand                   # PWM 风扇曲线守护进程（3°C 迟滞与安全释放）
 │   │   ├── rp6-fex-mesa-setup         # 挂载 FEX x86_64/i686 Turnip + Freedreno overlay
+│   │   ├── rp6-session-restart        # 安全停止 greetd、等待 compositor 释放 DRM 后重启
 │   │   └── rp6-usb-gadget.sh          # 建立 USB-C ECM debug 接口（172.16.42.1/24）
 │   └── usr/local/share/
-│       ├── applications/              # rp6-screen-off.desktop、rp6-tts.desktop
+│       ├── applications/              # rp6-gamescope-mode.desktop、rp6-screen-off.desktop、rp6-tts.desktop
 │       ├── icons/rp6-screen-off.svg
 │       └── rp6/                       # 主题 hook、Rime 注音配置、Voxtype 模板与 12 份 Squeekboard 布局
 ├── patches/kernel/                    # 7 份 RP6 真机验证内核补丁
@@ -208,7 +213,8 @@ omarchy-rp6/
     ├── 22-phase4-verify-peripherals.sh # DP Alt Mode、耳机／麦克风与 s2idle 检查
     ├── 23-mirror-rp6.sh                # 通过 USB-C 或 Tailscale 按需启用 wayvnc 镜像
     ├── 24-phase4-voice-io.sh           # 中文语音读写（voxtype SenseVoice、rp6-tts、RNNoise）
-    └── 25-phase4-decky-agent-doctor.sh # 安装 Decky Loader v4.0.0 ARM64 并部署 RP6 Agent Doctor 插件
+    ├── 25-phase4-decky-agent-doctor.sh # 安装 Decky Loader v4.0.0 ARM64 并部署 RP6 Agent Doctor 插件
+    └── 26-phase5-gamescope-session.sh # 部署独立 DRM Gamescope 游戏模式双会话切换
 ```
 
 ## 前置依赖（x86_64 Arch / Omarchy 开发机）
@@ -250,7 +256,7 @@ sudo pacman -S --needed bc arch-install-scripts qemu-user-static cmake alsa-util
 
 将 microSD 插回 RP6，按住 `VOL−` 进入原厂 UEFI 菜单并从 microSD 启动。
 
-### Phase 2–4：在真机部署完整 Omarchy 4.6.3 桌面与扩容
+### Phase 2–5：在真机部署完整 Omarchy 4.6.3 桌面、扩容与游戏模式
 
 通过 USB-C 连接开发机与 RP6（`172.16.42.1`）后依次执行：
 
@@ -269,13 +275,14 @@ sudo pacman -S --needed bc arch-install-scripts qemu-user-static cmake alsa-util
 # Phase 4A：在线扩容 microSD OMARCHY_ROOT 至完整容量（支持 --dry-run 与 --host <ip>）
 ./scripts/19-phase4-expand-rootfs.sh
 
-# Phase 4B–4D 已部署在这台机器上。尚未完成：调整风扇曲线
+# Phase 4B–5 已部署在这台机器上。尚未完成：调整风扇曲线
 # 以及 DP／耳机检查。
 # ./scripts/20-phase4-handheld-ux.sh
 # ./scripts/21-phase4-steam-fex.sh
 # ./scripts/22-phase4-verify-peripherals.sh --host <wifi-ip>
 # ./scripts/24-phase4-voice-io.sh --host rp6
 # ./scripts/25-phase4-decky-agent-doctor.sh --host rp6
+# ./scripts/26-phase5-gamescope-session.sh --host rp6
 ```
 
 ## 重要安全提示与致谢

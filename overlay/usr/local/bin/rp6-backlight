@@ -30,8 +30,21 @@ min_brightness() {
   printf '%s\n' "$min_val"
 }
 
+panel_is_on() {
+  local enabled="" dpms=""
+  if [[ -r /sys/class/drm/card1-DSI-1/enabled ]]; then
+    enabled="$(</sys/class/drm/card1-DSI-1/enabled)"
+  fi
+  if [[ -r /sys/class/drm/card1-DSI-1/dpms ]]; then
+    dpms="$(</sys/class/drm/card1-DSI-1/dpms)"
+  fi
+  [[ "$enabled" == "enabled" && "$dpms" == "On" ]]
+}
+
 read_actual() {
   local val=""
+  # Avoid sending MIPI DSI RX (type=0x37) while the panel is disabled or off.
+  panel_is_on || return 1
   val="$(cat "$SYSFS_DIR/actual_brightness" 2>/dev/null)" || return 1
   if [[ "$val" =~ ^[0-9]+$ ]] && (( val > 0 )); then
     printf '%s\n' "$val"
