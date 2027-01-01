@@ -1,0 +1,78 @@
+#!/usr/bin/env bash
+# Strip ephemeral WCN7850 boot MAC locks (and wlp1s0 interface pinning) from
+# NetworkManager Wi-Fi profiles so Steam (-steamos3) never breaks auto-connect.
+set -euo pipefail
+
+CONN_DIR="${1:-/etc/NetworkManager/system-connections}"
+[[ -d "$CONN_DIR" ]] || exit 0
+
+exec python3 - "$CONN_DIR" <<'PY'
+import os
+import pathlib
+import sys
+import tempfile
+
+conn_dir = pathlib.Path(sys.argv[1])
+changed_any = False
+
+for path in sorted(conn_dir.glob("*.nmconnection")):
+    try:
+        raw = path.read_text(encoding="utf-8")
+    except OSError:
+        continue
+
+    lines = raw.splitlines(keepends=True)
+    section = ""
+    is_wifi = False
+    for line in lines:
+        stripped = line.strip()
+        if stripped.startswith("[") and stripped.endswith("]"):
+            section = stripped[1:-1].strip().lower()
+        elif section == "connection" and stripped.replace(" ", "") == "type=wifi":
+            is_wifi = True
+            break
+
+    if not is_wifi:
+        continue
+
+    new_lines = []
+    section = ""
+    changed = False
+    for line in lines:
+        stripped = line.strip()
+        if stripped.startswith("[") and stripped.endswith("]"):
+            section = stripped[1:-1].strip().lower()
+            new_lines.append(line)
+            continue
+        if section == "wifi" and stripped.startswith("mac-address="):
+            changed = True
+            continue
+        if section == "connection" and stripped == "interface-name=wlp1s0":
+            changed = True
+            continue
+        new_lines.append(line)
+
+    if not changed:
+        continue
+
+    st = path.stat()
+    fd, tmp_name = tempfile.mkstemp(prefix=".rp6-unpin-", dir=str(conn_dir))
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as tmpf:
+            tmpf.writelines(new_lines)
+        os.chmod(tmp_name, 0o600)
+        if os.geteuid() == 0:
+            os.chown(tmp_name, st.st_uid, st.st_gid)
+        os.replace(tmp_name, path)
+        print(f"rp6-wifi-unpin-mac: unpinned {path.name}")
+        changed_any = True
+    except BaseException:
+        try:
+            os.unlink(tmp_name)
+        except OSError:
+            pass
+        raise
+
+if not changed_any:
+    print("rp6-wifi-unpin-mac: no changes needed")
+PY

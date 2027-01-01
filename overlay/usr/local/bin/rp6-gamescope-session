@@ -104,7 +104,7 @@ if command -v rp6-fan-mode >/dev/null 2>&1; then
   rp6-fan-mode "$FAN_MODE" >/dev/null 2>&1 || true
 fi
 if command -v rp6-input-mode >/dev/null 2>&1; then
-  rp6-input-mode gamepad >/dev/null 2>&1 || true
+  rp6-input-mode gamescope >/dev/null 2>&1 || true
 fi
 
 # Gamescope + SteamOS session environment (kept process-local so user systemd stays clean).

@@ -1,0 +1,7 @@
+polkit.addRule(function(action, subject) {
+  if ((action.id == "org.shadowblip.Input.CompositeDevice.LoadProfilePath" ||
+       action.id == "org.shadowblip.Input.CompositeDevice.SetTargetDevices") &&
+      (subject.isInGroup("wheel") || subject.isInGroup("input") || subject.user == "root")) {
+    return polkit.Result.YES;
+  }
+});

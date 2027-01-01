@@ -1,12 +1,15 @@
 #!/usr/bin/env bash
-# Switch InputPlumber active profile between RP6 Desktop (mouse/keys) and Default (gamepad).
+# Switch InputPlumber active profile between RP6 Desktop (mouse/keys),
+# Gamepad (xbox-elite Nintendo profile), and Gamescope (deck-uhid Steam Deck).
 set -euo pipefail
 
 ACTION="${1:-toggle}"
 DESKTOP_PROFILE="/etc/inputplumber/profiles/rp6-desktop.yaml"
 GAMEPAD_PROFILE="/etc/inputplumber/profiles/rp6-nintendo-gamepad.yaml"
+GAMESCOPE_PROFILE="/etc/inputplumber/profiles/rp6-gamescope.yaml"
 BUS="org.shadowblip.InputPlumber"
 IFACE="org.shadowblip.Input.CompositeDevice"
+TARGET_IFACE="org.shadowblip.Input.Target"
 
 find_device() {
   busctl tree --list "$BUS" 2>/dev/null | grep -E '/CompositeDevice[0-9]+$' | head -n 1 || true
@@ -18,6 +21,49 @@ get_profile_name() {
   raw="$(busctl get-property "$BUS" "$dev" "$IFACE" ProfileName)"
   raw="${raw#s \"}"
   echo "${raw%\"}"
+}
+
+get_gamepad_target() {
+  local dev="$1"
+  local raw target dtype
+  raw="$(busctl get-property "$BUS" "$dev" "$IFACE" TargetDevices 2>/dev/null || true)"
+  while IFS= read -r target; do
+    [[ -n "$target" ]] || continue
+    dtype="$(busctl get-property "$BUS" "$target" "$TARGET_IFACE" DeviceType 2>/dev/null || true)"
+    dtype="${dtype#s \"}"
+    dtype="${dtype%\"}"
+    case "$dtype" in
+      ""|keyboard|mouse|dbus|null|debug|touchpad|touchscreen)
+        continue
+        ;;
+      *)
+        echo "$dtype"
+        return 0
+        ;;
+    esac
+  done < <(grep -oE '/org/shadowblip/InputPlumber/devices/target/[^"]+' <<<"$raw" || true)
+  echo ""
+}
+
+ensure_targets() {
+  local dev="$1"
+  local want="$2"
+  local cur=""
+  cur="$(get_gamepad_target "$dev")"
+  if [[ "$cur" == "$want" ]]; then
+    return 0
+  fi
+  busctl call "$BUS" "$dev" "$IFACE" SetTargetDevices as 3 "$want" mouse keyboard >/dev/null
+  local _
+  for _ in $(seq 1 30); do
+    cur="$(get_gamepad_target "$dev")"
+    if [[ "$cur" == "$want" ]]; then
+      sleep 0.2
+      return 0
+    fi
+    sleep 0.1
+  done
+  echo "WARN: Timed out waiting for InputPlumber gamepad target '$want' (got '${cur:-none}')" >&2
 }
 
 notify() {
@@ -64,15 +110,22 @@ toggle_allowed() {
 
 case "$ACTION" in
   desktop)
+    ensure_targets "$DEV" xbox-elite
     set_profile "$DESKTOP_PROFILE" "Desktop (Mouse/Keys)"
     ;;
   gamepad)
+    ensure_targets "$DEV" xbox-elite
     set_profile "$GAMEPAD_PROFILE" "Gamepad (Nintendo)"
+    ;;
+  gamescope)
+    ensure_targets "$DEV" deck-uhid
+    set_profile "$GAMESCOPE_PROFILE" "Gamescope (Steam Deck)"
     ;;
   toggle)
     if ! toggle_allowed; then
       exit 0
     fi
+    ensure_targets "$DEV" xbox-elite
     if [[ "$CURRENT" == "RP6 Desktop" ]]; then
       set_profile "$GAMEPAD_PROFILE" "Gamepad (Nintendo)"
     else
@@ -80,10 +133,10 @@ case "$ACTION" in
     fi
     ;;
   status)
-    echo "$DEV: $CURRENT"
+    echo "$DEV: $CURRENT (target=$(get_gamepad_target "$DEV"))"
     ;;
   *)
-    echo "Usage: $0 [toggle|desktop|gamepad|status]" >&2
+    echo "Usage: $0 [toggle|desktop|gamepad|gamescope|status]" >&2
     exit 1
     ;;
 esac

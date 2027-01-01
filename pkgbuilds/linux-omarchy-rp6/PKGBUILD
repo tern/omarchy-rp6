@@ -6,7 +6,7 @@
 pkgbase=linux-omarchy-rp6
 pkgname=('linux-omarchy-rp6' 'linux-omarchy-rp6-headers')
 pkgver=7.3.0
-pkgrel=3
+pkgrel=4
 pkgdesc='Linux 7.3 kernel for Retroid Pocket 6 (QCS8550) based on Omarchy aarch64 config'
 url='https://github.com/RetroidPocket/linux'
 arch=('aarch64')
@@ -28,8 +28,10 @@ source=(
   '0007-arm64-dts-qcom-rp6-add-back-paddle-keys.patch'
   '0008-drm-msm-avoid-fault-coredump-deadlock-during-recovery.patch'
   '0009-drm-msm-free-crash-state-asynchronously.patch'
+  '0010-HID-uhid-read-the-output-queue-under-qlock.patch'
+  '0011-HID-steam-support-the-InputPlumber-steam-deck.patch'
 )
-sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
 
 prepare() {
   cd "$srcdir/linux"

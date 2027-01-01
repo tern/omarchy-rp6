@@ -38,7 +38,7 @@ The chassis is the gray RP6 front view, with the D-pad on top and colored face b
 ## Handheld Big-Icon Launcher & Gaming Mode
 
 - **`rp6.launcher` (Omarchy Shell Plugin)**: Press `Select` (desktop mode) or `SUPER + SHIFT + L`, tap the gamepad icon on the top bar, or tap the 4-tile icon on the dock to open the theme-synced big-icon overlay (`Apps`, `Gaming`, and `Controls` tabs). Navigate with D-Pad / left stick, `A`/`Enter` to launch, `L1`/`R1` to switch tabs, `B`/`Esc` to close, or tap directly.
-- **Standalone Gamescope Gaming Mode (Phase 5, `26-phase5-gamescope-session.sh`)**: Keeps Omarchy's native `greetd` + `uwsm` + Plymouth flow and dispatches between **Omarchy desktop ↔ standalone DRM `gamescope` + `mangoapp` + Steam Gamepad UI** via `rp6-session-launcher` (defaults to desktop boot; change with `rp6-session-select set-default gamescope`; falls back to desktop after 2 consecutive short exits). Launch from the **Gaming Mode** tile in `rp6.launcher` or run `rp6-session-select gamescope` (switches to gamepad mode, `performance` fan curve, and pins `linux_arm64_stable` so `-steamos3` does not downgrade to stale `steamdeck_stable`); select "Switch to Desktop" in Steam's power menu (`steamos-session-select`) or run `rp6-session-select desktop` to return cleanly. Override defaults (`ORIENTATION`, `REFRESH_RATE`, `FAN_MODE`, etc.) in `~/.config/rp6/gamescope-session.conf`.
+- **Standalone Gamescope Gaming Mode (Phase 5, `26-phase5-gamescope-session.sh`)**: Keeps Omarchy's native `greetd` + `uwsm` + Plymouth flow and dispatches between **Omarchy desktop ↔ standalone DRM `gamescope` + `mangoapp` + Steam Gamepad UI** via `rp6-session-launcher` (defaults to desktop boot; change with `rp6-session-select set-default gamescope`; falls back to desktop after 2 consecutive short exits). Launch from the **Gaming Mode** tile in `rp6.launcher` or run `rp6-session-select gamescope` (switches InputPlumber via `rp6-input-mode gamescope` to the native **`deck-uhid`** (`28de:12f0`) Steam Deck target with `rp6-gamescope.yaml`, sets the `performance` fan curve, and pins `linux_arm64_stable` so `-steamos3` does not downgrade to stale `steamdeck_stable`); select "Switch to Desktop" in Steam's power menu (`steamos-session-select`) or run `rp6-session-select desktop` to return cleanly (restoring `xbox-elite`). `rp6-gamescope.yaml` maps RP6's colored physical Nintendo face buttons (East=A Red, South=B Yellow, North=X Blue, West=Y Green) onto `deck-uhid` `a`/`b`/`x`/`y` so Steam displays `A 選擇 B 返回` when Steam's Nintendo layout toggle is **OFF**, while leaving Quick Access (`...`), `Select` (View), `L4`/`R4` paddles, and `RightStick` (R3) native. Also deploys `rp6-wifi-unpin-mac` (NM systemd drop-in + dispatcher + `22-rp6-wifi-mac.conf`) so Steam's `UpgradeInterfaceNameBoundActiveConnection` cannot pin saved Wi-Fi profiles to WCN7850's ephemeral per-boot MAC and `ath12k` scan MAC randomization stays disabled. Override defaults (`ORIENTATION`, `REFRESH_RATE`, `FAN_MODE`, etc.) in `~/.config/rp6/gamescope-session.conf`.
 - **`rp6-gaming-mode`**: In-desktop one-tap launcher for **Steam Big Picture**, **RetroArch**, and **PPSSPP** that hides the OSK, switches InputPlumber to `RP6 Nintendo Gamepad`, sets `rp6-fan-mode performance`, and restores your previous desktop/fan mode on exit (or via `rp6-gaming-mode desktop`).
 - **`rp6-ui-scale`**: Instantly toggles `DSI-1` between `1.5×` (`1280×720`) and `2.0×` (`960×540`) without disturbing rotation.
 - **Screen Off & Auto Fan Switch (`rp6-screen-off`)**: Short-press the **Power key** (`XF86PowerOff`) or press **`SUPER + ALT + O`** (or tap the Dock icon) to turn off the display while keeping the system awake, automatically switching to `quiet` fan mode (`--fan-mode quiet`) and restoring `balanced` on wake (`--wake-fan-mode balanced`, with a `1.5 s` wake cooldown).
@@ -106,7 +106,7 @@ Live capture while holding the top-right **`Start`** button in desktop mode (`2.
 - **Userspace base**: clean `pacstrap` + official Omarchy aarch64 (`edge`) repositories
   - `[omarchy]`: `https://pkgs.omarchy.org/edge/$arch`
   - `[core]`/`[extra]`/`[alarm]`/`[aur]`: `https://arm-mirror.omarchy.org/$arch/$repo`
-- **Kernel**: `RetroidPocket/linux` (`retroidpocket/v7.3`) layered with `configs/kernel-rp6.fragment` and **9 verified patches** in `patches/kernel/` (applied idempotently by `scripts/02-build-kernel.sh`):
+- **Kernel**: `RetroidPocket/linux` (`retroidpocket/v7.3`) layered with `configs/kernel-rp6.fragment` and **11 verified patches** in `patches/kernel/` (applied idempotently by `scripts/02-build-kernel.sh`):
   1. `0001-iommu-arm-smmu-qcom-add-sm8550-mdss-identity-domain.patch` — Add `qcom,sm8550-mdss` identity domain to avoid MDSS IOMMU context faults
   2. `0002-clk-qcom-dispcc-sm8550-enable-parent-for-mdp-rcg.patch` — Enable `CLK_OPS_PARENT_ENABLE` for `disp_cc_mdss_mdp_clk_src`
   3. `0003-drm-msm-dpu-reset-dsc-cmn-main-cnf-on-disable.patch` — Clear `DSC_CMN_MAIN_CNF` when disabling DSC 1.2
@@ -116,6 +116,8 @@ Live capture while holding the top-right **`Start`** button in desktop mode (`2.
   7. `0007-arm64-dts-qcom-rp6-add-back-paddle-keys.patch` — Expose M1/M2 as gpio-keys, matching Armada OS
   8. `0008-drm-msm-avoid-fault-coredump-deadlock-during-recovery.patch` — Fix AB-BA deadlock between `recover_worker()` and `adreno_fault_handler()` on `gpu->lock` / `fault_coredump_done`
   9. `0009-drm-msm-free-crash-state-asynchronously.patch` — Defer `msm_gpu_crashstate_put()` to `system_dfl_wq` to avoid recursive `gpu->lock` deadlock in `dev_coredumpm()`
+  10. `0010-HID-uhid-read-the-output-queue-under-qlock.patch` — Read `uhid->outq[uhid->tail]` under `uhid->qlock` to prevent ARM64 SM8550 NULL dereference oops with virtual `deck-uhid`
+  11. `0011-HID-steam-support-the-InputPlumber-steam-deck.patch` — Bind `hid-steam` to InputPlumber's virtual Steam Deck ID (`28de:12f0`)
   - Panel rails in `qcs8550-retroidpocket-rp6.dts` stay without `regulator-boot-on`, so a cold boot still power-cycles the panel. Patch 0007 only adds the back-paddle gpio-keys.
 - **Audio**: `RetroidPocket/audioreach-topology` (`retroidpocket/v1.0.5`) builds `SM8550-RetroidPocket-I2S-tplg.bin` + SM8550 RetroidPocket UCM2 configs from `RetroidPocket/alsa-ucm-conf` (`retroidpocket/v1.2.16`); `snd-soc-aw88166` is loaded via `/etc/modules-load.d/rp6-audio.conf`.
 - **Omarchy boot protection**: `/etc/pacman.d/hooks/90-omarchy-boot-splash.hook` and `91-omarchy-initcpio-rebuild.hook` are masked to `/dev/null`, and `overlay/etc/mkinitcpio.conf.d/zz-rp6-hooks.conf` pins `HOOKS` and `COMPRESSION="zstd"` to prevent overwriting the RP6 GRUB/initramfs.
@@ -140,15 +142,20 @@ omarchy-rp6/
 │   ├── pacman-rp6-edge.conf           # Omarchy aarch64 edge repository config
 │   ├── omarchy-hypr/                  # Omarchy 4.6.3 handheld overrides (monitors/input/looknfeel/autostart/bindings.lua)
 │   └── polkit/                        # Polkit rules (kept outside overlay to preserve 0750 root:polkitd)
+│       ├── 50-rp6-inputplumber.rules  # Allow wheel/input to call InputPlumber LoadProfilePath & SetTargetDevices
 │       ├── 50-rp6-networkmanager.rules # Allow wheel to manage NetworkManager
 │       └── 50-rp6-suspend.rules        # Allow wheel to suspend via systemd
 ├── overlay/
+│   ├── etc/NetworkManager/
+│   │   ├── conf.d/22-rp6-wifi-mac.conf # Disable ath12k scan MAC randomization & set dhcp-timeout=10
+│   │   └── dispatcher.d/10-rp6-wifi-unpin-mac # Clear Steam-pinned boot MAC on Wi-Fi up
 │   ├── etc/environment.d/60-rp6-fex.conf # Point fex-compat-tool at RP6 Turnip provider
 │   ├── etc/greetd/
 │   │   ├── config.toml                # greetd autologin template (actual user filled in by script)
 │   │   └── config-gamescope.toml      # Phase 5 Gamescope/desktop session dispatcher template
-│   ├── etc/inputplumber/              # RP6 device config and desktop/gamepad profiles
+│   ├── etc/inputplumber/              # RP6 device config and desktop/gamepad/gamescope profiles
 │   ├── etc/mkinitcpio.conf.d/zz-rp6-hooks.conf
+│   ├── etc/modprobe.d/rp6-hid-steam.conf # Disable hid-steam lizard mode for virtual deck-uhid
 │   ├── etc/modules-load.d/rp6-audio.conf
 │   ├── etc/nftables.d/rp6-mirror-only.nft # Restrict wayvnc TCP/5900 to USB-C and Tailscale
 │   ├── etc/pipewire/pipewire.conf.d/90-rp6-rnnoise.conf # Optional 48 kHz RNNoise virtual mic source
@@ -157,6 +164,7 @@ omarchy-rp6/
 │   ├── etc/systemd/journald.conf.d/50-rp6-size.conf # Bound journal to 64M / 14day
 │   ├── etc/systemd/sleep.conf.d/10-rp6-s2idle.conf
 │   ├── etc/systemd/system/
+│   │   ├── NetworkManager.service.d/rp6-wifi-unpin-mac.conf # Unpin stale Wi-Fi MACs before NM starts
 │   │   ├── rp6-bt-bdaddr.service
 │   │   ├── rp6-fand.service
 │   │   ├── rp6-fex-mesa.service
@@ -169,6 +177,7 @@ omarchy-rp6/
 │   ├── etc/tmpfiles.d/10-rp6-s2idle.conf
 │   ├── etc/udev/rules.d/
 │   │   ├── 60-rp6-io-scheduler.rules
+│   │   ├── 70-rp6-deck-uhid.rules     # Grant input/uaccess access to 28de:12f0 hidraw
 │   │   ├── 90-rp6-backlight.rules
 │   │   ├── 90-rp6-iio.rules
 │   │   └── 99-rp6-gamepad.rules
@@ -180,12 +189,13 @@ omarchy-rp6/
 │   │   ├── rp6-fand                   # PWM fan curve daemon with 3C hysteresis & safe release
 │   │   ├── rp6-fex-mesa-setup         # Mount x86_64/i686 Turnip + Freedreno overlay for FEX
 │   │   ├── rp6-session-restart        # Stop greetd, wait for compositor to release DRM, then restart
-│   │   └── rp6-usb-gadget.sh          # Set up USB-C ECM debug interface (172.16.42.1/24)
+│   │   ├── rp6-usb-gadget.sh          # Set up USB-C ECM debug interface (172.16.42.1/24)
+│   │   └── rp6-wifi-unpin-mac         # Strip ephemeral WCN7850 boot MAC locks from NM Wi-Fi profiles
 │   └── usr/local/share/
 │       ├── applications/              # rp6-gamescope-mode.desktop, rp6-screen-off.desktop, rp6-tts.desktop
 │       ├── icons/rp6-screen-off.svg
 │       └── rp6/                       # Theme hook, Rime Zhuyin config, Voxtype template, and 12 Squeekboard layouts
-├── patches/kernel/                    # 7 hardware-verified kernel patches for RP6
+├── patches/kernel/                    # 11 hardware-verified kernel patches for RP6
 ├── pkgbuilds/
 │   ├── linux-omarchy-rp6/             # PKGBUILD + symlinks to kernel-rp6.fragment & patches/kernel/*
 │   └── rp6-audio-config/PKGBUILD

@@ -59,6 +59,15 @@ while [[ $# -gt 0 ]]; do
 done
 
 REQUIRED_FILES=(
+  "$WORKDIR/overlay/etc/udev/rules.d/70-rp6-deck-uhid.rules"
+  "$WORKDIR/overlay/etc/modprobe.d/rp6-hid-steam.conf"
+  "$WORKDIR/configs/polkit/50-rp6-inputplumber.rules"
+  "$WORKDIR/overlay/etc/inputplumber/profiles/rp6-gamescope.yaml"
+  "$WORKDIR/overlay/usr/local/bin/rp6-input-mode"
+  "$WORKDIR/overlay/usr/local/sbin/rp6-wifi-unpin-mac"
+  "$WORKDIR/overlay/etc/systemd/system/NetworkManager.service.d/rp6-wifi-unpin-mac.conf"
+  "$WORKDIR/overlay/etc/NetworkManager/dispatcher.d/10-rp6-wifi-unpin-mac"
+  "$WORKDIR/overlay/etc/NetworkManager/conf.d/22-rp6-wifi-mac.conf"
   "$WORKDIR/overlay/usr/local/sbin/rp6-session-restart"
   "$WORKDIR/overlay/usr/local/bin/rp6-backlight"
   "$WORKDIR/overlay/etc/sudoers.d/50-rp6-session-restart"
@@ -137,9 +146,14 @@ done
 echo "gamescope=$(gamescope --help 2>&1 | head -n 1)"
 
 echo
-echo "=== [3/6] Installing sudoers helper & session scripts ==="
+echo "=== [3/6] Installing sudoers helper, InputPlumber deck-uhid rules & session scripts ==="
 sudo install -Dm755 "$STAGE/rp6-session-restart" /usr/local/sbin/rp6-session-restart
 sudo install -Dm755 "$STAGE/rp6-backlight" /usr/local/bin/rp6-backlight
+sudo install -Dm755 "$STAGE/rp6-input-mode" /usr/local/bin/rp6-input-mode
+sudo install -Dm644 "$STAGE/70-rp6-deck-uhid.rules" /etc/udev/rules.d/70-rp6-deck-uhid.rules
+sudo install -Dm644 "$STAGE/rp6-hid-steam.conf" /etc/modprobe.d/rp6-hid-steam.conf
+sudo install -Dm644 "$STAGE/50-rp6-inputplumber.rules" /etc/polkit-1/rules.d/50-rp6-inputplumber.rules
+sudo install -Dm644 "$STAGE/rp6-gamescope.yaml" /etc/inputplumber/profiles/rp6-gamescope.yaml
 sudo visudo -cf "$STAGE/50-rp6-session-restart"
 sudo install -Dm440 "$STAGE/50-rp6-session-restart" /etc/sudoers.d/50-rp6-session-restart
 
@@ -148,6 +162,52 @@ sudo install -Dm755 "$STAGE/rp6-gamescope-session" /usr/local/bin/rp6-gamescope-
 sudo install -Dm755 "$STAGE/rp6-session-select" /usr/local/bin/rp6-session-select
 sudo install -Dm755 "$STAGE/steamos-session-select" /usr/local/bin/steamos-session-select
 sudo install -Dm644 "$STAGE/rp6-gamescope-mode.desktop" /usr/local/share/applications/rp6-gamescope-mode.desktop
+
+if [[ -f "$STAGE/uhid.ko.zst" && -f "$STAGE/hid-steam.ko.zst" ]]; then
+  echo "--- Installing patched uhid / hid-steam kernel modules ---"
+  KREL="$(uname -r)"
+  for mod in uhid.ko.zst hid-steam.ko.zst; do
+    tmpko="$STAGE/${mod%.zst}"
+    zstd -d -f "$STAGE/$mod" -o "$tmpko"
+    ver="$(modinfo -F vermagic "$tmpko" | awk '{print $1}')"
+    if [[ "$ver" != "$KREL" ]]; then
+      echo "ERROR: $mod vermagic ($ver) does not match running kernel ($KREL)" >&2
+      exit 1
+    fi
+    sudo install -Dm644 "$STAGE/$mod" "/lib/modules/${KREL}/kernel/drivers/hid/$mod"
+    rm -f "$tmpko"
+  done
+  sudo depmod -a
+  if lsmod | awk '{print $1}' | grep -qx 'hid_steam'; then
+    refcnt="$(awk '$1=="hid_steam"{print $3}' /proc/modules)"
+    if [[ "$refcnt" == "0" ]]; then
+      sudo modprobe -r hid_steam || true
+      sudo modprobe hid_steam
+    else
+      echo "NOTE: hid_steam is in use (refcnt=$refcnt); updated module takes effect on next reload/reboot."
+    fi
+  else
+    sudo modprobe hid_steam
+  fi
+  if ! lsmod | awk '{print $1}' | grep -qx 'uhid'; then
+    sudo modprobe uhid
+  else
+    echo "NOTE: uhid is already loaded; updated module takes effect on next reload/reboot."
+  fi
+else
+  echo "NOTE: patched uhid/hid-steam modules not staged; skipping module install."
+fi
+sudo udevadm control --reload-rules
+sudo udevadm trigger --subsystem-match=hidraw || true
+
+echo "--- Installing Wi-Fi MAC unpinning & ath12k NetworkManager fixes ---"
+sudo install -Dm755 "$STAGE/rp6-wifi-unpin-mac" /usr/local/sbin/rp6-wifi-unpin-mac
+sudo install -Dm644 "$STAGE/rp6-wifi-unpin-mac.conf" /etc/systemd/system/NetworkManager.service.d/rp6-wifi-unpin-mac.conf
+sudo install -Dm755 "$STAGE/10-rp6-wifi-unpin-mac" /etc/NetworkManager/dispatcher.d/10-rp6-wifi-unpin-mac
+sudo install -Dm644 "$STAGE/22-rp6-wifi-mac.conf" /etc/NetworkManager/conf.d/22-rp6-wifi-mac.conf
+sudo systemctl daemon-reload
+sudo /usr/local/sbin/rp6-wifi-unpin-mac
+sudo nmcli general reload conf && sudo nmcli connection reload
 
 echo
 echo "=== [4/6] Syncing updated rp6.launcher plugin ==="
@@ -204,23 +264,39 @@ REMOTE
 
 echo "Uploading Phase 5 files to RP6 ($RP6_HOST)..."
 ssh -o StrictHostKeyChecking=accept-new "$RP6_TARGET" "rm -rf /tmp/rp6-phase5-gs-stage && mkdir -p /tmp/rp6-phase5-gs-stage"
-scp -o StrictHostKeyChecking=accept-new \
-  "$WORKDIR/overlay/usr/local/sbin/rp6-session-restart" \
-  "$WORKDIR/overlay/usr/local/bin/rp6-backlight" \
-  "$WORKDIR/overlay/etc/sudoers.d/50-rp6-session-restart" \
-  "$WORKDIR/overlay/etc/greetd/config-gamescope.toml" \
-  "$WORKDIR/overlay/usr/local/bin/rp6-session-launcher" \
-  "$WORKDIR/overlay/usr/local/bin/rp6-gamescope-session" \
-  "$WORKDIR/overlay/usr/local/bin/rp6-session-select" \
-  "$WORKDIR/overlay/usr/local/bin/steamos-session-select" \
-  "$WORKDIR/overlay/usr/local/share/applications/rp6-gamescope-mode.desktop" \
-  "$WORKDIR/overlay/usr/local/share/rp6/plugins/rp6.launcher/manifest.json" \
-  "$WORKDIR/overlay/usr/local/share/rp6/plugins/rp6.launcher/BarWidget.qml" \
-  "$WORKDIR/overlay/usr/local/share/rp6/plugins/rp6.launcher/Launcher.qml" \
-  "$WORKDIR/overlay/usr/local/share/rp6/plugins/rp6.launcher/i18n/en.json" \
-  "$WORKDIR/overlay/usr/local/share/rp6/plugins/rp6.launcher/i18n/zh-TW.json" \
-  "$WORKDIR/overlay/usr/local/share/rp6/plugins/rp6.launcher/i18n/zh-CN.json" \
-  "${RP6_TARGET}:/tmp/rp6-phase5-gs-stage/"
+UPLOAD_FILES=(
+  "$WORKDIR/overlay/etc/udev/rules.d/70-rp6-deck-uhid.rules"
+  "$WORKDIR/overlay/etc/modprobe.d/rp6-hid-steam.conf"
+  "$WORKDIR/configs/polkit/50-rp6-inputplumber.rules"
+  "$WORKDIR/overlay/etc/inputplumber/profiles/rp6-gamescope.yaml"
+  "$WORKDIR/overlay/usr/local/bin/rp6-input-mode"
+  "$WORKDIR/overlay/usr/local/sbin/rp6-wifi-unpin-mac"
+  "$WORKDIR/overlay/etc/systemd/system/NetworkManager.service.d/rp6-wifi-unpin-mac.conf"
+  "$WORKDIR/overlay/etc/NetworkManager/dispatcher.d/10-rp6-wifi-unpin-mac"
+  "$WORKDIR/overlay/etc/NetworkManager/conf.d/22-rp6-wifi-mac.conf"
+  "$WORKDIR/overlay/usr/local/sbin/rp6-session-restart"
+  "$WORKDIR/overlay/usr/local/bin/rp6-backlight"
+  "$WORKDIR/overlay/etc/sudoers.d/50-rp6-session-restart"
+  "$WORKDIR/overlay/etc/greetd/config-gamescope.toml"
+  "$WORKDIR/overlay/usr/local/bin/rp6-session-launcher"
+  "$WORKDIR/overlay/usr/local/bin/rp6-gamescope-session"
+  "$WORKDIR/overlay/usr/local/bin/rp6-session-select"
+  "$WORKDIR/overlay/usr/local/bin/steamos-session-select"
+  "$WORKDIR/overlay/usr/local/share/applications/rp6-gamescope-mode.desktop"
+  "$WORKDIR/overlay/usr/local/share/rp6/plugins/rp6.launcher/manifest.json"
+  "$WORKDIR/overlay/usr/local/share/rp6/plugins/rp6.launcher/BarWidget.qml"
+  "$WORKDIR/overlay/usr/local/share/rp6/plugins/rp6.launcher/Launcher.qml"
+  "$WORKDIR/overlay/usr/local/share/rp6/plugins/rp6.launcher/i18n/en.json"
+  "$WORKDIR/overlay/usr/local/share/rp6/plugins/rp6.launcher/i18n/zh-TW.json"
+  "$WORKDIR/overlay/usr/local/share/rp6/plugins/rp6.launcher/i18n/zh-CN.json"
+)
+if [[ -f "$WORKDIR/build/hid-modules-out/uhid.ko.zst" && -f "$WORKDIR/build/hid-modules-out/hid-steam.ko.zst" ]]; then
+  UPLOAD_FILES+=(
+    "$WORKDIR/build/hid-modules-out/uhid.ko.zst"
+    "$WORKDIR/build/hid-modules-out/hid-steam.ko.zst"
+  )
+fi
+scp -o StrictHostKeyChecking=accept-new "${UPLOAD_FILES[@]}" "${RP6_TARGET}:/tmp/rp6-phase5-gs-stage/"
 scp -o StrictHostKeyChecking=accept-new "$REMOTE_SCRIPT" "${RP6_TARGET}:/tmp/rp6-phase5-deploy.sh"
 
 ssh -o StrictHostKeyChecking=accept-new "$RP6_TARGET" \

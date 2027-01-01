@@ -1,0 +1,2 @@
+# Steam needs input group / uaccess access to InputPlumber's deck-uhid hidraw node (28de:12f0).
+KERNEL=="hidraw*", SUBSYSTEM=="hidraw", KERNELS=="0003:28DE:12F0.*", GROUP="input", MODE="0660", TAG+="uaccess"

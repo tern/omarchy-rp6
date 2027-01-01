@@ -1,0 +1,82 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/ShadowBlip/InputPlumber/main/rootfs/usr/share/inputplumber/schema/device_profile_v1.json
+version: 1
+kind: DeviceProfile
+name: RP6 Gamescope
+description: >-
+  Retroid Pocket 6 Gamescope profile for the native deck-uhid target.
+  Maps physical colored Nintendo buttons (East=A Red, South=B Yellow,
+  North/BTN_NORTH->West=X Blue, West/BTN_WEST->North=Y Green) onto deck-uhid
+  a/b/x/y so Steam displays "A 選擇 B 返回" matching the printed labels when
+  Steam's "Use Nintendo Button Layout" is turned OFF. RightStick (R3) is left
+  unintercepted for games, and QuickAccess (...) / Select / Start / Guide /
+  L4 / R4 pass through natively.
+
+mapping:
+  - name: Nintendo A (East -> South)
+    source_event:
+      gamepad:
+        button: East
+    target_events:
+      - gamepad:
+          button: South
+
+  - name: Nintendo B (South -> East)
+    source_event:
+      gamepad:
+        button: South
+    target_events:
+      - gamepad:
+          button: East
+
+  # rsinput_type1 swaps BTN_NORTH (physical top/blue X) -> West and
+  # BTN_WEST (physical left/green Y) -> North; swap back so printed X->North
+  # (deck-uhid.x) and Y->West (deck-uhid.y).
+  - name: Nintendo X (West -> North)
+    source_event:
+      gamepad:
+        button: West
+    target_events:
+      - gamepad:
+          button: North
+
+  - name: Nintendo Y (North -> West)
+    source_event:
+      gamepad:
+        button: North
+    target_events:
+      - gamepad:
+          button: West
+
+  - name: LeftTop
+    source_event:
+      gamepad:
+        button: LeftTop
+    target_events:
+      - gamepad:
+          button: LeftPaddle1
+
+  - name: RightTop
+    source_event:
+      gamepad:
+        button: RightTop
+    target_events:
+      - gamepad:
+          button: RightPaddle1
+
+  - name: Keyboard
+    source_event:
+      gamepad:
+        button: Keyboard
+    target_events:
+      - gamepad:
+          button: Guide
+      - gamepad:
+          button: North
+
+  - name: QuickAccess2
+    source_event:
+      gamepad:
+        button: QuickAccess2
+    target_events:
+      - gamepad:
+          button: Screenshot

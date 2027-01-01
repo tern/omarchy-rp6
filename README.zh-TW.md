@@ -38,7 +38,7 @@
 ## 掌機大圖示啟動器與遊戲模式
 
 - **`rp6.launcher`（Omarchy 原生外掛）**：按下 `Select`（Desktop 模式）或 `SUPER + SHIFT + L`、點擊頂部列手把圖示或底部 Dock 四色格狀圖示，即可開啟跟隨主題配色的超大圖示啟動器（**常用 Apps**、**遊戲模式**、**掌機快控** 三個分頁）。支援直接觸控或純手把操作（方向鍵／左搖桿移動、`A`/`Enter` 執行、`L1`/`R1` 切分頁、`B`/`Esc` 關閉）。
-- **獨立 Gamescope 遊戲模式（Phase 5，`26-phase5-gamescope-session.sh`）**：保留 Omarchy 原生 `greetd` + `uwsm` + Plymouth，透過 `rp6-session-launcher` 切換 **Omarchy 桌面 ↔ 獨立 DRM `gamescope` + `mangoapp` + Steam Gamepad UI 會話**（預設開機進桌面，可用 `rp6-session-select set-default gamescope` 變更；連敗 2 次短時間退出自動退回桌面）。從 `rp6.launcher`「**獨立遊戲模式**」或執行 `rp6-session-select gamescope` 即可切換（並自動切手把、`performance` 風扇與固定 `linux_arm64_stable` 通道避免 `-steamos3` 切回過時 `steamdeck_stable`）；在 Steam 電源選單點「切換到桌面」（呼叫 `steamos-session-select`）或執行 `rp6-session-select desktop` 即可無縫返回桌面。自訂參數（如 `ORIENTATION`、`REFRESH_RATE`、`FAN_MODE`）可寫入 `~/.config/rp6/gamescope-session.conf`。
+- **獨立 Gamescope 遊戲模式（Phase 5，`26-phase5-gamescope-session.sh`）**：保留 Omarchy 原生 `greetd` + `uwsm` + Plymouth，透過 `rp6-session-launcher` 切換 **Omarchy 桌面 ↔ 獨立 DRM `gamescope` + `mangoapp` + Steam Gamepad UI 會話**（預設開機進桌面，可用 `rp6-session-select set-default gamescope` 變更；連敗 2 次短時間退出自動退回桌面）。從 `rp6.launcher`「**獨立遊戲模式**」或執行 `rp6-session-select gamescope` 即可切換（透過 `rp6-input-mode gamescope` 將 InputPlumber 切至原生 **`deck-uhid`**（`28de:12f0`）Steam Deck 目標並載入 `rp6-gamescope.yaml`、切換 `performance` 風扇與固定 `linux_arm64_stable` 通道避免 `-steamos3` 切回過時 `steamdeck_stable`）；在 Steam 電源選單點「切換到桌面」（呼叫 `steamos-session-select`）或執行 `rp6-session-select desktop` 即可無縫返回桌面（還原為 `xbox-elite`）。`rp6-gamescope.yaml` 會把 RP6 實體彩色任天堂面鍵（右 A 紅、下 B 黃、上 X 藍、左 Y 綠）對齊至 `deck-uhid` 的 `a`/`b`/`x`/`y`，使 Steam 關閉「使用任天堂按鍵配置」時下方提示顯示 `A 選擇 B 返回`，並保留原生 Quick Access（`...`）、`Select`（檢視鍵）、`L4`/`R4` 與 `RightStick`（R3）。同時部署 `rp6-wifi-unpin-mac`（NM systemd drop-in + dispatcher + `22-rp6-wifi-mac.conf`），防止 Steam 的 `UpgradeInterfaceNameBoundActiveConnection` 將 Wi-Fi 設定檔鎖死在 WCN7850 每次開機變動的隨機 MAC 並關閉 `ath12k` 掃描 MAC 隨機化。自訂參數（如 `ORIENTATION`、`REFRESH_RATE`、`FAN_MODE`）可寫入 `~/.config/rp6/gamescope-session.conf`。
 - **`rp6-gaming-mode`**：留在桌面內一鍵開啟 **Steam Big Picture**、**RetroArch** 或 **PPSSPP**，自動隱藏螢幕鍵盤、切為 `RP6 Nintendo Gamepad` 手把模式並開啟 `performance` 風扇曲線；結束後（或執行 `rp6-gaming-mode desktop`）自動還原原本的輸入與風扇模式。
 - **`rp6-ui-scale`**：免重登即時切換 `DSI-1` 縮放倍率 `1.5×`（`1280×720`）↔ `2.0×`（`960×540`）。
 - **關螢幕與自動切換風扇（`rp6-screen-off`）**：短按**電源鍵**（`XF86PowerOff`）、按 **`SUPER + ALT + O`** 或點擊 Dock 圖示即可關閉螢幕並維持系統清醒，同時自動切換為 `quiet` 靜音風扇（`--fan-mode quiet`），喚醒時自動恢復 `balanced`（`--wake-fan-mode balanced`，含 `1.5 秒` 防誤觸冷卻）。
@@ -106,7 +106,7 @@
 - **Userspace 基底**：乾淨 `pacstrap` + Omarchy 官方 aarch64（`edge`）套件庫
   - `[omarchy]`：`https://pkgs.omarchy.org/edge/$arch`
   - `[core]`/`[extra]`/`[alarm]`/`[aur]`：`https://arm-mirror.omarchy.org/$arch/$repo`
-- **Kernel**：`RetroidPocket/linux`（`retroidpocket/v7.3`）疊加 `configs/kernel-rp6.fragment` 與 `patches/kernel/` 內的 **9 份已驗證補丁**（由 `scripts/02-build-kernel.sh` 自動冪等套用）：
+- **Kernel**：`RetroidPocket/linux`（`retroidpocket/v7.3`）疊加 `configs/kernel-rp6.fragment` 與 `patches/kernel/` 內的 **11 份已驗證補丁**（由 `scripts/02-build-kernel.sh` 自動冪等套用）：
   1. `0001-iommu-arm-smmu-qcom-add-sm8550-mdss-identity-domain.patch` — 加入 `qcom,sm8550-mdss` identity domain，避開 MDSS IOMMU context fault
   2. `0002-clk-qcom-dispcc-sm8550-enable-parent-for-mdp-rcg.patch` — 為 `disp_cc_mdss_mdp_clk_src` 啟用 `CLK_OPS_PARENT_ENABLE`
   3. `0003-drm-msm-dpu-reset-dsc-cmn-main-cnf-on-disable.patch` — 停用 DSC 1.2 時清除 `DSC_CMN_MAIN_CNF`
@@ -116,6 +116,8 @@
   7. `0007-arm64-dts-qcom-rp6-add-back-paddle-keys.patch` — 比照 Armada OS，把 M1/M2 做成 gpio-keys
   8. `0008-drm-msm-avoid-fault-coredump-deadlock-during-recovery.patch` — 修復 `recover_worker()` 與 `adreno_fault_handler()` 在 `gpu->lock`／`fault_coredump_done` 上的 AB-BA 死鎖
   9. `0009-drm-msm-free-crash-state-asynchronously.patch` — 將 `msm_gpu_crashstate_put()` 延後至 `system_dfl_wq` 非同步執行，避免 `dev_coredumpm()` 觸發 `gpu->lock` 遞迴死鎖
+  10. `0010-HID-uhid-read-the-output-queue-under-qlock.patch` — 以 `uhid->qlock` 保護 `uhid->outq[uhid->tail]` 讀取，修正 SM8550 ARM64 使用 `deck-uhid` 時的 NULL dereference oops
+  11. `0011-HID-steam-support-the-InputPlumber-steam-deck.patch` — 讓 `hid-steam` 綁定 InputPlumber 虛擬 Steam Deck ID（`28de:12f0`）
   - `qcs8550-retroidpocket-rp6.dts` 的面板電源仍不加 `regulator-boot-on`，冷開機一樣會完整斷電重置面板。0007 只加上背面按鍵的 gpio-keys。
 - **音訊**：`RetroidPocket/audioreach-topology`（`retroidpocket/v1.0.5`）編譯 `SM8550-RetroidPocket-I2S-tplg.bin` + `RetroidPocket/alsa-ucm-conf`（`retroidpocket/v1.2.16`）的 SM8550 RetroidPocket UCM2 設定；搭配 `/etc/modules-load.d/rp6-audio.conf` 載入 `snd-soc-aw88166`。
 - **Omarchy 開機保護**：遮蔽 `/etc/pacman.d/hooks/90-omarchy-boot-splash.hook` 與 `91-omarchy-initcpio-rebuild.hook` 至 `/dev/null`，並以 `overlay/etc/mkinitcpio.conf.d/zz-rp6-hooks.conf` 鎖定 `HOOKS` 與 `COMPRESSION="zstd"`，避免覆寫 RP6 GRUB／initramfs。
@@ -140,15 +142,20 @@ omarchy-rp6/
 │   ├── pacman-rp6-edge.conf           # Omarchy aarch64 edge 套件庫設定
 │   ├── omarchy-hypr/                  # Omarchy 4.6.3 掌機覆寫（monitors/input/looknfeel/autostart/bindings.lua）
 │   └── polkit/                        # Polkit 規則（不放 overlay 以保留 0750 root:polkitd）
+│       ├── 50-rp6-inputplumber.rules  # 授權 wheel/input 呼叫 InputPlumber LoadProfilePath 與 SetTargetDevices
 │       ├── 50-rp6-networkmanager.rules # 授權 wheel 管理 NetworkManager
 │       └── 50-rp6-suspend.rules        # 授權 wheel 執行 systemd 休眠
 ├── overlay/
+│   ├── etc/NetworkManager/
+│   │   ├── conf.d/22-rp6-wifi-mac.conf # 關閉 ath12k 掃描 MAC 隨機化並設 dhcp-timeout=10
+│   │   └── dispatcher.d/10-rp6-wifi-unpin-mac # Wi-Fi 連上後清除 Steam 鎖定的隨機 MAC
 │   ├── etc/environment.d/60-rp6-fex.conf # 指向 RP6 FEX Turnip Graphics Provider
 │   ├── etc/greetd/
 │   │   ├── config.toml                # greetd 自動登入範本（由腳本套用實際帳號）
 │   │   └── config-gamescope.toml      # Phase 5 Gamescope/桌面雙會話範本
-│   ├── etc/inputplumber/              # RP6 裝置定義與桌面／手把設定檔
+│   ├── etc/inputplumber/              # RP6 裝置定義與桌面／手把／Gamescope 設定檔
 │   ├── etc/mkinitcpio.conf.d/zz-rp6-hooks.conf
+│   ├── etc/modprobe.d/rp6-hid-steam.conf # 為虛擬 deck-uhid 停用 hid-steam lizard mode
 │   ├── etc/modules-load.d/rp6-audio.conf
 │   ├── etc/nftables.d/rp6-mirror-only.nft # 限制 wayvnc TCP/5900 僅開放 USB-C 與 Tailscale
 │   ├── etc/pipewire/pipewire.conf.d/90-rp6-rnnoise.conf # 選配 48 kHz RNNoise 虛擬麥克風來源
@@ -157,6 +164,7 @@ omarchy-rp6/
 │   ├── etc/systemd/journald.conf.d/50-rp6-size.conf # 限制日誌 64M / 14day 保護 microSD
 │   ├── etc/systemd/sleep.conf.d/10-rp6-s2idle.conf
 │   ├── etc/systemd/system/
+│   │   ├── NetworkManager.service.d/rp6-wifi-unpin-mac.conf # NM 啟動前清除舊 Wi-Fi MAC 鎖定
 │   │   ├── rp6-bt-bdaddr.service
 │   │   ├── rp6-fand.service
 │   │   ├── rp6-fex-mesa.service
@@ -169,6 +177,7 @@ omarchy-rp6/
 │   ├── etc/tmpfiles.d/10-rp6-s2idle.conf
 │   ├── etc/udev/rules.d/
 │   │   ├── 60-rp6-io-scheduler.rules
+│   │   ├── 70-rp6-deck-uhid.rules     # 授與 28de:12f0 hidraw 的 input/uaccess 權限
 │   │   ├── 90-rp6-backlight.rules
 │   │   ├── 90-rp6-iio.rules
 │   │   └── 99-rp6-gamepad.rules
@@ -180,12 +189,13 @@ omarchy-rp6/
 │   │   ├── rp6-fand                   # PWM 風扇曲線守護程式（3°C 遲滯與安全釋放）
 │   │   ├── rp6-fex-mesa-setup         # 掛載 FEX x86_64/i686 Turnip + Freedreno overlay
 │   │   ├── rp6-session-restart        # 安全停止 greetd、等待 compositor 釋放 DRM 後重啟
-│   │   └── rp6-usb-gadget.sh          # 建立 USB-C ECM debug 介面（172.16.42.1/24）
+│   │   ├── rp6-usb-gadget.sh          # 建立 USB-C ECM debug 介面（172.16.42.1/24）
+│   │   └── rp6-wifi-unpin-mac         # 移除 NM Wi-Fi 設定檔的 WCN7850 隨機開機 MAC 鎖定
 │   └── usr/local/share/
 │       ├── applications/              # rp6-gamescope-mode.desktop、rp6-screen-off.desktop、rp6-tts.desktop
 │       ├── icons/rp6-screen-off.svg
 │       └── rp6/                       # 主題 hook、Rime 注音設定、Voxtype 範本與 12 份 Squeekboard 版型
-├── patches/kernel/                    # 7 份 RP6 實機驗證核心補丁
+├── patches/kernel/                    # 11 份 RP6 實機驗證核心補丁
 ├── pkgbuilds/
 │   ├── linux-omarchy-rp6/             # PKGBUILD + kernel-rp6.fragment 與 patches/kernel/* 符號連結
 │   └── rp6-audio-config/PKGBUILD

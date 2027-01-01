@@ -1,0 +1,32 @@
+From: virtudude <virtudude@protonmail.com>
+Subject: [PATCH] HID: steam: support the Steam Deck emulated by InputPlumber
+
+InputPlumber's uhid Steam Deck controller has its own product ID (0x12f0),
+so hid-generic binds to it and it is only usable through hidraw. Bind
+hid-steam to it so non-Steam programs see a regular gamepad when the
+hidraw node is not open, while Steam takes over cleanly via hidraw.
+---
+--- a/drivers/hid/hid-ids.h
++++ b/drivers/hid/hid-ids.h
+@@ -1392,6 +1392,7 @@
+ #define USB_DEVICE_ID_STEAM_CONTROLLER		0x1102
+ #define USB_DEVICE_ID_STEAM_CONTROLLER_WIRELESS	0x1142
+ #define USB_DEVICE_ID_STEAM_DECK	0x1205
++#define USB_DEVICE_ID_STEAM_DECK_VIRTUAL	0x12f0
+ #define USB_DEVICE_ID_STEAM_CONTROLLER_IBEX	0x1302
+ #define USB_DEVICE_ID_STEAM_CONTROLLER_IBEX_BLE	0x1303
+ #define USB_DEVICE_ID_STEAM_CONTROLLER_PROTEUS	0x1304
+--- a/drivers/hid/hid-steam.c
++++ b/drivers/hid/hid-steam.c
+@@ -2747,6 +2747,11 @@ static const struct hid_device_id steam_controllers[] = {
+ 	  HID_USB_DEVICE(USB_VENDOR_ID_VALVE,
+ 		USB_DEVICE_ID_STEAM_DECK),
+ 	  .driver_data = STEAM_QUIRK_DECK
++	},
++	{ /* Steam Deck emulated by InputPlumber */
++	  HID_USB_DEVICE(USB_VENDOR_ID_VALVE,
++		USB_DEVICE_ID_STEAM_DECK_VIRTUAL),
++	  .driver_data = STEAM_QUIRK_DECK
+ 	},
+ 	{ /* Steam Controller (2026) wired */
+ 	  HID_USB_DEVICE(USB_VENDOR_ID_VALVE,

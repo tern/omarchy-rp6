@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# Clear ephemeral boot MAC or wlp1s0 pinning after Wi-Fi connects (e.g. after
+# Steam's UpgradeInterfaceNameBoundActiveConnection runs in Gamescope mode).
+set -euo pipefail
+
+ACTION="${2:-}"
+case "$ACTION" in
+  up|connectivity-change) ;;
+  *) exit 0 ;;
+esac
+
+[[ -n "${CONNECTION_UUID:-}" && -n "${CONNECTION_ID:-}" ]] || exit 0
+command -v nmcli >/dev/null 2>&1 || exit 0
+
+CONN_TYPE="$(nmcli -g connection.type connection show uuid "$CONNECTION_UUID" 2>/dev/null || true)"
+[[ "$CONN_TYPE" == "802-11-wireless" ]] || exit 0
+
+CUR_MAC="$(nmcli -g 802-11-wireless.mac-address connection show uuid "$CONNECTION_UUID" 2>/dev/null || true)"
+CUR_IFACE="$(nmcli -g connection.interface-name connection show uuid "$CONNECTION_UUID" 2>/dev/null || true)"
+
+MODIFY_ARGS=()
+if [[ -n "$CUR_MAC" ]]; then
+  MODIFY_ARGS+=(802-11-wireless.mac-address "")
+fi
+if [[ "$CUR_IFACE" == "wlp1s0" ]]; then
+  MODIFY_ARGS+=(connection.interface-name "")
+fi
+
+if [[ "${#MODIFY_ARGS[@]}" -gt 0 ]]; then
+  nmcli connection modify uuid "$CONNECTION_UUID" "${MODIFY_ARGS[@]}" >/dev/null 2>&1 || true
+fi

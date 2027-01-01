@@ -48,7 +48,9 @@ current_input_mode() {
   if command -v rp6-input-mode >/dev/null 2>&1; then
     out="$(rp6-input-mode status 2>/dev/null || true)"
   fi
-  if [[ "$out" == *"Gamepad"* ]]; then
+  if [[ "$out" == *"Gamescope"* ]]; then
+    printf 'gamescope\n'
+  elif [[ "$out" == *"Gamepad"* ]]; then
     printf 'gamepad\n'
   else
     printf 'desktop\n'
