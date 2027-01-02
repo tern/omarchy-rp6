@@ -64,6 +64,15 @@
 |---|---|
 | <img src="docs/images/rp6-decky-qam.png" width="440" alt="Steam Big Picture Decky QAM 分頁中的 RP6 Agent Doctor"> | <img src="docs/images/rp6-decky-doctor-panel.png" width="440" alt="Steam Big Picture 內的 RP6 Agent Doctor 外掛面板"> |
 
+### RP6 Power Control（四檔效能 Decky 外掛）
+
+- **安裝與部署**：外掛原始碼整合於 [decky/rp6-power-control/](decky/rp6-power-control/README.zh-TW.md)（完整 SM8550 頻率對照與 CLI 用法詳見外掛說明）。執行 `./scripts/27-phase5-decky-power-control.sh --host rp6` 即可編譯並部署外掛、共用 `rp6-power-mode` CLI 與 `rp6-power-restore.service`。
+- **遊戲內 QAM 操作**：開啟快速存取選單 → Decky 分頁 → **RP6 Power Control**，可透過四段滑桿切換 **省電**（`1459/1785/1843` + GPU `475 MHz`）／**平衡**（`1555/2054/2092` + GPU `615 MHz`）／**效能**（`1785/2323/2476` + GPU `680 MHz`）／**極限**（`2016/2803/3187` + GPU `680 MHz performance`），獨立覆寫風扇模式（`follow`／`quiet`／`balanced`／`performance`／`auto`）、切換**每款遊戲獨立設定**，並即時檢視 CPU／GPU／風扇／電池狀態（每 2 秒更新）。
+
+| Decky QAM 入口 | RP6 Power Control 面板（繁體中文介面） |
+|---|---|
+| <img src="docs/images/rp6-decky-power-qam.png" width="440" alt="Steam Big Picture Decky QAM 分頁中的 RP6 Power Control"> | <img src="docs/images/rp6-decky-power-panel.png" width="440" alt="RP6 Power Control 外掛面板：四檔效能滑桿、風扇覆寫與即時硬體狀態"> |
+
 <p align="center">
   <img src="docs/images/rp6-launcher.png" width="760" alt="RP6 大圖示掌機啟動器">
 </p>
@@ -134,7 +143,7 @@ omarchy-rp6/
 │   ├── rp6-live-probe.txt             # 原廠／Armada OS 唯讀探測紀錄
 │   ├── rp6-zh-voice-io-report.html    # 中文語音讀寫（STT／TTS）技術調研報告
 │   ├── tested-games*.md               # 已測試 Steam 遊戲相容性名單（英／繁／簡）
-│   └── images/                        # rp6-omarchy.png、rp6-launcher.png、rp6-agent-scale-{15x,2x}.png、rp6-voice-dictation.png、rp6-decky-{qam,doctor-panel}.png、rp6-osk-{split,center}-{en,zhuyin,array}.png 與 rp6-osk-candidates-{zhuyin,array}.png
+│   └── images/                        # rp6-omarchy.png、rp6-launcher.png、rp6-agent-scale-{15x,2x}.png、rp6-voice-dictation.png、rp6-decky-{qam,doctor-panel,power-qam,power-panel}.png、rp6-osk-{split,center}-{en,zhuyin,array}.png 與 rp6-osk-candidates-{zhuyin,array}.png
 ├── configs/
 │   ├── grub-rp6.cfg                   # 無損 UEFI GRUB 設定（含 Safe Debug）
 │   ├── hyprland-rp6.lua               # Phase 2 獨立 Hyprland 0.57+ Lua 設定

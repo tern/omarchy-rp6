@@ -64,6 +64,15 @@ The chassis is the gray RP6 front view, with the D-pad on top and colored face b
 |---|---|
 | <img src="docs/images/rp6-decky-qam.png" width="440" alt="RP6 Agent Doctor entry inside the Steam Big Picture Decky QAM tab"> | <img src="docs/images/rp6-decky-doctor-panel.png" width="440" alt="RP6 Agent Doctor plugin panel inside Steam Big Picture"> |
 
+### RP6 Power Control (Four-Tier Performance Decky Plugin)
+
+- **Install & deploy**: Maintained in-repo at [decky/rp6-power-control/](decky/rp6-power-control/README.md) (see the plugin README for the full SM8550 profile table and CLI reference). Run `./scripts/27-phase5-decky-power-control.sh --host rp6` to build and deploy the plugin, shared `rp6-power-mode` CLI, and `rp6-power-restore.service`.
+- **In-game QAM controls**: Open Quick Access Menu → Decky tab → **RP6 Power Control** to adjust the 4-tier slider (**Eco** `1459/1785/1843` + GPU `475 MHz` / **Balanced** `1555/2054/2092` + GPU `615 MHz` / **Performance** `1785/2323/2476` + GPU `680 MHz` / **Max** `2016/2803/3187` + GPU `680 MHz performance`), override the fan mode (`follow` / `quiet` / `balanced` / `performance` / `auto`), toggle **per-game profiles**, and inspect live CPU/GPU/fan/battery telemetry (2 s refresh).
+
+| Decky QAM Entry | RP6 Power Control Panel (zh-TW UI) |
+|---|---|
+| <img src="docs/images/rp6-decky-power-qam.png" width="440" alt="RP6 Power Control entry inside the Steam Big Picture Decky QAM tab"> | <img src="docs/images/rp6-decky-power-panel.png" width="440" alt="RP6 Power Control plugin panel showing four-tier slider, fan override, and live telemetry"> |
+
 <p align="center">
   <img src="docs/images/rp6-launcher.png" width="760" alt="RP6 big-icon handheld launcher overlay">
 </p>
@@ -134,7 +143,7 @@ omarchy-rp6/
 │   ├── rp6-live-probe.txt             # Read-only probe dump from stock / Armada OS
 │   ├── rp6-zh-voice-io-report.html    # Chinese voice I/O (STT/TTS) research report
 │   ├── tested-games*.md               # Tested Steam games compatibility list (en / zh-TW / zh-CN)
-│   └── images/                        # rp6-omarchy.png, rp6-launcher.png, rp6-agent-scale-{15x,2x}.png, rp6-voice-dictation.png, rp6-decky-{qam,doctor-panel}.png, rp6-osk-{split,center}-{en,zhuyin,array}.png, rp6-osk-candidates-{zhuyin,array}.png
+│   └── images/                        # rp6-omarchy.png, rp6-launcher.png, rp6-agent-scale-{15x,2x}.png, rp6-voice-dictation.png, rp6-decky-{qam,doctor-panel,power-qam,power-panel}.png, rp6-osk-{split,center}-{en,zhuyin,array}.png, rp6-osk-candidates-{zhuyin,array}.png
 ├── configs/
 │   ├── grub-rp6.cfg                   # Non-destructive UEFI GRUB config (with Safe Debug)
 │   ├── hyprland-rp6.lua               # Phase 2 standalone Hyprland 0.57+ Lua config
