@@ -1,0 +1,277 @@
+#!/usr/bin/env python3
+"""Lightweight power button listener for RP6 standalone Gamescope sessions.
+
+Reads only the PMIC power key (`pmic_pwrkey`) without grabbing any input
+device, preserving gpio-keys (volume buttons / VOL- UEFI boot) untouched.
+Short press (<1.0s) sends steam://shortpowerpress; holding >=1.0s sends
+steam://longpowerpress immediately. Never suspends directly if Steam is absent.
+"""
+from __future__ import annotations
+
+import argparse
+import errno
+import os
+from pathlib import Path
+import select
+import signal
+import struct
+import subprocess
+import sys
+import time
+from typing import Callable
+
+INPUT_SYSFS = Path("/sys/class/input")
+TARGET_DEVICE_NAME = "pmic_pwrkey"
+
+EVENT_STRUCT = struct.Struct("llHHi")
+EV_KEY = 0x01
+KEY_POWER = 116
+KEY_RELEASE = 0
+KEY_PRESS = 1
+KEY_REPEAT = 2
+
+LONG_PRESS_SEC = 1.0
+
+_running = True
+
+
+def _handle_stop(signum: int, frame: object) -> None:
+    del signum, frame
+    global _running
+    _running = False
+
+
+def find_power_key_device(sysfs_root: Path = INPUT_SYSFS) -> Path | None:
+    if not sysfs_root.exists():
+        return None
+    for entry in sorted(sysfs_root.glob("event*")):
+        name_path = entry / "device" / "name"
+        try:
+            name = name_path.read_text(encoding="utf-8").strip()
+        except OSError:
+            continue
+        if name == TARGET_DEVICE_NAME:
+            dev_path = Path("/dev/input") / entry.name
+            if dev_path.exists():
+                return dev_path
+    return None
+
+
+def is_steam_running(uid: int | None = None) -> bool:
+    target_uid = os.getuid() if uid is None else uid
+    proc_root = Path("/proc")
+    for entry in proc_root.iterdir():
+        if not entry.name.isdigit():
+            continue
+        try:
+            if entry.stat().st_uid != target_uid:
+                continue
+            comm = (entry / "comm").read_text(encoding="utf-8").strip()
+        except OSError:
+            continue
+        if comm == "steam":
+            return True
+    return False
+
+
+def dispatch_steam_action(action: str) -> None:
+    if not is_steam_running():
+        print(
+            f"rp6-powerbuttond: ignoring {action} (steam not running)",
+            file=sys.stderr,
+            flush=True,
+        )
+        return
+    uri = f"steam://{action}"
+    try:
+        subprocess.Popen(
+            ["steam", "-ifrunning", uri],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            start_new_session=True,
+        )
+        print(f"rp6-powerbuttond: sent {uri}", flush=True)
+    except OSError as exc:
+        print(f"rp6-powerbuttond: failed to send {uri}: {exc}", file=sys.stderr, flush=True)
+
+
+class PowerKeyStateMachine:
+    """Tracks press/hold/release timing for KEY_POWER."""
+
+    def __init__(
+        self,
+        long_press_sec: float = LONG_PRESS_SEC,
+        on_action: Callable[[str], None] | None = None,
+    ) -> None:
+        self.long_press_sec = long_press_sec
+        self.on_action = on_action or dispatch_steam_action
+        self.pressed_at: float | None = None
+        self.long_fired = False
+
+    def next_timeout(self, now: float) -> float | None:
+        if self.pressed_at is None or self.long_fired:
+            return None
+        remaining = self.long_press_sec - (now - self.pressed_at)
+        return max(0.0, remaining)
+
+    def handle_key(self, value: int, now: float) -> None:
+        if value == KEY_PRESS:
+            self.pressed_at = now
+            self.long_fired = False
+        elif value == KEY_REPEAT:
+            self.check_timeout(now)
+        elif value == KEY_RELEASE:
+            if self.pressed_at is not None and not self.long_fired:
+                if (now - self.pressed_at) >= self.long_press_sec:
+                    self.long_fired = True
+                    self.on_action("longpowerpress")
+                else:
+                    self.on_action("shortpowerpress")
+            self.pressed_at = None
+            self.long_fired = False
+
+    def check_timeout(self, now: float) -> None:
+        if self.pressed_at is not None and not self.long_fired:
+            if (now - self.pressed_at) >= self.long_press_sec:
+                self.long_fired = True
+                self.on_action("longpowerpress")
+
+
+def run_self_test() -> int:
+    actions: list[str] = []
+    sm = PowerKeyStateMachine(long_press_sec=1.0, on_action=actions.append)
+
+    # 1. Short press (<1.0s)
+    sm.handle_key(KEY_PRESS, 10.0)
+    nxt = sm.next_timeout(10.2)
+    assert nxt is not None and abs(nxt - 0.8) < 1e-9, f"expected ~0.8, got {nxt}"
+    sm.check_timeout(10.5)
+    assert actions == []
+    sm.handle_key(KEY_RELEASE, 10.5)
+    assert actions == ["shortpowerpress"], f"expected shortpowerpress, got {actions}"
+
+    # 2. Long press triggered while held (>=1.0s) and release must not double-fire
+    actions.clear()
+    sm.handle_key(KEY_PRESS, 20.0)
+    sm.handle_key(KEY_REPEAT, 20.5)
+    assert actions == []
+    sm.check_timeout(21.0)
+    assert actions == ["longpowerpress"], f"expected longpowerpress, got {actions}"
+    assert sm.next_timeout(21.2) is None
+    sm.handle_key(KEY_RELEASE, 21.5)
+    assert actions == ["longpowerpress"], f"release must not double-fire, got {actions}"
+
+    # 3. Release exactly at threshold without prior timeout poll
+    actions.clear()
+    sm.handle_key(KEY_PRESS, 30.0)
+    sm.handle_key(KEY_RELEASE, 31.1)
+    assert actions == ["longpowerpress"], f"expected longpowerpress on late release, got {actions}"
+
+    # 4. Steam-absent guard must be safe (no exception, returns False for bogus UID)
+    assert is_steam_running(uid=999999) is False
+
+    # 5. struct size check (64-bit Linux input_event is 24 bytes)
+    assert EVENT_STRUCT.size == 24, f"unexpected input_event size: {EVENT_STRUCT.size}"
+
+    print("rp6-powerbuttond: self-test passed")
+    return 0
+
+
+def run_check() -> int:
+    dev = find_power_key_device()
+    if dev is None:
+        print(f"rp6-powerbuttond: {TARGET_DEVICE_NAME} not found", file=sys.stderr)
+        return 1
+    try:
+        fd = os.open(str(dev), os.O_RDONLY | os.O_NONBLOCK)
+        os.close(fd)
+    except OSError as exc:
+        print(f"rp6-powerbuttond: cannot open {dev}: {exc}", file=sys.stderr)
+        return 1
+    print(f"rp6-powerbuttond: ok device={dev} name={TARGET_DEVICE_NAME}")
+    return 0
+
+
+def run_daemon() -> int:
+    signal.signal(signal.SIGTERM, _handle_stop)
+    signal.signal(signal.SIGINT, _handle_stop)
+    signal.signal(signal.SIGCHLD, signal.SIG_IGN)
+
+    dev = find_power_key_device()
+    if dev is None:
+        print(f"rp6-powerbuttond: {TARGET_DEVICE_NAME} not found; exiting", file=sys.stderr)
+        return 1
+
+    try:
+        fd = os.open(str(dev), os.O_RDONLY | os.O_NONBLOCK)
+    except OSError as exc:
+        print(f"rp6-powerbuttond: cannot open {dev}: {exc}", file=sys.stderr)
+        return 1
+
+    print(f"rp6-powerbuttond: listening on {dev} ({TARGET_DEVICE_NAME})", flush=True)
+    sm = PowerKeyStateMachine()
+    buf = bytearray()
+
+    try:
+        while _running:
+            now = time.monotonic()
+            timeout = sm.next_timeout(now)
+            wait_sec = 0.5 if timeout is None else min(timeout, 0.5)
+            try:
+                readable, _, _ = select.select([fd], [], [], wait_sec)
+            except InterruptedError:
+                continue
+            except OSError as exc:
+                if exc.errno == errno.EINTR:
+                    continue
+                print(f"rp6-powerbuttond: select error: {exc}", file=sys.stderr, flush=True)
+                return 1
+
+            if readable:
+                while True:
+                    try:
+                        chunk = os.read(fd, EVENT_STRUCT.size * 16)
+                    except BlockingIOError:
+                        break
+                    except OSError as exc:
+                        if exc.errno in (errno.EAGAIN, errno.EWOULDBLOCK):
+                            break
+                        if exc.errno == errno.EINTR:
+                            continue
+                        print(f"rp6-powerbuttond: read error: {exc}", file=sys.stderr, flush=True)
+                        return 1
+                    if not chunk:
+                        print("rp6-powerbuttond: EOF on input device", file=sys.stderr, flush=True)
+                        return 1
+                    buf.extend(chunk)
+
+                while len(buf) >= EVENT_STRUCT.size:
+                    raw = bytes(buf[: EVENT_STRUCT.size])
+                    del buf[: EVENT_STRUCT.size]
+                    _sec, _usec, ev_type, code, value = EVENT_STRUCT.unpack(raw)
+                    if ev_type == EV_KEY and code == KEY_POWER:
+                        sm.handle_key(value, time.monotonic())
+
+            sm.check_timeout(time.monotonic())
+    finally:
+        os.close(fd)
+        print("rp6-powerbuttond: stopped", flush=True)
+
+    return 0
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="RP6 Gamescope power button daemon")
+    parser.add_argument("--check", action="store_true", help="Verify pmic_pwrkey device and access")
+    parser.add_argument("--self-test", action="store_true", help="Run synthetic timing self-test")
+    args = parser.parse_args()
+
+    if args.self_test:
+        return run_self_test()
+    if args.check:
+        return run_check()
+    return run_daemon()
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

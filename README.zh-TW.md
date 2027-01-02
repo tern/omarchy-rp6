@@ -16,6 +16,24 @@
 
 機身是灰色 RP6 正面照（十字鍵在上、右側彩色按鍵）。螢幕是這台機器在 2026-12-24 22:23 的 `grim` 截圖。
 
+## 目錄
+
+- [實機驗證狀態](#實機驗證狀態2026-12-26phase-14a-已通過phase-4b-推進中)
+- [掌機大圖示啟動器與遊戲模式](#掌機大圖示啟動器與遊戲模式)
+  - [Steam／Proton 遊玩注意事項](#steamproton-遊玩注意事項)
+  - [Decky Loader 與 RP6 Agent Doctor（AI 遊戲除錯外掛）](#decky-loader-與-rp6-agent-doctorai-遊戲除錯外掛)
+  - [RP6 Power Control（四檔效能 Decky 外掛）](#rp6-power-control四檔效能-decky-外掛)
+- [螢幕鍵盤（Squeekboard + Fcitx5）](#螢幕鍵盤squeekboard--fcitx5)
+- [中文語音聽寫與朗讀](#中文語音聽寫與朗讀)
+- [架構與核心補丁](#架構與核心補丁)
+- [目錄結構](#目錄結構)
+- [前置需求（x86_64 Arch / Omarchy 開發機）](#前置需求x86_64-arch--omarchy-開發機)
+- [完整建置與部署流程](#完整建置與部署流程)
+  - [Phase 1：建立與燒錄可開機 microSD 映像](#phase-1建立與燒錄可開機-microsd-映像)
+  - [Phase 2–5：在實機部署完整 Omarchy 4.6.3 桌面、擴容與遊戲模式](#phase-25在實機部署完整-omarchy-463-桌面擴容與遊戲模式)
+- [重要安全提醒與致謝](#重要安全提醒與致謝)
+- [授權](#授權)
+
 ## 實機驗證狀態（2026-12-26，Phase 1–4A 已通過、Phase 4B 推進中）
 
 | 子系統 | 狀態 | 備註 |
@@ -161,16 +179,23 @@ omarchy-rp6/
 │   ├── etc/NetworkManager/
 │   │   ├── conf.d/22-rp6-wifi-mac.conf # 關閉 ath12k 掃描 MAC 隨機化並設 dhcp-timeout=10
 │   │   └── dispatcher.d/10-rp6-wifi-unpin-mac # Wi-Fi 連上後清除 Steam 鎖定的隨機 MAC
-│   ├── etc/environment.d/60-rp6-fex.conf # 指向 RP6 FEX Turnip Graphics Provider
+│   ├── etc/environment.d/
+│   │   ├── 20-rp6-mesa-cache.conf    # 將 Mesa Turnip/Freedreno shader cache 擴增至 8G
+│   │   └── 60-rp6-fex.conf           # 指向 RP6 FEX Turnip Graphics Provider
+│   ├── etc/gamemode.ini              # 安全 GameMode 設定（僅調整 renice/ioprio，不覆寫 rp6-power-mode）
 │   ├── etc/greetd/
 │   │   ├── config.toml                # greetd 自動登入範本（由腳本套用實際帳號）
 │   │   └── config-gamescope.toml      # Phase 5 Gamescope/桌面雙會話範本
 │   ├── etc/inputplumber/              # RP6 裝置定義與桌面／手把／Gamescope 設定檔
 │   ├── etc/mkinitcpio.conf.d/zz-rp6-hooks.conf
 │   ├── etc/modprobe.d/rp6-hid-steam.conf # 為虛擬 deck-uhid 停用 hid-steam lizard mode
-│   ├── etc/modules-load.d/rp6-audio.conf
+│   ├── etc/modules-load.d/
+│   │   ├── rp6-audio.conf
+│   │   └── rp6-gaming.conf           # 載入核心 ntsync 模組（Proton/Wine 10+）
 │   ├── etc/nftables.d/rp6-mirror-only.nft # 限制 wayvnc TCP/5900 僅開放 USB-C 與 Tailscale
-│   ├── etc/pipewire/pipewire.conf.d/90-rp6-rnnoise.conf # 選配 48 kHz RNNoise 虛擬麥克風來源
+│   ├── etc/pipewire/
+│   │   ├── pipewire.conf.d/90-rp6-rnnoise.conf # 選配 48 kHz RNNoise 虛擬麥克風來源
+│   │   └── pipewire-pulse.conf.d/99-rp6-gaming-buffers.conf # 遊戲防爆音 PulseAudio 緩衝底限
 │   ├── etc/sudoers.d/50-rp6-session-restart # 授權 wheel 呼叫 rp6-session-restart 切換會話
 │   ├── etc/sysctl.d/99-rp6-zram.conf  # zram VM 調校（swappiness=180、page-cluster=0）
 │   ├── etc/systemd/journald.conf.d/50-rp6-size.conf # 限制日誌 64M / 14day 保護 microSD
@@ -189,14 +214,16 @@ omarchy-rp6/
 │   ├── etc/systemd/zram-generator.conf
 │   ├── etc/tmpfiles.d/10-rp6-s2idle.conf
 │   ├── etc/udev/rules.d/
-│   │   ├── 60-rp6-io-scheduler.rules
+│   │   ├── 60-rp6-io-scheduler.rules # microSD Kyber 排程與 2048 KB read_ahead（略過 UFS）
+│   │   ├── 60-rp6-ntsync.rules       # 允許一般使用者遊戲存取 /dev/ntsync
 │   │   ├── 70-rp6-deck-uhid.rules     # 授與 28de:12f0 hidraw 的 input/uaccess 權限
 │   │   ├── 90-rp6-backlight.rules
 │   │   ├── 90-rp6-iio.rules
 │   │   └── 99-rp6-gamepad.rules
 │   ├── usr/lib/systemd/system-sleep/
+│   │   ├── rp6-rgb-sleep              # s2idle 休眠前熄滅搖桿燈環並於喚醒後還原
 │   │   └── rp6-s2idle-cpuidle         # s2idle 休眠／喚醒期間暫停 cpuidle state1
-│   ├── usr/local/bin/                 # 掌機工具（rp6-backlight、rp6-fan-mode、rp6-fan-status、rp6-gamescope-session、rp6-ime-*、rp6-input-mode、rp6-keyboard-theme、rp6-mirror、rp6-osk-*、rp6-power-mode、rp6-screen-off、rp6-session-*、rp6-tts、rp6-voice-*、steamos-session-select）
+│   ├── usr/local/bin/                 # 掌機工具（rp6-backlight、rp6-fan-mode、rp6-fan-status、rp6-gamescope-session、rp6-ime-*、rp6-input-mode、rp6-keyboard-theme、rp6-mirror、rp6-osk-*、rp6-power-mode、rp6-powerbuttond、rp6-rgb、rp6-screen-off、rp6-session-*、rp6-tts、rp6-voice-*、steamos-session-select）
 │   ├── usr/local/sbin/
 │   │   ├── rp6-bt-bdaddr.sh           # 為 WCN7850 hci0 產生固定本地管理 BD_ADDR（含重試）
 │   │   ├── rp6-fand                   # PWM 風扇曲線守護程式（3°C 遲滯與安全釋放）
@@ -241,7 +268,8 @@ omarchy-rp6/
     ├── 24-phase4-voice-io.sh           # 中文語音讀寫（voxtype SenseVoice、rp6-tts、RNNoise）
     ├── 25-phase4-decky-agent-doctor.sh # 安裝 Decky Loader v4.0.0 ARM64 並部署 RP6 Agent Doctor 外掛
     ├── 26-phase5-gamescope-session.sh # 部署獨立 DRM Gamescope 遊戲模式雙會話切換
-    └── 27-phase5-decky-power-control.sh # 編譯並部署 RP6 Power Control Decky 外掛與 rp6-power-mode
+    ├── 27-phase5-decky-power-control.sh # 編譯並部署 RP6 Power Control Decky 外掛與 rp6-power-mode/rp6-rgb
+    └── 28-phase5-gaming-polish.sh     # 部署 NTSync、shader cache、Pulse 緩衝、gamemode、電源鍵守護程式與 RGB
 ```
 
 ## 前置需求（x86_64 Arch / Omarchy 開發機）

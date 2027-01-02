@@ -25,3 +25,8 @@ export const onRunningAppChanged = callable<
   [appId: string, appName: string],
   PowerState
 >("on_running_app_changed");
+
+export const setRgb = callable<
+  [enabled: boolean, preset?: string, brightness?: number],
+  PowerState
+>("set_rgb");

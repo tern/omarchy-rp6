@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ACTION="${1:-}"
+SLEEP_TYPE="${2:-}"
+
+case "$SLEEP_TYPE" in
+  suspend|hybrid-sleep|suspend-then-hibernate) ;;
+  *) exit 0 ;;
+esac
+
+case "$ACTION" in
+  pre)
+    /usr/local/bin/rp6-rgb off --no-save >/dev/null 2>&1 || true
+    ;;
+  post)
+    /usr/local/bin/rp6-rgb restore >/dev/null 2>&1 || true
+    ;;
+esac

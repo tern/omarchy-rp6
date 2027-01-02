@@ -1,0 +1,12 @@
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Path
+Target = usr/share/omarchy/shell/services/desktop-entries.sh
+Target = usr/share/omarchy/shell/services/AppLibrary.qml
+Target = usr/share/omarchy/shell/plugins/dock/Dock.qml
+
+[Action]
+Description = Re-applying RP6 launch-feedback patch to Omarchy shell...
+When = PostTransaction
+Exec = /usr/local/sbin/rp6-patch-omarchy-launch-feedback.sh

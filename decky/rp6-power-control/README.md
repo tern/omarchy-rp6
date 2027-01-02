@@ -25,7 +25,8 @@ A **Decky Loader** plugin for [Retroid Pocket 6 (omarchy-rp6)](../../README.md) 
 - **Independent fan override**: Keep fan `follow`ing the active tier or pin it to `quiet`, `balanced`, `performance`, or kernel `auto`.
 - **Global & per-game profiles**: Toggle **使用此遊戲獨立設定** while a game is running; the background watcher monitors `Router.MainRunningApp` and switches automatically on game launch/exit (restoring global on exit).
 - **Live telemetry (2 s refresh)**: Displays real-time CPU clocks/caps and `cpuss0`/`cpu7` temps, GPU clock/governor/temp, fan RPM/PWM/mode, and battery percentage/status/wattage (`current_now * voltage_now`)/temperature.
-- **Single source of truth**: Reuses `/usr/local/bin/rp6-power-mode` for sysfs control and persists settings in `/var/lib/rp6/power-mode.json`, restored on boot by `rp6-power-restore.service` and on Gamescope session entry/exit.
+- **Thumbstick RGB control**: Optional **搖桿燈環 (RGB)** section reusing `/usr/local/bin/rp6-rgb` (`leds_htr3212`, capped at `180/255` hardware brightness) with toggle, 7 color presets, brightness slider, boot restore, and automatic s2idle sleep-off / wake-restore via `rp6-rgb-sleep`.
+- **Single source of truth**: Reuses `/usr/local/bin/rp6-power-mode` and `/usr/local/bin/rp6-rgb` for sysfs control and persists settings in `/var/lib/rp6/power-mode.json` and `/var/lib/rp6/rgb.json`, restored on boot by `rp6-power-restore.service` and on Gamescope session entry/exit.
 
 ## Installation & CLI Usage
 
@@ -46,4 +47,8 @@ rp6-power-mode set performance
 rp6-power-mode set max --fan quiet
 rp6-power-mode fan follow
 rp6-power-mode restore
+
+rp6-rgb status
+rp6-rgb set cyan --brightness 40
+rp6-rgb off
 ```

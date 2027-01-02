@@ -164,6 +164,7 @@ fi
 
 gamescope_pid=""
 mango_loop_pid=""
+pwrbtn_pid=""
 
 stop_pid() {
   local pid="$1"
@@ -195,6 +196,10 @@ sync_steam_beta_channel() {
 
 cleanup_children() {
   sync_steam_beta_channel
+  if [[ -n "$pwrbtn_pid" ]]; then
+    stop_pid "$pwrbtn_pid" "rp6-powerbuttond"
+    pwrbtn_pid=""
+  fi
   if [[ -n "$mango_loop_pid" ]]; then
     pkill -P "$mango_loop_pid" 2>/dev/null || true
     stop_pid "$mango_loop_pid" "mangoapp-loop"
@@ -254,6 +259,12 @@ if command -v mangoapp >/dev/null 2>&1; then
     done
   ) &
   mango_loop_pid=$!
+fi
+
+# Handle the physical PMIC power button inside Gamescope only (Hyprland uses XF86PowerOff).
+if command -v rp6-powerbuttond >/dev/null 2>&1; then
+  rp6-powerbuttond &
+  pwrbtn_pid=$!
 fi
 
 # Keep Decky Loader's CEF remote debugging enabled if already opted in.

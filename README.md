@@ -16,6 +16,24 @@ Hardware verification & handoff notes: [docs/AGY-HANDOFF.md](docs/AGY-HANDOFF.md
 
 The chassis is the gray RP6 front view, with the D-pad on top and colored face buttons. The screen is a `grim` capture from this unit at 22:23 on 2026-12-24.
 
+## Table of Contents
+
+- [Hardware Verification Status](#hardware-verification-status-2026-12-26-phases-14a-passed-phase-4b-active)
+- [Handheld Big-Icon Launcher & Gaming Mode](#handheld-big-icon-launcher--gaming-mode)
+  - [Steam / Proton Gaming Notes](#steam--proton-gaming-notes)
+  - [Decky Loader & RP6 Agent Doctor](#decky-loader--rp6-agent-doctor)
+  - [RP6 Power Control (Four-Tier Performance Decky Plugin)](#rp6-power-control-four-tier-performance-decky-plugin)
+- [On-Screen Keyboard (Squeekboard + Fcitx5)](#on-screen-keyboard-squeekboard--fcitx5)
+- [Chinese Voice Input & Read-Aloud](#chinese-voice-input--read-aloud)
+- [Architecture & Kernel Patches](#architecture--kernel-patches)
+- [Repository Structure](#repository-structure)
+- [Prerequisites (x86_64 Arch / Omarchy Host)](#prerequisites-x86_64-arch--omarchy-host)
+- [Full Build & Deployment Workflow](#full-build--deployment-workflow)
+  - [Phase 1: Build and Flash a Bootable microSD Image](#phase-1-build-and-flash-a-bootable-microsd-image)
+  - [Phases 2–5: Deploy Full Omarchy 4.6.3 Desktop, Expand Rootfs & Gaming Mode](#phases-25-deploy-full-omarchy-463-desktop-expand-rootfs--gaming-mode)
+- [Important Safety Notes & Acknowledgments](#important-safety-notes--acknowledgments)
+- [License](#license)
+
 ## Hardware Verification Status (2026-12-26, Phases 1–4A Passed; Phase 4B Active)
 
 | Subsystem | Status | Notes |
@@ -161,16 +179,23 @@ omarchy-rp6/
 │   ├── etc/NetworkManager/
 │   │   ├── conf.d/22-rp6-wifi-mac.conf # Disable ath12k scan MAC randomization & set dhcp-timeout=10
 │   │   └── dispatcher.d/10-rp6-wifi-unpin-mac # Clear Steam-pinned boot MAC on Wi-Fi up
-│   ├── etc/environment.d/60-rp6-fex.conf # Point fex-compat-tool at RP6 Turnip provider
+│   ├── etc/environment.d/
+│   │   ├── 20-rp6-mesa-cache.conf    # Raise Mesa Turnip/Freedreno disk shader cache to 8G
+│   │   └── 60-rp6-fex.conf           # Point fex-compat-tool at RP6 Turnip provider
+│   ├── etc/gamemode.ini              # Safe GameMode config (renice/ioprio only; preserves rp6-power-mode)
 │   ├── etc/greetd/
 │   │   ├── config.toml                # greetd autologin template (actual user filled in by script)
 │   │   └── config-gamescope.toml      # Phase 5 Gamescope/desktop session dispatcher template
 │   ├── etc/inputplumber/              # RP6 device config and desktop/gamepad/gamescope profiles
 │   ├── etc/mkinitcpio.conf.d/zz-rp6-hooks.conf
 │   ├── etc/modprobe.d/rp6-hid-steam.conf # Disable hid-steam lizard mode for virtual deck-uhid
-│   ├── etc/modules-load.d/rp6-audio.conf
+│   ├── etc/modules-load.d/
+│   │   ├── rp6-audio.conf
+│   │   └── rp6-gaming.conf           # Load kernel ntsync driver for Proton/Wine 10+
 │   ├── etc/nftables.d/rp6-mirror-only.nft # Restrict wayvnc TCP/5900 to USB-C and Tailscale
-│   ├── etc/pipewire/pipewire.conf.d/90-rp6-rnnoise.conf # Optional 48 kHz RNNoise virtual mic source
+│   ├── etc/pipewire/
+│   │   ├── pipewire.conf.d/90-rp6-rnnoise.conf # Optional 48 kHz RNNoise virtual mic source
+│   │   └── pipewire-pulse.conf.d/99-rp6-gaming-buffers.conf # Anti-crackling PulseAudio buffer floor
 │   ├── etc/sudoers.d/50-rp6-session-restart # Allow wheel to run rp6-session-restart for session switching
 │   ├── etc/sysctl.d/99-rp6-zram.conf  # zram VM tuning (swappiness=180, page-cluster=0)
 │   ├── etc/systemd/journald.conf.d/50-rp6-size.conf # Bound journal to 64M / 14day
@@ -189,14 +214,16 @@ omarchy-rp6/
 │   ├── etc/systemd/zram-generator.conf
 │   ├── etc/tmpfiles.d/10-rp6-s2idle.conf
 │   ├── etc/udev/rules.d/
-│   │   ├── 60-rp6-io-scheduler.rules
+│   │   ├── 60-rp6-io-scheduler.rules # Kyber + 2048 KB read-ahead on microSD (skips UFS)
+│   │   ├── 60-rp6-ntsync.rules       # Allow unprivileged Proton/Wine access to /dev/ntsync
 │   │   ├── 70-rp6-deck-uhid.rules     # Grant input/uaccess access to 28de:12f0 hidraw
 │   │   ├── 90-rp6-backlight.rules
 │   │   ├── 90-rp6-iio.rules
 │   │   └── 99-rp6-gamepad.rules
 │   ├── usr/lib/systemd/system-sleep/
+│   │   ├── rp6-rgb-sleep              # Turn off thumbstick RGB on s2idle suspend and restore on resume
 │   │   └── rp6-s2idle-cpuidle         # Disable cpuidle state1 across s2idle suspend/resume
-│   ├── usr/local/bin/                 # Handheld helpers (rp6-backlight, rp6-fan-mode, rp6-fan-status, rp6-gamescope-session, rp6-ime-*, rp6-input-mode, rp6-keyboard-theme, rp6-mirror, rp6-osk-*, rp6-power-mode, rp6-screen-off, rp6-session-*, rp6-tts, rp6-voice-*, steamos-session-select)
+│   ├── usr/local/bin/                 # Handheld helpers (rp6-backlight, rp6-fan-mode, rp6-fan-status, rp6-gamescope-session, rp6-ime-*, rp6-input-mode, rp6-keyboard-theme, rp6-mirror, rp6-osk-*, rp6-power-mode, rp6-powerbuttond, rp6-rgb, rp6-screen-off, rp6-session-*, rp6-tts, rp6-voice-*, steamos-session-select)
 │   ├── usr/local/sbin/
 │   │   ├── rp6-bt-bdaddr.sh           # Generate persistent locally administered BD_ADDR for WCN7850 hci0 (with retry)
 │   │   ├── rp6-fand                   # PWM fan curve daemon with 3C hysteresis & safe release
@@ -241,7 +268,8 @@ omarchy-rp6/
     ├── 24-phase4-voice-io.sh           # Chinese voice I/O (voxtype SenseVoice, rp6-tts, RNNoise)
     ├── 25-phase4-decky-agent-doctor.sh # Install Decky Loader v4.0.0 ARM64 and deploy RP6 Agent Doctor plugin
     ├── 26-phase5-gamescope-session.sh # Deploy standalone DRM Gamescope Gaming Mode session switching
-    └── 27-phase5-decky-power-control.sh # Build and deploy RP6 Power Control Decky plugin + rp6-power-mode
+    ├── 27-phase5-decky-power-control.sh # Build and deploy RP6 Power Control Decky plugin + rp6-power-mode/rp6-rgb
+    └── 28-phase5-gaming-polish.sh     # Deploy NTSync, shader cache, Pulse buffers, gamemode, powerbuttond & RGB
 ```
 
 ## Prerequisites (x86_64 Arch / Omarchy Host)

@@ -36,3 +36,18 @@ o.window("^PPSSPPSDL$", {
   fullscreen   = true,
   idle_inhibit = "fullscreen",
 })
+o.window("^com\\.libretro\\.RetroArch$", {
+  fullscreen   = true,
+  idle_inhibit = "fullscreen",
+})
+o.window("^retroarch$", {
+  fullscreen   = true,
+  idle_inhibit = "fullscreen",
+})
+
+-- Work around Hyprland hardware-cursor rendering crashes on the RP6 GPU.
+hl.config({
+  cursor = {
+    no_hardware_cursors = true,
+  },
+})

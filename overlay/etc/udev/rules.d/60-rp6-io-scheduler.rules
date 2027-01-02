@@ -5,4 +5,5 @@
 # Keep Kyber for microSD (mmcblk*), USB/SATA disks (non-UFS sd*), and vd*.
 ACTION=="add|change", SUBSYSTEM=="block", ENV{DEVTYPE}=="disk", DEVPATH=="*ufshc*", GOTO="rp6_io_scheduler_end"
 ACTION=="add|change", SUBSYSTEM=="block", ENV{DEVTYPE}=="disk", KERNEL=="sd*|mmcblk*|vd*", ATTR{queue/scheduler}="kyber"
+ACTION=="add|change", SUBSYSTEM=="block", ENV{DEVTYPE}=="disk", KERNEL=="mmcblk[0-9]", ATTR{queue/read_ahead_kb}="2048"
 LABEL="rp6_io_scheduler_end"

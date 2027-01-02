@@ -66,7 +66,9 @@ cp -a \
   "$STAGE_LOCAL/plugin/"
 
 cp -a "$WORKDIR/overlay/usr/local/bin/rp6-power-mode" "$STAGE_LOCAL/overlay/"
+cp -a "$WORKDIR/overlay/usr/local/bin/rp6-rgb" "$STAGE_LOCAL/overlay/"
 cp -a "$WORKDIR/overlay/usr/local/bin/rp6-gamescope-session" "$STAGE_LOCAL/overlay/"
+cp -a "$WORKDIR/overlay/usr/lib/systemd/system-sleep/rp6-rgb-sleep" "$STAGE_LOCAL/overlay/"
 cp -a "$WORKDIR/overlay/etc/systemd/system/rp6-power-restore.service" "$STAGE_LOCAL/overlay/"
 
 echo "Deploying RP6 Power Control to ${RP6_HOST}..."
@@ -75,8 +77,11 @@ tar -C "$STAGE_LOCAL" -cf - . | ssh -o BatchMode=yes "$RP6_HOST" 'tar -C /tmp/rp
 
 ssh -o BatchMode=yes "$RP6_HOST" '
 set -euo pipefail
+trap "rm -rf /tmp/rp6-power-deploy" EXIT
 sudo install -Dm755 /tmp/rp6-power-deploy/overlay/rp6-power-mode /usr/local/bin/rp6-power-mode
+sudo install -Dm755 /tmp/rp6-power-deploy/overlay/rp6-rgb /usr/local/bin/rp6-rgb
 sudo install -Dm755 /tmp/rp6-power-deploy/overlay/rp6-gamescope-session /usr/local/bin/rp6-gamescope-session
+sudo install -Dm755 /tmp/rp6-power-deploy/overlay/rp6-rgb-sleep /usr/lib/systemd/system-sleep/rp6-rgb-sleep
 sudo install -Dm644 /tmp/rp6-power-deploy/overlay/rp6-power-restore.service /etc/systemd/system/rp6-power-restore.service
 sudo systemctl daemon-reload
 sudo systemctl enable rp6-power-restore.service

@@ -12,12 +12,13 @@ _PY_MODULES = _PLUGIN_DIR / "py_modules"
 if str(_PY_MODULES) not in sys.path:
     sys.path.insert(0, str(_PY_MODULES))
 
-from rp6_power.control import load_controller  # noqa: E402
+from rp6_power.control import load_controller, load_rgb_controller  # noqa: E402
 
 
 class Plugin:
     def __init__(self) -> None:
         self.ctrl: Any = None
+        self.rgb_ctrl: Any = None
         self.active_app_id = ""
         self.active_app_name = ""
 
@@ -25,6 +26,32 @@ class Plugin:
         if self.ctrl is None:
             self.ctrl = load_controller()
         return self.ctrl
+
+    def _get_rgb_ctrl(self) -> Any | None:
+        if self.rgb_ctrl is None:
+            self.rgb_ctrl = load_rgb_controller()
+        return self.rgb_ctrl
+
+    def _build_rgb_state(self) -> dict[str, Any]:
+        rgb = self._get_rgb_ctrl()
+        if rgb is None:
+            return {
+                "enabled": False,
+                "preset": "cyan",
+                "color": "#00d4ff",
+                "brightness": 40,
+                "available": False,
+                "presets": [],
+            }
+        status = rgb.get_status()
+        return {
+            "enabled": bool(status["enabled"]),
+            "preset": str(status["preset"]),
+            "color": str(status["color"]),
+            "brightness": int(status["brightness"]),
+            "available": bool(status["available"]),
+            "presets": list(status["presets"]),
+        }
 
     def _build_state(self, running_app_id: str = "", running_app_name: str = "") -> dict[str, Any]:
         ctrl = self._get_ctrl()
@@ -68,6 +95,7 @@ class Plugin:
             },
             "profiles": ctrl.list_profiles_meta(),
             "telemetry": ctrl.read_telemetry(),
+            "rgb": self._build_rgb_state(),
         }
 
     def _apply_for_app(self, app_id: str, app_name: str = "") -> dict[str, Any]:
@@ -243,3 +271,47 @@ class Plugin:
         payload["toast_msg"] = toast_msg
         payload["apply_errors"] = res.get("errors", [])
         return payload
+
+    async def set_rgb(
+        self,
+        enabled: bool,
+        preset: str = "",
+        brightness: int = -1,
+    ) -> dict[str, Any]:
+        rgb = self._get_rgb_ctrl()
+        if rgb is None:
+            raise RuntimeError("rp6-rgb CLI is not installed")
+        state = rgb.load_state()
+        next_enabled = bool(enabled)
+        next_preset = state["preset"]
+        next_color = state["color"]
+        if preset:
+            token = str(preset).strip().lower()
+            if token in rgb.PRESETS:
+                next_preset = token
+                next_color = rgb.PRESETS[token]["color"]
+            else:
+                norm = rgb._normalize_hex(token)
+                if norm is None:
+                    raise ValueError(f"Unknown RGB preset: {preset}")
+                next_preset = "custom"
+                next_color = norm
+        if brightness >= 0:
+            next_brightness = rgb._clamp_brightness(brightness, state["brightness"])
+        else:
+            next_brightness = state["brightness"]
+        if next_enabled and next_brightness == 0:
+            if brightness < 0:
+                next_brightness = 40
+            else:
+                next_enabled = False
+
+        res = rgb.apply_rgb(next_enabled, next_color, next_brightness)
+        if res.get("errors"):
+            decky.logger.warning("rp6-rgb apply warnings: %s", res["errors"])
+        state["enabled"] = next_enabled
+        state["preset"] = next_preset
+        state["color"] = next_color
+        state["brightness"] = next_brightness
+        rgb.save_state(state)
+        return self._build_state(self.active_app_id, self.active_app_name)

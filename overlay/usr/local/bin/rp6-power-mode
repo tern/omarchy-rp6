@@ -33,7 +33,7 @@ PROFILES: dict[str, dict[str, Any]] = {
     "eco": {
         "id": "eco",
         "label": "省電",
-        "summary": "2D／模擬器、最長續航與極靜音",
+        "summary": "2D/模擬器、最長續航與極靜音",
         "cpu_max": {"policy0": 1459200, "policy3": 1785600, "policy7": 1843200},
         "cpu_gov": "schedutil",
         "gpu_min": 220000000,
@@ -45,7 +45,7 @@ PROFILES: dict[str, dict[str, Any]] = {
     "balanced": {
         "id": "balanced",
         "label": "平衡",
-        "summary": "日常獨立／輕 3D、溫控與流暢平衡",
+        "summary": "日常獨立/輕 3D、溫控與流暢平衡",
         "cpu_max": {"policy0": 1555200, "policy3": 2054400, "policy7": 2092800},
         "cpu_gov": "schedutil",
         "gpu_min": 220000000,
@@ -57,7 +57,7 @@ PROFILES: dict[str, dict[str, Any]] = {
     "performance": {
         "id": "performance",
         "label": "效能",
-        "summary": "高負載 3D／Proton、避開 X3 滿頻撞熱牆",
+        "summary": "高負載 3D/Proton、避開 X3 滿頻撞熱牆",
         "cpu_max": {"policy0": 1785600, "policy3": 2323200, "policy7": 2476800},
         "cpu_gov": "schedutil",
         "gpu_min": 220000000,
@@ -69,7 +69,7 @@ PROFILES: dict[str, dict[str, Any]] = {
     "max": {
         "id": "max",
         "label": "極限",
-        "summary": "全速釋放（CPU／GPU 滿頻 + 強風扇）",
+        "summary": "全速釋放（CPU/GPU 滿頻 + 強風扇）",
         "cpu_max": {"policy0": 2016000, "policy3": 2803200, "policy7": 3187200},
         "cpu_gov": "schedutil",
         "gpu_min": 220000000,

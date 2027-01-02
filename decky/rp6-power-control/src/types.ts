@@ -52,6 +52,21 @@ export interface PowerTelemetry {
   };
 }
 
+export interface RgbPresetMeta {
+  id: string;
+  label: string;
+  color: string;
+}
+
+export interface RgbState {
+  enabled: boolean;
+  preset: string;
+  color: string;
+  brightness: number;
+  available: boolean;
+  presets: RgbPresetMeta[];
+}
+
 export interface PowerState {
   global: {
     profile: ProfileId;
@@ -78,6 +93,7 @@ export interface PowerState {
   };
   profiles: ProfileMeta[];
   telemetry: PowerTelemetry;
+  rgb?: RgbState;
   switched?: boolean;
   toast_msg?: string;
 }

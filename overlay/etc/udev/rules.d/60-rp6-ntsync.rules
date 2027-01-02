@@ -1,0 +1,2 @@
+# Allow unprivileged Proton/Wine games to use kernel NTSync.
+KERNEL=="ntsync", MODE="0666"

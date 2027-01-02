@@ -6,6 +6,7 @@ Wants=rp6-fand.service
 [Service]
 Type=oneshot
 ExecStart=/usr/local/bin/rp6-power-mode restore
+ExecStartPost=-/usr/local/bin/rp6-rgb restore
 
 [Install]
 WantedBy=multi-user.target

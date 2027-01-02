@@ -1,0 +1,307 @@
+#!/usr/bin/env python3
+"""RP6 thumbstick RGB LED controller (`leds_htr3212` 24-LED sysfs backend).
+
+Shared backend CLI used by the RP6 Power Control Decky plugin, systemd sleep
+hook, and boot restore service. Persists settings in /var/lib/rp6/rgb.json.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import sys
+import tempfile
+from typing import Any
+
+STATE_FILE = Path("/var/lib/rp6/rgb.json")
+LEDS_ROOT = Path("/sys/class/leds")
+
+# Cap per-channel hardware brightness below 255 to limit heat and current draw
+# across all 24 thumbstick LEDs.
+MAX_HW_BRIGHTNESS = 180
+
+PRESET_ORDER = ("cyan", "blue", "purple", "green", "amber", "red", "white")
+
+PRESETS: dict[str, dict[str, str]] = {
+    "cyan": {"id": "cyan", "label": "青藍", "color": "#00d4ff"},
+    "blue": {"id": "blue", "label": "深藍", "color": "#2979ff"},
+    "purple": {"id": "purple", "label": "紫羅蘭", "color": "#9c4dff"},
+    "green": {"id": "green", "label": "翠綠", "color": "#00e676"},
+    "amber": {"id": "amber", "label": "琥珀", "color": "#ffab00"},
+    "red": {"id": "red", "label": "緋紅", "color": "#ff3d57"},
+    "white": {"id": "white", "label": "柔白", "color": "#dce6f2"},
+}
+
+DEFAULT_STATE: dict[str, Any] = {
+    "enabled": False,
+    "preset": "cyan",
+    "color": "#00d4ff",
+    "brightness": 40,
+}
+
+HEX_RE = re.compile(r"^#?([0-9a-fA-F]{6})$")
+CHANNELS = ("r", "g", "b")
+SIDES = ("l", "r")
+INDICES = (1, 2, 3, 4)
+
+
+def _clamp_brightness(value: Any, default: int = 40) -> int:
+    try:
+        num = int(round(float(value)))
+    except (TypeError, ValueError):
+        return default
+    return max(0, min(100, num))
+
+
+def _normalize_hex(raw: str) -> str | None:
+    match = HEX_RE.match(raw.strip())
+    if not match:
+        return None
+    return f"#{match.group(1).lower()}"
+
+
+def _hex_to_rgb(color: str) -> tuple[int, int, int]:
+    norm = _normalize_hex(color) or PRESETS["cyan"]["color"]
+    return int(norm[1:3], 16), int(norm[3:5], 16), int(norm[5:7], 16)
+
+
+def _parse_color_arg(raw: str) -> tuple[str, str]:
+    token = raw.strip().lower()
+    if token in PRESETS:
+        return token, PRESETS[token]["color"]
+    norm = _normalize_hex(token)
+    if norm is not None:
+        for pid, meta in PRESETS.items():
+            if meta["color"].lower() == norm:
+                return pid, norm
+        return "custom", norm
+    raise ValueError(f"Unknown preset or hex color: {raw}")
+
+
+def _led_paths() -> list[tuple[str, Path]]:
+    found: list[tuple[str, Path]] = []
+    for side in SIDES:
+        for ch in CHANNELS:
+            for idx in INDICES:
+                path = LEDS_ROOT / f"{side}:{ch}{idx}" / "brightness"
+                if path.exists():
+                    found.append((ch, path))
+    return found
+
+
+def leds_available() -> bool:
+    return bool(_led_paths())
+
+
+def list_presets_meta() -> list[dict[str, str]]:
+    return [dict(PRESETS[pid]) for pid in PRESET_ORDER]
+
+
+def load_state() -> dict[str, Any]:
+    state = dict(DEFAULT_STATE)
+    if not STATE_FILE.exists():
+        return state
+    try:
+        raw = json.loads(STATE_FILE.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return state
+    if not isinstance(raw, dict):
+        return state
+
+    state["enabled"] = bool(raw.get("enabled", False))
+    state["brightness"] = _clamp_brightness(raw.get("brightness", 40), 40)
+
+    raw_preset = str(raw.get("preset", "cyan")).strip().lower()
+    raw_color = str(raw.get("color", "")).strip()
+    if raw_preset in PRESETS:
+        state["preset"] = raw_preset
+        state["color"] = PRESETS[raw_preset]["color"]
+    else:
+        norm = _normalize_hex(raw_color)
+        if norm is not None:
+            state["preset"] = "custom"
+            state["color"] = norm
+        else:
+            state["preset"] = "cyan"
+            state["color"] = PRESETS["cyan"]["color"]
+    return state
+
+
+def save_state(state: dict[str, Any]) -> None:
+    STATE_FILE.parent.mkdir(parents=True, exist_ok=True)
+    payload = json.dumps(state, ensure_ascii=False, indent=2, sort_keys=True) + "\n"
+    fd, tmp_name = tempfile.mkstemp(prefix=".rgb.", dir=str(STATE_FILE.parent))
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            fh.write(payload)
+        os.chmod(tmp_name, 0o644)
+        os.replace(tmp_name, STATE_FILE)
+    except Exception:
+        try:
+            os.unlink(tmp_name)
+        except OSError:
+            pass
+        raise
+
+
+def _read_led_max(brightness_path: Path) -> int:
+    max_path = brightness_path.parent / "max_brightness"
+    try:
+        val = int(max_path.read_text(encoding="utf-8").strip())
+        return max(1, min(255, val))
+    except (OSError, ValueError):
+        return 255
+
+
+def apply_rgb(enabled: bool, color: str, brightness: int) -> dict[str, Any]:
+    pct = _clamp_brightness(brightness, 0)
+    r8, g8, b8 = _hex_to_rgb(color)
+    paths = _led_paths()
+    errors: list[str] = []
+
+    if not paths:
+        return {"applied": 0, "hw_rgb": [0, 0, 0], "errors": ["no htr3212 LEDs found"]}
+
+    scale = (pct / 100.0) if (enabled and pct > 0) else 0.0
+    channel_targets = {
+        "r": int(round((r8 / 255.0) * scale * MAX_HW_BRIGHTNESS)),
+        "g": int(round((g8 / 255.0) * scale * MAX_HW_BRIGHTNESS)),
+        "b": int(round((b8 / 255.0) * scale * MAX_HW_BRIGHTNESS)),
+    }
+
+    applied = 0
+    for ch, path in paths:
+        hw_cap = min(MAX_HW_BRIGHTNESS, _read_led_max(path))
+        val = max(0, min(hw_cap, channel_targets[ch]))
+        try:
+            path.write_text(f"{val}\n", encoding="utf-8")
+            applied += 1
+        except OSError as exc:
+            errors.append(f"{path.parent.name}: {exc}")
+
+    return {
+        "applied": applied,
+        "hw_rgb": [channel_targets["r"], channel_targets["g"], channel_targets["b"]],
+        "errors": errors,
+    }
+
+
+def get_status() -> dict[str, Any]:
+    state = load_state()
+    paths = _led_paths()
+    return {
+        "enabled": state["enabled"],
+        "preset": state["preset"],
+        "color": state["color"],
+        "brightness": state["brightness"],
+        "available": bool(paths),
+        "led_count": len(paths),
+        "max_hw_brightness": MAX_HW_BRIGHTNESS,
+        "presets": list_presets_meta(),
+    }
+
+
+def _ensure_root(argv: list[str]) -> None:
+    if os.geteuid() == 0:
+        return
+    sudo = shutil.which("sudo")
+    if not sudo:
+        print("rp6-rgb: root privileges required", file=sys.stderr)
+        sys.exit(1)
+    os.execvp(sudo, [sudo, str(Path(__file__).resolve()), *argv])
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="RP6 thumbstick RGB LED controller")
+    sub = parser.add_subparsers(dest="cmd", required=True)
+
+    p_status = sub.add_parser("status", help="Show saved RGB state")
+    p_status.add_argument("--json", action="store_true", help="Output JSON")
+
+    p_off = sub.add_parser("off", help="Turn off thumbstick RGB LEDs")
+    p_off.add_argument("--no-save", action="store_true", help="Do not modify saved state")
+
+    sub.add_parser("on", help="Turn on thumbstick RGB LEDs using saved color/brightness")
+
+    p_set = sub.add_parser("set", help="Set RGB preset or #RRGGBB color")
+    p_set.add_argument("color", help=f"Preset ({', '.join(PRESET_ORDER)}) or #RRGGBB")
+    p_set.add_argument("--brightness", type=int, default=None, help="Brightness 0-100")
+    p_set.add_argument("--no-save", action="store_true", help="Do not persist state")
+
+    p_bri = sub.add_parser("brightness", help="Set RGB brightness (0-100)")
+    p_bri.add_argument("value", type=int, help="Brightness 0-100")
+    p_bri.add_argument("--no-save", action="store_true", help="Do not persist state")
+
+    sub.add_parser("restore", help="Restore saved RGB state to sysfs")
+
+    args = parser.parse_args()
+
+    if args.cmd == "status":
+        data = get_status()
+        if args.json:
+            print(json.dumps(data, ensure_ascii=False, indent=2))
+        else:
+            mode = "on" if data["enabled"] else "off"
+            print(
+                f"RGB: {mode} preset={data['preset']} color={data['color']} "
+                f"brightness={data['brightness']}% leds={data['led_count']}"
+            )
+        return 0
+
+    _ensure_root(sys.argv[1:])
+    state = load_state()
+
+    if args.cmd == "off":
+        res = apply_rgb(False, state["color"], 0)
+        if not args.no_save:
+            state["enabled"] = False
+            save_state(state)
+    elif args.cmd == "on":
+        bri = state["brightness"] if state["brightness"] > 0 else 40
+        res = apply_rgb(True, state["color"], bri)
+        state["enabled"] = True
+        state["brightness"] = bri
+        save_state(state)
+    elif args.cmd == "set":
+        try:
+            preset, color = _parse_color_arg(args.color)
+        except ValueError as exc:
+            print(f"rp6-rgb: {exc}", file=sys.stderr)
+            return 2
+        bri = _clamp_brightness(args.brightness, state["brightness"]) if args.brightness is not None else state["brightness"]
+        if bri == 0 and args.brightness is None:
+            bri = 40
+        enabled = bri > 0
+        res = apply_rgb(enabled, color, bri)
+        if not args.no_save:
+            state["enabled"] = enabled
+            state["preset"] = preset
+            state["color"] = color
+            state["brightness"] = bri
+            save_state(state)
+    elif args.cmd == "brightness":
+        bri = _clamp_brightness(args.value, state["brightness"])
+        enabled = state["enabled"] and bri > 0
+        res = apply_rgb(enabled, state["color"], bri)
+        if not args.no_save:
+            state["brightness"] = bri
+            if bri == 0:
+                state["enabled"] = False
+            save_state(state)
+    elif args.cmd == "restore":
+        res = apply_rgb(state["enabled"], state["color"], state["brightness"])
+    else:
+        return 2
+
+    if res["errors"]:
+        for err in res["errors"]:
+            print(f"rp6-rgb: {err}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

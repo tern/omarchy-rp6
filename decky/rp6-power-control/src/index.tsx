@@ -7,7 +7,7 @@ import {
   ToggleField,
 } from "@decky/ui";
 import { definePlugin, toaster } from "@decky/api";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FaBolt } from "react-icons/fa";
 import {
   getState,
@@ -15,6 +15,7 @@ import {
   setFanOverride,
   setPerGameEnabled,
   setProfile,
+  setRgb,
 } from "./api";
 import { getRunningApp } from "./steamApp";
 import type { FanOverride, PowerScope, PowerState, ProfileId } from "./types";
@@ -94,15 +95,21 @@ function Content() {
   const [state, setState] = useState<PowerState | null>(null);
   const [errorMsg, setErrorMsg] = useState<string>("");
   const [busy, setBusy] = useState<boolean>(false);
+  const reqSeqRef = useRef<number>(0);
 
   const refresh = useCallback(async () => {
+    const seq = ++reqSeqRef.current;
     const app = getRunningApp();
     try {
       const next = await getState(app.appId, app.appName);
-      setState(next);
-      setErrorMsg("");
+      if (seq === reqSeqRef.current) {
+        setState(next);
+        setErrorMsg("");
+      }
     } catch (err) {
-      setErrorMsg(`無法連線後端：${String(err)}`);
+      if (seq === reqSeqRef.current) {
+        setErrorMsg(`無法連線後端：${String(err)}`);
+      }
     }
   }, []);
 
@@ -137,7 +144,8 @@ function Content() {
   const onChangeSlider = async (value: number) => {
     const idx = Math.max(0, Math.min(PROFILE_ORDER.length - 1, Math.round(value)));
     const nextProfile = PROFILE_ORDER[idx];
-    if (nextProfile === activeProfile && !busy) return;
+    if (nextProfile === activeProfile || busy) return;
+    reqSeqRef.current += 1;
     setBusy(true);
     try {
       const next = await setProfile(
@@ -156,6 +164,7 @@ function Content() {
   };
 
   const onChangeFan = async (opt: { data: FanOverride }) => {
+    reqSeqRef.current += 1;
     setBusy(true);
     try {
       const next = await setFanOverride(
@@ -175,6 +184,7 @@ function Content() {
 
   const onTogglePerGame = async (enabled: boolean) => {
     if (!runningAppId) return;
+    reqSeqRef.current += 1;
     setBusy(true);
     try {
       const next = await setPerGameEnabled(runningAppId, runningAppName, enabled);
@@ -195,6 +205,61 @@ function Content() {
 
   const tel = state?.telemetry;
   const cpuPol = tel?.cpu.policies;
+  const rgb = state?.rgb;
+  const rgbOptions = useMemo(
+    () =>
+      (rgb?.presets ?? []).map((p) => ({
+        data: p.id,
+        label: p.label,
+      })),
+    [rgb?.presets]
+  );
+
+  const onToggleRgb = async (enabled: boolean) => {
+    reqSeqRef.current += 1;
+    setBusy(true);
+    try {
+      const next = await setRgb(enabled, "", -1);
+      setState(next);
+      setErrorMsg("");
+    } catch (err) {
+      setErrorMsg(`切換燈環失敗：${String(err)}`);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const onChangeRgbPreset = async (presetId: string) => {
+    if (!rgb) return;
+    reqSeqRef.current += 1;
+    setBusy(true);
+    try {
+      const next = await setRgb(rgb.enabled, presetId, -1);
+      setState(next);
+      setErrorMsg("");
+    } catch (err) {
+      setErrorMsg(`切換燈色失敗：${String(err)}`);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const onChangeRgbBrightness = async (value: number) => {
+    if (!rgb) return;
+    const clamped = Math.max(10, Math.min(100, Math.round(value)));
+    if (clamped === rgb.brightness || busy) return;
+    reqSeqRef.current += 1;
+    setBusy(true);
+    try {
+      const next = await setRgb(rgb.enabled, "", clamped);
+      setState(next);
+      setErrorMsg("");
+    } catch (err) {
+      setErrorMsg(`調整亮度失敗：${String(err)}`);
+    } finally {
+      setBusy(false);
+    }
+  };
 
   return (
     <>
@@ -260,6 +325,52 @@ function Content() {
           />
         </PanelSectionRow>
       </PanelSection>
+
+      {rgb?.available && (
+        <PanelSection title="搖桿燈環 (RGB)">
+          <PanelSectionRow>
+            <ToggleField
+              label="啟用搖桿燈環"
+              description="休眠時會自動熄燈，喚醒後還原"
+              checked={Boolean(rgb.enabled)}
+              disabled={busy}
+              onChange={(val) => {
+                void onToggleRgb(val);
+              }}
+            />
+          </PanelSectionRow>
+
+          {rgbOptions.length > 0 && (
+            <PanelSectionRow>
+              <DropdownItem
+                label="燈效顏色"
+                menuLabel="選擇燈效顏色"
+                rgOptions={rgbOptions}
+                selectedOption={rgb.preset}
+                disabled={busy || !rgb.enabled}
+                onChange={(opt) => {
+                  void onChangeRgbPreset(String(opt.data));
+                }}
+              />
+            </PanelSectionRow>
+          )}
+
+          <PanelSectionRow>
+            <SliderField
+              label="亮度"
+              value={Math.max(10, Math.min(100, rgb.brightness || 40))}
+              min={10}
+              max={100}
+              step={10}
+              showValue={true}
+              disabled={busy || !rgb.enabled}
+              onChange={(val) => {
+                void onChangeRgbBrightness(val);
+              }}
+            />
+          </PanelSectionRow>
+        </PanelSection>
+      )}
 
       <PanelSection title="即時硬體狀態">
         <PanelSectionRow>

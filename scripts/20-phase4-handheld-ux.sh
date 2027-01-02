@@ -57,6 +57,8 @@ REQUIRED_FILES=(
   "$WORKDIR/overlay/etc/systemd/system/service.d/90-rp6-no-watchdog.conf"
   "$WORKDIR/overlay/etc/pacman.d/hooks/95-rp6-omarchy-osk.hook"
   "$WORKDIR/overlay/usr/local/sbin/rp6-patch-omarchy-osk.sh"
+  "$WORKDIR/overlay/etc/pacman.d/hooks/95-rp6-omarchy-launch-feedback.hook"
+  "$WORKDIR/overlay/usr/local/sbin/rp6-patch-omarchy-launch-feedback.sh"
   "$WORKDIR/overlay/etc/systemd/sleep.conf.d/10-rp6-s2idle.conf"
   "$WORKDIR/overlay/etc/tmpfiles.d/10-rp6-s2idle.conf"
   "$WORKDIR/overlay/usr/lib/systemd/system-sleep/rp6-s2idle-cpuidle"
@@ -184,6 +186,9 @@ sudo install -Dm644 "$STAGE/90-rp6-no-watchdog.conf" /etc/systemd/system/service
 sudo install -Dm755 "$STAGE/rp6-patch-omarchy-osk.sh" /usr/local/sbin/rp6-patch-omarchy-osk.sh
 sudo install -Dm644 "$STAGE/95-rp6-omarchy-osk.hook" /etc/pacman.d/hooks/95-rp6-omarchy-osk.hook
 sudo /usr/local/sbin/rp6-patch-omarchy-osk.sh
+sudo install -Dm755 "$STAGE/rp6-patch-omarchy-launch-feedback.sh" /usr/local/sbin/rp6-patch-omarchy-launch-feedback.sh
+sudo install -Dm644 "$STAGE/95-rp6-omarchy-launch-feedback.hook" /etc/pacman.d/hooks/95-rp6-omarchy-launch-feedback.hook
+sudo /usr/local/sbin/rp6-patch-omarchy-launch-feedback.sh
 if grep -qE '^LABEL=OMARCHY_ESP[[:space:]]+/boot[[:space:]]+vfat[[:space:]]+defaults,umask=0077[[:space:]]+0[[:space:]]+2' /etc/fstab; then
   sudo sed -i -E 's|^(LABEL=OMARCHY_ESP[[:space:]]+/boot[[:space:]]+vfat[[:space:]]+)defaults,umask=0077[[:space:]]+0[[:space:]]+2|\1defaults,umask=0077,noauto,x-systemd.automount,x-systemd.idle-timeout=60 0 0|' /etc/fstab
 fi
@@ -391,6 +396,8 @@ cp "$WORKDIR/overlay/etc/systemd/system/rp6-usb-gadget.service" "$STAGE_LOCAL/"
 cp "$WORKDIR/overlay/etc/systemd/system/service.d/90-rp6-no-watchdog.conf" "$STAGE_LOCAL/"
 cp "$WORKDIR/overlay/etc/pacman.d/hooks/95-rp6-omarchy-osk.hook" "$STAGE_LOCAL/"
 cp "$WORKDIR/overlay/usr/local/sbin/rp6-patch-omarchy-osk.sh" "$STAGE_LOCAL/"
+cp "$WORKDIR/overlay/etc/pacman.d/hooks/95-rp6-omarchy-launch-feedback.hook" "$STAGE_LOCAL/"
+cp "$WORKDIR/overlay/usr/local/sbin/rp6-patch-omarchy-launch-feedback.sh" "$STAGE_LOCAL/"
 cp "$WORKDIR/overlay/etc/systemd/sleep.conf.d/10-rp6-s2idle.conf" "$STAGE_LOCAL/10-rp6-s2idle.conf.sleep"
 cp "$WORKDIR/overlay/etc/tmpfiles.d/10-rp6-s2idle.conf" "$STAGE_LOCAL/10-rp6-s2idle.conf.tmpfiles"
 cp "$WORKDIR/overlay/usr/lib/systemd/system-sleep/rp6-s2idle-cpuidle" "$STAGE_LOCAL/"
